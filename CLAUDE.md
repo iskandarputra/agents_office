@@ -9,7 +9,7 @@ npm test                              # unit tests, no browser, about 2 s
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, robots, offduty, phone, calm (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -25,8 +25,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
 - `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
-- `site/js/main.js` has the renderer, camera and panels. `fx.js` has light shafts, reflections on tables and motion blur, `air.js` steam, smoke, water and dust. `portraits.js` takes the small pictures in the list. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
-- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
+- `site/js/main.js` has the renderer, camera and panels. `fx.js` has light shafts, reflections on tables and motion blur, `air.js` steam, smoke, water and dust. `cast.js` has the list of characters and what the user chose, `who.js` the window for choosing. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
+- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. `tools/faces.mjs` takes the small pictures of people, `*_face.webp`. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
 
@@ -43,6 +43,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
 - Robots only serve people. They never read or delay a session. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
 - A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
+- Characters are looks and nothing more. A choice stays in the browser under a name that's on the page anyway (project, kind of helper), never a folder path or an id. It must not touch or delay a session.
 - Running the office must not need `npm install`. Browser and Blender packages stay in `tools/` and `pipeline/`.
 - Words on screen: plain, short sentences. No internal names.
 
@@ -60,6 +61,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - A movement that keeps a bone still doesn't write it again each frame. Changes made to bones after it add up unless they're undone, see `Untouched` in `fun/moves.js`.
 - The shoulders hang from the neck in the people's skeleton. Turning the neck after the hands were placed moves the hands; `aim()` in `people.js` turns only the head then.
 - The coffee robot's feet stay planted only if it turns slowly (1.15 radians a second) and its hand targets move without jumps.
+- Ten characters load at the start, the others while the page runs. `lib.avatars` holds only some of them: ask `lib.has()`, or use `look()` in `sim.js`, which waits. A new person never waits for a picture.
+- A person's body can be replaced at any moment (`wear()` in `people.js`). Don't keep bones or meshes of `a.p` from one frame to the next, unless a `hook` is set or the body moves into a chair: `can()` waits for those.
 - After changing files in `site/tex`, `site/people` or the big JSON files, run `node tools/page-size.mjs`.
 
 ## More
@@ -69,9 +72,10 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `docs/ROBOTS.md`: the robots, the coffee service, roles, and how to connect real robots (skill: `robots-and-roles`)
 - `docs/EVENTS.md`: the event format, for anything that feeds the office
 - `docs/USAGE.md`: limits, tokens, LiteLLM
+- `docs/PICTURE.md`: every picture effect, where it is and what it can't do (skill: `change-picture`)
 - `docs/PIPELINE.md`: how the room, light and people are made, with versions
 - `docs/SETTINGS.md`: every option
 - `docs/DECISIONS.md`: what was chosen and why, and what was tried
 - `docs/KNOWN-GAPS.md`: what isn't done or tested
 - `docs/RESEARCH.md`: the research behind the look
-- Skills in `.claude/skills/`: `add-agent-source`, `change-people`, `change-room`, `off-duty`, `robots-and-roles`, `test-and-measure`
+- Skills in `.claude/skills/`: `add-agent-source`, `change-people`, `change-picture`, `change-room`, `off-duty`, `robots-and-roles`, `test-and-measure`

@@ -9,12 +9,13 @@ import { Air } from './air.js';
 import { U } from './core.js';
 import { loadRoom } from './room.js';
 import { loadPeople, addClips, damp, wrap } from './people.js';
-import { Sim, ROSTER, STATE } from './sim.js';
+import { Sim, rosterLooks, STATE } from './sim.js';
 import { Live } from './live.js';
 import { officeFeed, hasFeed, pretendFeed } from './feed.js';
 import { Screens } from './screens.js';
 import { free } from './nav.js';
-import { portrait } from './portraits.js';
+import { cast, face, keyOf, known as isLook } from './cast.js';
+import { Who } from './who.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
@@ -642,7 +643,8 @@ function panel(force) {
   const a = sel;
   if (!a) return;
   followed();
-  $('pface').style.backgroundImage = a.face ? `url(${a.face})` : '';
+  $('pface').style.backgroundImage = `url(${face(a.want || a.av)})`;
+  $('plook').textContent = a.off ? 'Choose who is here' : 'Change character';
   const c = sim.coffee.status(a);
   $('pcof').hidden = !c.text;
   $('pcofb').disabled = !c.can;
@@ -686,16 +688,6 @@ function offPanel(a) {
   $('pstate').textContent = a.says || 'Relaxing';
   $('pstate').style.setProperty('--c', STATE.off[1]);
   $('ptt').textContent = `Play table tennis with ${a.name}`;
-}
-/** Gives one person a picture in the list, when there's one to give. A picture costs one very small drawing of that person. */
-function faces() {
-  const a = sim.agents.filter((x) => x.btn && !x.face).sort((x, y) => (x.tries || 0) - (y.tries || 0))[0];
-  if (!a) return;
-  a.tries = (a.tries || 0) + 1;
-  a.face = portrait(a, renderer, scene);
-  if (!a.face) return;
-  a.btn.children[0].style.backgroundImage = `url(${a.face})`;
-  if (a === sel) panel(true);
 }
 function roster() {
   if (live) header();
@@ -805,14 +797,25 @@ function tags() {
 
 // ---------------------------------------------------------------- start
 async function start() {
-  live = !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
+  const now = !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
+  live = !!now;
   day = live ? 'live' : /[?&]demo=work\b/.test(location.search) ? 'work' : 'off';
   document.body.classList.toggle('live', live);
   header();
   startUsage(live);
-  const all = [...new Set(ROSTER.map((r) => r.av))];
+  const all = firstLooks(now || []);
   const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
+  // pictures of somebody who comes in later go to the graphics card one at a time, so that nothing stutters
+  l.warm = async (L) => {
+    for (const t of L) {
+      await new Promise((ok) => {
+        const x = setTimeout(ok, 80); // a hidden page draws no frames
+        requestAnimationFrame(() => (clearTimeout(x), ok()));
+      });
+      renderer.initTexture(t);
+    }
+  };
   room = r;
   lib = l;
   $('msg').textContent = 'Setting the lights';
@@ -852,6 +855,7 @@ async function start() {
     b.type = 'button';
     b.dataset.i = a.i;
     b.append(el('i'), el('b', '', a.name), el('span', '', a.role));
+    b.children[0].style.backgroundImage = `url(${face(a.av)})`;
     b.onclick = () => select(a);
     li.append(b);
     $('list').append(li);
@@ -924,6 +928,8 @@ async function start() {
     ui,
     things,
     gear,
+    who,
+    cast,
     take,
     openDay,
     room,
@@ -969,6 +975,16 @@ let lib,
   gone,
   day = 'live', // live: real agents; work: the demo's working day; off: the demo off duty
   known = new Map();
+/** The looks to load before the office opens: for the sessions that run now, then for whoever is around. */
+function firstLooks(agents) {
+  const n = innerWidth < 760 ? 7 : 10,
+    out = [],
+    add = (id) => id && isLook(id) && !out.includes(id) && out.push(id);
+  for (const d of agents) add(cast.wanted(keyOf({ d, real: true }), new Set(out)));
+  if (!live && (day === 'work' || !cast.crew)) rosterLooks().forEach(add);
+  for (const id of cast.order(cast.day)) if (out.length < Math.max(n, Math.min(14, agents.length + 1))) add(id);
+  return out;
+}
 /** Fills the room with people: real agents, the demo's working day, or the demo off duty. */
 function open(kind) {
   day = kind;
@@ -979,6 +995,14 @@ function open(kind) {
   sim.onChange = (a) => {
     a.btn._s = a.tag._s = '';
     if (sel === a) panel(true);
+  };
+  sim.onLook = (a) => {
+    if (a.off) a.name = a.person = sim.fun.nameOf(a);
+    else if (a.person) a.person = sim.fun.nameOf(a);
+    a.btn.children[0].style.backgroundImage = `url(${face(a.av)})`;
+    a.btn._s = a.tag._s = '';
+    if (sel === a) panel(true);
+    who.show();
   };
   sim.agents.forEach(join);
   sim.gear = gear;
@@ -1002,8 +1026,12 @@ function open(kind) {
   $('dayo').setAttribute('aria-pressed', kind === 'off');
 }
 /** The demo's switch between a working day and the office off duty. */
-function openDay(kind) {
-  if (live || kind === day) return;
+let opening = false;
+async function openDay(kind) {
+  if (live || kind === day || opening) return;
+  opening = true;
+  if (kind === 'work') await Promise.all(rosterLooks().map((id) => lib.load(id)));
+  opening = false;
   select(null);
   ui.setFollow(false);
   held = null;
@@ -1184,6 +1212,7 @@ function tune(ms) {
   }
 }
 let acc = 0,
+  tidy = 0,
   fc = 0;
 function frame(ms, first, dry) {
   const dt = ms / 1000;
@@ -1196,6 +1225,13 @@ function frame(ms, first, dry) {
   gear.update(dt, sim, camera);
   air.puffs.parent.visible = LOOK.air;
   if (LOOK.air) air.update(dt, camera.position, gear.air(sim));
+  if ((tidy += dt) > 20) {
+    tidy = 0;
+    const used = sim.looks();
+    for (const a of sim.agents) used.add(a.av);
+    if (sim.fun?.next) used.add(sim.fun.next);
+    lib.trim(used);
+  }
   room.view.material.uniforms.t.value = calm ? 0 : air.clock = (air.clock || 0) + dt;
   scr.update(first ? 1 : dt, sim);
   const hi = camera.position.y > 3.3 || camera.position.z > -0.3;
@@ -1232,7 +1268,6 @@ function frame(ms, first, dry) {
   if (acc > 240 || first) {
     acc = 0;
     roster();
-    if (!dry) faces();
     panel();
     if (hover.x >= 0 && !drag.on) {
       hover.a = hit(hover.x, hover.y);
@@ -1301,6 +1336,8 @@ for (const [id, w] of [
 $('pcofb').onclick = () => {
   if (sel && sim.coffee.order(sel)) panel(true);
 };
+$('plook').onclick = () => sel && who.open(sel.off ? null : sel);
+$('people').onclick = () => who.open(null);
 $('ptt').onclick = () => sel?.off && ui.tennis(sel);
 $('offset').onclick = () => ui.open(true);
 $('offh').onclick = () => {
@@ -1361,6 +1398,8 @@ function picture(fresh) {
   document.body.classList.toggle('plain', Q.level < 2);
   size();
 }
+const who = new Who(() => sim);
+cast.onChange = () => sim && who.show();
 const picked = (fresh) => {
   picture(fresh);
   try {

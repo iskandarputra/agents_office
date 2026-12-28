@@ -32,10 +32,12 @@ The tray robot is in `site/js/robot/tray.js`, because it also works on the demo'
 
 ## From relaxing to work and back
 
-1. The feed names a new agent. `Live.join()` asks `call()` for the nearest person who's off duty. The person becomes that agent at once: name, tag, list, panel.
+1. The feed names a new agent. `Live.join()` asks `call()` for the nearest person who's off duty, or the one the user chose for that project. If that character isn't in the room, the nearest person starts walking at once and changes on the way. The person becomes that agent at once: name, tag, list, panel.
 2. `swap()` ends the activity. If the person is halfway into a chair, it finishes that first. `tidy()` puts the bat, mug or phone down.
 3. `life()` walks them to the desk a little faster than usual.
 4. When the session ends, `goodbye()` hands over a helper's result. `Fun.room()` says whether they can stay. If so, `free()` makes them a relaxing person again. If not, they leave through the door.
+
+**Taking turns.** When nobody works, somebody goes home every few minutes and a person you haven't seen yet comes in (`staff()` in `fun.js`). If the user picked people for the office, only those come (`cast.crew`), and `bring()` lets a newly picked one in right away.
 
 An agent with an open session and nothing to do joins in after 20 to 45 seconds (`a.playing`). They keep the session's name, and `Live.update()` calls them back when the state changes.
 

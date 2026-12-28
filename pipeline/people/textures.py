@@ -6,14 +6,13 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from paths import *
 import glob
-import os
-import sys
+import json
 from PIL import Image
 from multiprocessing import Pool
 
 R = ROCKETBOX + "Avatars/"
 O = SITE + "people/"
-import json
+os.makedirs(O, exist_ok=True)
 
 NAMES = [x.split("/")[1] for x in json.load(open(HERE + "people/people.json"))]
 
@@ -22,8 +21,16 @@ def job(a):
     name, f = a
     b = os.path.basename(f)[:-4]
     k = b.split("_", 1)[1]
+    k = k.removesuffix("_a").removesuffix("_blue")  # a few files have names of their own
     im = Image.open(f)
-    if k == "opacity_color":
+    part = k.split("_")[0]
+    if part not in ("body", "head", "opacity"):
+        # a hat, glasses, tools: small on screen, so half the size and no picture of the shine
+        if k.endswith("specular"):
+            return b, im.mode, im.size
+        im = im.convert("RGBA" if part == "glasses" and "opacity" in k else "RGB")
+        im.resize((512, 512), Image.LANCZOS).save(f"{O}{name}_{part}_{k.split('_')[-1]}.webp", quality=86, alpha_quality=95)
+    elif k == "opacity_color":
         import numpy as np
         from scipy.ndimage import distance_transform_edt as edt
 

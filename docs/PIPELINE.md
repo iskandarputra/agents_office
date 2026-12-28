@@ -18,7 +18,7 @@ node ../tools/page-size.mjs            # corrects the loading bar
 People come from Microsoft Rocketbox, which is too large to include:
 
 ```bash
-sh people/fetch.sh                     # about 3 GB, at a fixed version
+sh people/fetch.sh                     # about 7 GB, at a fixed version
 (cd people && npm install)
 python make.py people
 ```
@@ -50,7 +50,7 @@ Run one step or several: `python make.py model bake split light denoise room`.
 | `room` | `export.py`, `pack.py` | `site/room.json` and the textures as WebP |
 | `chair` | `chair.py` | `site/chair.json`. Chairs move, so they aren't in the light maps |
 | `street` | `street.py`, `street_tex.py` | The view outside, by day and at dusk, and where the sky is. The page draws the sky itself (`room.js`) |
-| `people` | `people/*.mjs`, `people/textures.py` | `people.json`, `clips.json`, `play.json` (movements for off duty) and the pictures in `site/people/` |
+| `people` | `people/*.mjs`, `people/textures.py` | one `.glb` and the pictures for each person in `site/people/`, `clips.json`, `play.json` (movements for off duty) |
 
 Which steps you need:
 

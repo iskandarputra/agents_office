@@ -10,8 +10,7 @@ Read `docs/PIPELINE.md` for setup and for which steps a change needs.
 ## Without computing light
 
 - Contents of screens, whiteboard and pictures: `site/js/screens.js`
-- Light shafts, reflections, motion blur: `site/js/fx.js`. Steam, smoke, water, dust: `site/js/air.js`. Sky and clouds: `view` in `site/js/room.js`. Softness of shadows: top of `patch` in `site/js/core.js`. Look at them with quality 3
-- Glow, contrast, exposure, contact shadows: `bloom`, `grade`, `ao` in `site/js/main.js`
+- Shadows, sky, reflections, light shafts, steam, glow, contrast: skill `change-picture`
 - Special surfaces of the sofa, reading chairs and plant: `SPECIAL` in `site/js/room.js`
 - Glass door, lift doors, signs: `site/js/entrance.js`
 - Displays in the lab: `site/js/robot/lab.js`

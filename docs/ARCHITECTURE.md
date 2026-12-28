@@ -55,7 +55,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `entrance.js` | The glass door, the lift in the lobby, the signs |
 | `fx.js` | Light shafts, reflections on tables and metal, motion blur |
 | `air.js` | Steam, solder smoke, running water, dust in the sun |
-| `portraits.js` | Small pictures of the people for the list and the panel, taken from the 3D people |
+| `cast.js` | The 65 characters, who you chose for a project or for the office, and the order in which the others turn up |
+| `who.js` | The window where you choose |
 | `fun/` | The office off duty, see `docs/OFF-DUTY.md` |
 | `robot/`, `roles.js` | Both robots, fleet screen, the lab's displays and roles, see `docs/ROBOTS.md` |
 

@@ -31,7 +31,9 @@
 - If a session is killed, no goodbye arrives. The person shows "No news" after 10 minutes and leaves about an hour later.
 - A question answered with "no" clears when the session goes on, not at the click.
 - Codex reports fewer things than Claude Code. Helpers and permission questions are supported from its documentation, but weren't seen in a test.
-- Ten different people. With more agents, someone appears twice in a recoloured outfit.
+- The 65 characters are ready-made. You can't change clothes, hair or faces, or add a character in the page. Adding one means building it, see the skill `change-people`.
+- Choices of characters are kept in one browser. Another browser or computer starts without them.
+- Sessions of folders with the same name share their characters, because the page doesn't know the path.
 - Off duty, people sit on the front of the sofas. The recordings were made on a chair.
 - The coffee robot brings one cup at a time, about a minute from order to desk. It has no hand for the coffee machine's buttons; the machine starts when the cup stands there.
 - In a tight spot the robot and a person can come closer than they would in life.

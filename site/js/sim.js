@@ -2,6 +2,7 @@
 // live.js puts real agents in the same room.
 import * as THREE from 'three';
 import { Person, damp, wrap } from './people.js';
+import { cast } from './cast.js';
 import { route, free, blockDisc } from './nav.js';
 import { solder, stop as leaveBench, SPOT as BENCHSPOT } from './robot/bench.js';
 import { PROBE, TABLE as LABTABLE } from './robot/lab.js';
@@ -252,6 +253,25 @@ export class Office {
       s.laptop?.removeFromParent();
     }
     this.blob.removeFromParent();
+  }
+  /** Looks that somebody has, or is about to get. */
+  looks(but = null) {
+    return new Set(this.agents.filter((a) => a !== but).map((a) => a.want || a.av));
+  }
+  /** Gives somebody another look. It changes as soon as it's loaded and nothing is in the way. */
+  look(a, id) {
+    a.want = id === a.av ? null : id;
+    if (a.want)
+      this.lib.load(id).then((ok) => {
+        if (!ok && a.want === id) a.want = null;
+      });
+  }
+  change(a) {
+    if (!this.lib.has(a.want) || !a.p.can(a.want)) return;
+    a.av = a.want;
+    a.want = null;
+    a.p.wear(a.av);
+    this.onLook?.(a);
   }
   drop(a) {
     this.hold(a, null);
@@ -596,6 +616,7 @@ export class Office {
         step(a, a.over ? 'over' : 'run', dt);
       }
     }
+    for (const a of this.agents) if (a.want) this.change(a);
     const M = new THREE.Matrix4(),
       v = new THREE.Vector3();
     let n = 0;
@@ -640,11 +661,18 @@ export class Office {
   }
 }
 // ---- the demo: ten invented agents with invented work
+/** The looks of the demo's ten people, with your choices in place. Nobody appears twice. */
+export function rosterLooks() {
+  const out = ROSTER.map((r) => cast.wanted('demo:' + r.name)),
+    left = ROSTER.map((r) => r.av).filter((x) => !out.includes(x));
+  return out.map((x, i) => x || (left.includes(ROSTER[i].av) ? left.splice(left.indexOf(ROSTER[i].av), 1)[0] : null)).map((x) => x || left.shift());
+}
 export class Sim extends Office {
   constructor(lib, room, scene) {
     super(lib, room, scene);
     this.demo = true;
-    this.agents = ROSTER.map((o, i) => new Agent(o, i, this));
+    const av = rosterLooks();
+    this.agents = ROSTER.map((o, i) => new Agent({ ...o, usual: o.av, av: lib.has(av[i]) ? av[i] : Object.keys(lib.avatars)[0] }, i, this));
     for (const a of this.agents) a.run = this.brain(a);
     this.place();
     this.meeting = this.meetings();

@@ -2,33 +2,17 @@
 import * as THREE from 'three';
 import { Office, Agent, PLACES, yawOf } from './sim.js';
 import { damp, wrap } from './people.js';
+import { cast, keyOf } from './cast.js';
 
 const R = Math.random,
   U = (a, b) => a + R() * (b - a),
   pick = (a) => a[Math.floor(R() * a.length)],
   cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
-const LOOKS = [
-  'Male_Adult_12',
-  'Female_Adult_09',
-  'Male_Adult_14',
-  'Female_Adult_15',
-  'Male_Adult_08',
-  'Female_Adult_05',
-  'Male_Adult_02',
-  'Female_Adult_14',
-  'Business_Male_06',
-  'Female_Adult_06',
-];
 export const ROOM_FOR = 13,
   DOOR = { x: 18, z: -5.44, w: 1.04, h: 2.16 };
 const IN = [17.3, DOOR.z],
   OUT = [18.95, DOOR.z],
   HALL = [18.95, -8.72]; // in the lift, see entrance.js
-const hash = (s) => {
-  let h = 2166136261;
-  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return h >>> 0;
-};
 const MAP = { need: 'need', work: 'work', think: 'think', idle: 'rest', failed: 'failed', quiet: 'quiet' };
 const active = (d) => d.state === 'work' || d.state === 'think' || d.state === 'quiet';
 
@@ -189,16 +173,23 @@ export class Live extends Office {
         if (s.slideT !== undefined) s.slideT = 1;
       }
     a.spd = 0;
+    a.p.due = null;
     yield* next;
   }
-  /** A session has started: the nearest person who's free gets up and becomes its person. */
+  /** The look you chose for a session, if no other session has it already. */
+  wanted(d) {
+    return cast.wanted(keyOf({ d, real: true }), new Set(this.real.map((a) => a.want || a.av)));
+  }
+  /** A session has started: the one you chose for it, or the nearest person who's free, gets up and becomes its person. */
   call(d, seat) {
     const L = this.fun ? this.agents.filter((a) => a.off && !a.going && !(a.kind === 'tennis' && this.fun.my === 'tennis')) : [];
     if (!L.length) return null;
     const far = (a) => Math.hypot(a.p.pos.x - seat.x, a.p.pos.z - seat.z) + (a.seat ? 2.5 : 0) + (a.p.mv ? 2 : 0),
-      a = L.includes(seat.who) ? seat.who : L.sort((x, y) => far(x) - far(y))[0];
+      id = this.wanted(d),
+      a = L.find((x) => id && x.av === id) || (L.includes(seat.who) ? seat.who : L.sort((x, y) => far(x) - far(y))[0]);
     a.off = false;
     a.sync(d);
+    if (id) this.look(a, id); // whoever is nearest starts walking now, and looks as you chose a moment later
     a.home = seat;
     a.idleFor = 0;
     a.order = this.joined++;
@@ -279,15 +270,13 @@ export class Live extends Office {
   join(d, seat, walkIn) {
     const a0 = this.call(d, seat);
     if (a0) return a0;
-    const inUse = new Set(this.agents.map((a) => a.av)),
-      h = hash(d.id),
-      order = LOOKS.map((_, i) => LOOKS[(h + i) % LOOKS.length]),
-      av = order.find((x) => !inUse.has(x)) || order[0],
+    const id = this.wanted(d),
+      inUse = this.looks(),
+      order = [...(id ? [id] : []), ...cast.order(d.id)].filter((x) => !inUse.has(x)),
+      av = order.find((x) => this.lib.has(x)) || Object.keys(this.lib.avatars)[0],
       a = new Real({ name: d.name, role: d.role, av }, this.n++, this);
-    if (inUse.has(av))
-      for (const m of a.p.meshes)
-        if (m.material.map && m.material.normalMap && !m.material.isMeshPhysicalMaterial)
-          m.material.color.setHSL((h % 97) / 97, 0.35, 0.72); // the same outfit in another colour
+    // nobody waits for a picture: a look that is in memory comes first, and the right one follows
+    if (id || inUse.has(av)) this.look(a, order[0] || av);
     a.sync(d);
     a.home = seat;
     a.idleFor = 0;
@@ -624,7 +613,7 @@ export class Live extends Office {
     this.camPos = cam;
     if (this.fun) {
       for (const a of this.agents)
-        if (a.playing && (a.state !== 'rest' || a.leaving || this.fun.mode !== 'always')) {
+        if (a.playing && (a.playing === 'end' || a.state !== 'rest' || a.leaving || this.fun.mode !== 'always')) {
           a.playing = false;
           a.hurry = 1.22;
           a.says = '';

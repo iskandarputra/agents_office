@@ -32,6 +32,8 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, and `CODEX_H
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
+| Who is in the office: anyone, or the people you choose | People | yes |
+| The character of a session's project, a kind of helper, or a person in the demo | Click them, then Change character | yes |
 | Coffee service on or off | Off duty, or click the coffee robot | yes |
 | Which record plays, volume | Off duty | yes |
 | Your best Bean Drop score | Off duty | yes |

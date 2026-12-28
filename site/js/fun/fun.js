@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { free } from '../nav.js';
 import { yawOf, ROSTER } from '../sim.js';
+import { cast, nameOf } from '../cast.js';
 import { damp, wrap } from '../people.js';
 import { U as UNI } from '../core.js';
 import { Tennis, END } from './tennis.js';
@@ -71,7 +72,6 @@ const LIKES = {
   Noor: { desk: 1.6, shelf: 2, chat: 1.4, film: 1.5 },
   Theo: { meeting: 1.8, nap: 1.5, watch: 1.8, dance: 1.3 },
 };
-export const CAST = Object.fromEntries(ROSTER.map((r) => [r.av, r.name]));
 // places as plan x, y and the way they face; groups stand in a ring
 const GROUPS = [
     [9.4, 6.98],
@@ -130,6 +130,9 @@ export class Fun {
     this.best = [];
     this.spawn = 1e9; // nobody comes through the door before fill()
     this.lastWork = -1e9;
+    this.shift = U(200, 380); // until somebody goes home and another person takes over
+    this.been = new Set();
+    this.next = null; // who comes in next
     const j = this.tennis;
     j.onPoint = (s, won) => {
       for (const a of this.watchers) if (a.there && R() < (won ? 1 : 0.45)) a.cheer = won ? 4.5 : 2.4;
@@ -152,19 +155,57 @@ export class Fun {
   }
   target() {
     if (this.mode === 'off' || (this.mode === 'quiet' && this.clock - this.lastWork < 45)) return 0;
-    return Math.max(0, this.cap - this.sim.agents.filter((a) => !a.off).length);
+    const n = this.cap - this.sim.agents.filter((a) => !a.off).length;
+    return Math.max(0, cast.crew ? Math.min(n, this.free().length + this.off().length) : n);
   }
   /** The first look at an empty office: everyone is already in the middle of something. */
   fill() {
     this.spawn = 3;
     for (let n = this.target() - this.off().length; n > 0; n--) this.add(true);
   }
+  /** Looks nobody has that may come in: people you chose for the office, otherwise anyone. New faces come first. */
+  free() {
+    const used = this.sim.looks(),
+      L = cast.order(cast.day, true).filter((x) => !used.has(x)),
+      fresh = L.filter((x) => !this.been.has(x));
+    if (!fresh.length) this.been.clear();
+    return [...fresh, ...L.filter((x) => !fresh.includes(x))];
+  }
+  /** Brings a certain person in. If the office is full, somebody else goes home. */
+  bring(id) {
+    if (this.sim.looks().has(id) || this.mode === 'off') return;
+    this.next = id;
+    this.sim.lib.load(id).then((ok) => {
+      if (!ok || this.next !== id) return;
+      const L = this.off();
+      if (L.length && L.length >= this.target()) this.dismiss(this.bored(L));
+      this.spawn = 0.5;
+    });
+  }
+  /** Ends what somebody is doing at the next good moment. They then choose something new. */
+  stop(a) {
+    this.sim.swap(a, this.life(a));
+  }
+  /** Whoever is easiest to send home. */
+  bored(L) {
+    const busy = { tennis: 3, meeting: 2, photo: 2, film: 1, bench: 1 };
+    return [...L].sort((a, b) => (busy[a.kind] || 0) - (busy[b.kind] || 0) || a.i - b.i)[0];
+  }
   add(instant) {
     const S = this.sim,
-      used = new Set(S.agents.map((a) => a.av)),
-      av = ROSTER.map((r) => r.av).find((x) => !used.has(x));
-    if (!av) return null;
-    const a = S.offduty(av, CAST[av]);
+      L = this.free(),
+      av = (S.lib.has(this.next) && L.includes(this.next) && this.next) || L.find((x) => S.lib.has(x));
+    if (!av) {
+      if (L.length) S.lib.load(L[0]);
+      this.spawn = 1.5; // the office program may have stopped, so don't ask all the time
+      return null;
+    }
+    // have the one after this ready
+    const soon = L.filter((x) => x !== av);
+    if (soon.length && !instant && !soon.some((x) => S.lib.has(x))) S.lib.load(soon[0]);
+    this.next = null;
+    this.been.add(av);
+    const a = S.offduty(av, nameOf(av));
     if (instant) {
       a.instant = true;
       a.p.pos.set(8 + R() * 3, 0, -6.9 - R() * 0.4);
@@ -178,10 +219,10 @@ export class Fun {
   room(a) {
     if (this.mode === 'off' || (this.mode === 'quiet' && this.working)) return false;
     const others = this.sim.agents.filter((o) => !o.off && o !== a).length;
-    return this.cap - others > this.off().length && !this.sim.agents.some((o) => o !== a && o.off && o.av === a.av);
+    return this.cap - others > this.off().length && (!cast.crew || cast.crew.includes(a.av));
   }
   nameOf(a) {
-    return CAST[a.av];
+    return nameOf(a.want || a.av);
   }
   *arrive(a) {
     a.kind = 'walk';
@@ -198,7 +239,7 @@ export class Fun {
   // ---- what one person does
   *life(a) {
     const S = this.sim;
-    a.person = CAST[a.av];
+    a.person = nameOf(a.want || a.av);
     let last = '';
     for (;;) {
       const k = a.next || this.choose(a, last);
@@ -1009,6 +1050,18 @@ export class Fun {
     const n = this.off().length,
       want = this.target();
     if ((this.spawn -= dt) > 0) return;
+    const out = cast.crew && this.off().find((a) => !cast.crew.includes(a.want || a.av));
+    if (out) {
+      this.dismiss(out);
+      this.spawn = U(0.6, 1.6);
+      return;
+    }
+    // now and then somebody goes home and another person comes in, so that you meet them all
+    if (n && n === want && this.alone && this.program === 'mix' && !this.my && (this.shift -= dt) < 0) {
+      this.shift = U(200, 380);
+      const id = this.free()[0];
+      if (id) this.bring(id);
+    }
     if (n < want) {
       if (this.add(false)) this.spawn = U(2, 4.5);
     } else if (n > want && !(this.mode === 'quiet' && !this.working && n <= this.cap)) {

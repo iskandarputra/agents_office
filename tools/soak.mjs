@@ -11,7 +11,7 @@ const { page, errors, close } = await open({
   day: o.off ? 'off' : 'work',
   test: { q: 1, manual: 1, samples: 0, cube: 32 },
 });
-const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
+const r = await page.evaluate(async ({ live, off, mode, seed, minutes }) => {
   const S = office.sim,
     eye = office.camera.position,
     out = { problems: [], joined: 0, left: 0, most: 0, close: 0 },
@@ -28,6 +28,23 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
     bad = (...x) => {
       if (out.problems.length < 15) out.problems.push(x.join(' '));
     };
+  // somebody at the page changes characters all the time
+  const looks = { changed: 0, seen: new Set(), loaded: 0 },
+    all = [...office.who.tiles.keys()];
+  const choose = () => {
+    const a = pick(S.agents);
+    if (a.off || a.leaving) {
+      if (!S.fun || !off) return;
+      office.who.a = null;
+      if (R() < 0.3) office.cast.setCrew(R() < 0.5 ? null : [...new Set([pick(all), pick(all), pick(all), pick(all)])].filter(Boolean));
+      else office.who.pick(pick(all.filter(Boolean)));
+    } else {
+      office.who.a = a;
+      office.who.pick(pick(all));
+    }
+    looks.changed++;
+  };
+  S.lib.warm = null;
   const make = (parent) => ({
     id: `x${++n}`,
     parent: parent || null,
@@ -100,6 +117,21 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
   };
   for (let k = 0; k < (minutes * 60) / dt; k++) {
     const t = k * dt;
+    // ten minutes pass in seconds here, so wait for characters that are loading instead of simulating a very slow computer
+    if (k % 30 === 0 && S.lib.coming.size) await Promise.all(S.lib.coming.values());
+    if (k % 660 === 330) choose();
+    if (k % 30 === 0) {
+      const L = S.agents.map((a) => a.av);
+      for (const x of L) looks.seen.add(x);
+      looks.loaded = Math.max(looks.loaded, Object.keys(S.lib.avatars).length);
+      for (const a of S.agents) {
+        const twin = S.agents.find((b) => b !== a && b.av === a.av);
+        a.twin = twin ? (a.twin || 0) + 1 : 0;
+        if (a.twin === 40) bad('two people look the same for 40 s:', a.name, twin.name, a.av, t.toFixed(0));
+        a.wants = a.want ? (a.wants || 0) + 1 : 0;
+        if (a.wants === 60) bad('still waits for another look after a minute:', a.name, a.want, a.kind, t.toFixed(0));
+      }
+    }
     if (k === (minutes * 30) / dt) C.battery = Math.min(C.battery, 0.24); // the second half starts with a low battery
     if (k % 1500 === 900) C.order(pick(S.agents) || {}); // somebody at the page asks for a coffee
     if (k % 7000 === 5000) C.setOn(false);
@@ -201,6 +233,7 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
     if (toDesk.length)
       out.toDesk = { times: toDesk.length, usual: +toDesk[toDesk.length >> 1].toFixed(1), longest: +toDesk.at(-1).toFixed(1) };
   }
+  out.looks = { changed: looks.changed, seen: looks.seen.size, loaded: looks.loaded };
   if (live)
     out.end = `${S.agents.filter((a) => !a.off && !a.leaving).length} in the room, ${S.waiting.length} waiting for a place, ${L.length} expected`;
   return out;

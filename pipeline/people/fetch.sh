@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fetches only the Rocketbox files this office uses, at the version it was built from (about 3 GB on disk).
+# Fetches only the Rocketbox files this office uses, at the version it was built from (about 7 GB on disk).
 set -eu
 cd "$(dirname "$0")/../source"
 [ -d rocketbox/.git ] || git clone --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox.git rocketbox

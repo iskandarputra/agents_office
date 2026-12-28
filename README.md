@@ -39,9 +39,18 @@ The board on the wall and the meeting room screen show the same live information
 
 Desks, a meeting room, a kitchen, a lounge, an electronics lab with a fume hood, and a lobby with the lift people arrive in. The buttons at the bottom of the page take you to each of them.
 
+## People
+
+There are 65 characters. Ten are in the office at once, and they take turns, so you meet others every day.
+
+- **For a session:** click its person and choose **Change character**. Sessions in that project get it from then on. With two sessions in one project, each keeps its own. It works for helpers too.
+- **For the office:** click **People** at the bottom of the page and pick who you like to see. The first one you pick or take away switches from **Anyone** to **My choice**. Uniforms (a chef, pilots, site workers) only turn up if you pick them.
+
+Your choices stay in this browser, and they only change looks.
+
 ## Picture
 
-Click **Picture** to choose the quality and to switch single effects on or off: light shafts, reflections, soft shadows, motion blur, steam and dust. Automatic starts with everything and steps down if your computer is slow.
+Click **Picture** to choose the quality and to switch single effects on or off: light shafts, reflections, soft shadows, motion blur, steam and dust. `docs/PICTURE.md` lists every effect. Automatic starts with everything and steps down if your computer is slow.
 
 ## Off duty
 

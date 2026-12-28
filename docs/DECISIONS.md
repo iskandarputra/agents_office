@@ -6,7 +6,7 @@ What was chosen, why, and what would be a reason to change it.
 
 - **Light is worked out in advance; sun, people and screens are live.** Realism comes mostly from bounced light, and a browser can't path trace a room like this at 60 frames a second. The price is that moving furniture means computing the light again (about 35 minutes without a graphics card). Look again when WebGPU ray tracing works in ordinary browsers.
 - **three.js with WebGL 2.** Runs in any current browser with nothing to install. WebGPU support on Linux still depends on the graphics card. Unity for the web has no live bounced light. Unreal needs a rented graphics machine for each viewer.
-- **People from Microsoft Rocketbox.** The best set found that has matching recorded movements and may be put on a web page. MetaHuman looks better, but its full licence couldn't be read. Renderpeople's terms bar files that visitors can extract. They look right across a room and like game characters up close.
+- **People from Microsoft Rocketbox.** The best set found that has matching recorded movements and may be put on a web page. MetaHuman looks better, but its full licence couldn't be read. Renderpeople's terms bar files that visitors can extract. They look right across a room and like game characters up close. Of its 115 people, 65 are here. Children, soldiers, police, firefighters in masks and people in swimwear or party clothes were left out.
 - **Hands placed on the keyboard by calculation.** The set has no typing recording.
 - **Light maps at 3072 pixels.** At 2048, table edges and cabinet doors looked soft. 4096 would add about 5 MB and some phones refuse textures that large.
 - **Small parts get light per vertex.** In a light map, anything narrower than about five pixels picks up its neighbours' light and shows bright or dark lines.
@@ -37,9 +37,12 @@ What was chosen, why, and what would be a reason to change it.
 - **People come and go by lift.** Before, they appeared in an empty hallway. A lift explains where they come from, and its doors hide the moment they appear.
 - **Off duty, a chair is only borrowed.** People may sit at any desk that no session has. If a session needs that desk, the person who sits there takes it, which is also the quickest way.
 - **One material for the page: frosted glass.** The room stays visible behind it. There is one strong colour, amber, and it only means that something needs you. The glass turns solid on slow computers, and for people who ask their system for less transparency.
-- **Portraits instead of coloured dots in the list.** They are taken from the 3D people once, so there are no extra files, and they always match.
+- **Portraits instead of coloured dots in the list.** They are taken from the 3D people by `tools/faces.mjs`. Ready-made files are needed since the window for choosing shows people who aren't loaded.
 - **Sound only after a click.** Browsers require it, and an office page should be quiet by default.
-- **Ten people in total off duty and working, thirteen at most when all have work.** There are ten different people, and a fuller room costs frames.
+- **One file per character, loaded when needed.** All 65 are 58 MB, and in memory they would take over a gigabyte on the graphics card. Ten load at the start, as before, and looks nobody has are thrown out again except for a few spares.
+- **A choice belongs to the project's name.** That's what the page already shows, so nothing new has to leave the hook. A project keeps several choices, one for each session that runs at the same time. Nobody appears twice: choosing a character somebody else has swaps the two.
+- **Uniforms only come when you choose them.** A pilot at a desk is fun if you wanted one, and puzzling if you didn't.
+- **Ten people in total off duty and working, thirteen at most when all have work.** A fuller room costs frames. The 65 characters take turns: each day starts with others, and now and then one goes home and another comes in.
 - **Thirteen places.** That's eight desks and five meeting chairs. More agents are listed by name as waiting for a place. A second floor would be the way to grow.
 
 ## Live feed

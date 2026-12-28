@@ -4,7 +4,7 @@ Keep the credits in the About window of the page (`site/index.html`): two of the
 
 | What | Where | Licence |
 |---|---|---|
-| People and their movements: Microsoft Rocketbox Avatar Library, © 2020 Microsoft Corporation | `site/people.json`, `site/people/`, `site/clips.json`, `site/play.json` | MIT, full text in `site/LICENSE-rocketbox.txt` |
+| People and their movements: Microsoft Rocketbox Avatar Library, © 2020 Microsoft Corporation | `site/people/`, `site/clips.json`, `site/play.json` | MIT, full text in `site/LICENSE-rocketbox.txt` |
 | Glam Velvet Sofa, © 2021 Wayfair, LLC | `pipeline/source/khronos/GlamVelvetSofa`, `site/room.json`, `site/tex/sofa_n.webp` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured |
 | Diffuse Transmission Plant, © 2024 Darmstadt Graphics Group GmbH | `pipeline/source/khronos/DiffuseTransmissionPlant`, `site/room.json`, `site/tex/pot_*`, `pleaf_*` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified |
 | Sheen Chair, Wayfair, LLC | `pipeline/source/khronos/SheenChair`, `site/room.json`, `site/tex/sheen_*`, `swood_c` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

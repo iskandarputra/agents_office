@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { PEOPLE, GROUPS, cast, keyOf } from '../site/js/cast.js';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { clean } from '../server/events.mjs';
@@ -354,12 +355,60 @@ test('the page and everything it imports are in the project', () => {
     'chair.json',
     'clips.json',
     'play.json',
-    'people.json',
     'robot.json',
     'tex/lm_A_D.jpg',
     'vendor/font/instrument-sans.woff2',
   ])
     assert.ok(fs.existsSync(path.join(site, f)), f);
+});
+test('every character has a name of its own and all its files, and no file is left over', () => {
+  const dir = path.join(here, '..', 'site/people'),
+    have = new Set(fs.readdirSync(dir)),
+    made = JSON.parse(fs.readFileSync(path.join(here, '../pipeline/people/people.json'), 'utf8')).map((x) => x.split('/')[1]);
+  assert.ok(PEOPLE.length >= 48);
+  assert.deepEqual(PEOPLE.map((p) => p.id).sort(), made.sort());
+  assert.equal(new Set(PEOPLE.map((p) => p.name)).size, PEOPLE.length);
+  for (const p of PEOPLE) {
+    assert.ok(p.name && p.wears && GROUPS[p.group], p.id);
+    const b = fs.readFileSync(path.join(dir, p.id + '.glb')),
+      parts = new Set(JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()).materials.map((m) => m.name)),
+      need = [p.id + '.glb', p.id + '_face.webp'];
+    for (const n of parts)
+      need.push(
+        ...(n === 'opacity' ? ['opacity'] : [n + '_color', n + '_normal', ...(n === 'body' || n === 'head' ? [n + '_specular'] : [])]).map(
+          (f) => `${p.id}_${f}.webp`,
+        ),
+      );
+    for (const f of need) assert.ok(have.delete(f), f);
+  }
+  assert.deepEqual([...have], []);
+});
+test('choosing characters: one each, several for one project, the demo apart from real sessions', () => {
+  const [a, b, c] = PEOPLE.map((p) => p.id),
+    web = keyOf({ real: true, name: 'website 2', d: { id: 's1', project: 'website', name: 'website 2' } });
+  assert.equal(web, 'project:website');
+  assert.equal(keyOf({ real: true, d: { id: 's2', parent: 's1', name: 'Explore 3' } }), 'helper:Explore');
+  assert.equal(keyOf({ name: 'Mira' }), 'demo:Mira');
+  cast.choose(web, a);
+  cast.choose(web, b);
+  assert.equal(cast.wanted(web), a);
+  assert.equal(cast.wanted(web, new Set([a])), b);
+  assert.equal(cast.wanted(web, new Set([a, b])), null);
+  assert.ok(!cast.order('x').includes(a), 'kept for the session it was chosen for');
+  cast.choose('project:api', a);
+  assert.deepEqual(cast.by[web], [b]);
+  cast.choose('demo:Mira', b);
+  assert.deepEqual(cast.by[web], [b]);
+  cast.choose(web, c, b);
+  assert.deepEqual(cast.by[web], [c]);
+  cast.choose(web, null, c);
+  assert.equal(cast.by[web], undefined);
+  assert.ok(cast.order('x').every((id) => PEOPLE.find((p) => p.id === id).group !== 'uniform'));
+  cast.setCrew(['Chef_Female_01']);
+  assert.deepEqual(cast.order('x', true), ['Chef_Female_01']);
+  assert.equal(cast.order('x')[0], 'Chef_Female_01');
+  cast.setCrew([]);
+  assert.equal(cast.crew, null);
 });
 test('usage: a recording of the real telemetry, counted once, with nothing private kept', () => {
   const l = fromTelemetry(fx('telemetry.json')).map((r) => ({ ...r, ts: Date.now() })),

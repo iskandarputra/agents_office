@@ -52,52 +52,106 @@ function buildClips(g) {
   return out;
 }
 
-export async function loadPeople(ids, onBytes, base = '') {
-  const [clipsJ, pj] = await Promise.all([getJSON(base + 'clips.json', onBytes), getJSON(base + 'people.json', onBytes)]);
-  const clips = { m: buildClips(clipsJ.m), f: buildClips(clipsJ.f) },
-    L = new GLTFLoader(),
-    out = {};
-  await Promise.all(
-    ids.map(async (id) => {
-      const g = await L.parseAsync(unb64(pj[id]), ''),
-        P = base + 'people/' + id + '_',
-        o = { flipY: true, repeat: false, aniso: 8 },
-        c = { ...o, srgb: true };
-      const mats = {};
-      g.scene.traverse((x) => {
-        if (x.isMesh) mats[x.material.name] = 1;
-      });
-      const t = {};
-      const jobs = [
-        ['bc', 'body_color', c],
-        ['bn', 'body_normal', o],
-        ['br', 'body_specular', o],
-        ['hc', 'head_color', c],
-        ['hn', 'head_normal', o],
-        ['hr', 'head_specular', o],
-      ];
-      if (mats.opacity) jobs.push(['oc', 'opacity', c]);
-      await Promise.all(
-        jobs.map(async ([k, f, q]) => {
-          t[k] = await tex(P + f + '.webp', q);
-          onBytes?.(1.2e5);
-        }),
+const MAPS = { repeat: false, aniso: 8 },
+  COLS = { ...MAPS, srgb: true };
+/** One person: the body from its file, and the pictures of skin, clothes and hair. */
+async function loadLook(id, base, onBytes) {
+  const r = await fetch(`${base}people/${id}.glb`);
+  if (!r.ok) throw new Error(id + ' ' + r.status);
+  const g = await new GLTFLoader().parseAsync(await r.arrayBuffer(), ''),
+    parts = new Set(),
+    t = {},
+    get = async (k, f, q) => {
+      t[k] = await tex(`${base}people/${id}_${f}.webp`, q);
+      onBytes?.(1.2e5);
+    };
+  onBytes?.(3e5);
+  g.scene.traverse((x) => {
+    if (x.isMesh) parts.add(x.material.name);
+  });
+  const jobs = [];
+  for (const n of parts) {
+    if (n === 'opacity') jobs.push(get(n, n, COLS));
+    else {
+      jobs.push(get(n, n + '_color', COLS), get(n + 'N', n + '_normal', MAPS));
+      if (n === 'body' || n === 'head') jobs.push(get(n + 'R', n + '_specular', MAPS));
+    }
+  }
+  const done = await Promise.allSettled(jobs),
+    bad = done.find((x) => x.status === 'rejected');
+  if (bad) {
+    for (const k in t) t[k].dispose();
+    throw bad.reason;
+  }
+  // mark the eyeballs by the bones that move them, so they can be shaded wet instead of like skin
+  g.scene.traverse((x) => {
+    if (!x.isSkinnedMesh || x.material.name !== 'head') return;
+    const eye = new Set(x.skeleton.bones.flatMap((b, i) => (/(^|_)[LR]Eye$/.test(b.name) ? [i] : []))),
+      si = x.geometry.attributes.skinIndex,
+      sw = x.geometry.attributes.skinWeight,
+      e = new Float32Array(si.count);
+    for (let i = 0; i < si.count; i++)
+      for (let k = 0; k < 4; k++) if (eye.has(si.getComponent(i, k)) && sw.getComponent(i, k) > 0.5) e[i] = 1;
+    x.geometry.setAttribute('aEye', new THREE.BufferAttribute(e, 1));
+  });
+  return { scene: g.scene, t };
+}
+/** The movements, and the looks that are in memory. More looks can come at any time; the ones nobody uses are thrown out again. */
+class People {
+  constructor(clips, base) {
+    this.clips = clips;
+    this.base = base;
+    this.avatars = {};
+    this.coming = new Map();
+    this.at = {}; // when a look was last asked for
+    this.n = 0;
+    this.warm = null; // main.js: sends a picture to the graphics card, one per frame
+  }
+  has(id) {
+    return !!this.avatars[id];
+  }
+  /** Fetches a look. Resolves to true once it can be used, to false if it can't be had. */
+  load(id, onBytes) {
+    this.at[id] = ++this.n;
+    if (this.has(id)) return Promise.resolve(true);
+    if (!this.coming.has(id))
+      this.coming.set(
+        id,
+        loadLook(id, this.base, onBytes)
+          .then(async (a) => {
+            await this.warm?.(Object.values(a.t));
+            this.avatars[id] = a;
+            return true;
+          })
+          .catch((e) => {
+            console.warn('No picture of', id, e.message);
+            return false;
+          })
+          .finally(() => this.coming.delete(id)),
       );
-      // mark the eyeballs by the bones that move them, so they can be shaded wet instead of like skin
-      g.scene.traverse((x) => {
-        if (!x.isSkinnedMesh || x.material.name !== 'head') return;
-        const eye = new Set(x.skeleton.bones.flatMap((b, i) => (/(^|_)[LR]Eye$/.test(b.name) ? [i] : []))),
-          si = x.geometry.attributes.skinIndex,
-          sw = x.geometry.attributes.skinWeight,
-          e = new Float32Array(si.count);
-        for (let i = 0; i < si.count; i++)
-          for (let k = 0; k < 4; k++) if (eye.has(si.getComponent(i, k)) && sw.getComponent(i, k) > 0.5) e[i] = 1;
-        x.geometry.setAttribute('aEye', new THREE.BufferAttribute(e, 1));
+    return this.coming.get(id);
+  }
+  /** Frees looks that nobody has, oldest first, and leaves a few spare ones for whoever comes in next. */
+  trim(used, spare = 4) {
+    const idle = Object.keys(this.avatars)
+      .filter((id) => !used.has(id))
+      .sort((a, b) => (this.at[b] || 0) - (this.at[a] || 0));
+    for (const id of idle.slice(spare)) {
+      const a = this.avatars[id];
+      for (const k in a.t) a.t[k].dispose();
+      a.scene.traverse((x) => {
+        if (x.isMesh) (x.geometry.dispose(), x.material.dispose());
       });
-      out[id] = { scene: g.scene, t };
-    }),
-  );
-  return { clips, avatars: out };
+      delete this.avatars[id];
+    }
+  }
+}
+export async function loadPeople(ids, onBytes, base = '') {
+  const clipsJ = await getJSON(base + 'clips.json', onBytes),
+    lib = new People({ m: buildClips(clipsJ.m), f: buildClips(clipsJ.f) }, base),
+    ok = await Promise.all(ids.map((id) => lib.load(id, onBytes)));
+  if (!ok.some(Boolean)) throw new Error('No people');
+  return lib;
 }
 
 /** Movements that only the off-duty office needs; kept in a file of their own. */
@@ -107,57 +161,14 @@ export async function addClips(lib, url = 'play.json', onBytes) {
 }
 
 const EYE = ['LEyeBlinkTop', 'REyeBlinkTop'];
+const sex = (id) => (id.includes('Female') ? 'f' : 'm');
 export class Person {
   constructor(lib, id, scene, probes) {
-    this.g = id.includes('Female') ? 'f' : 'm';
-    this.C = lib.clips[this.g];
+    this.lib = lib;
     this.probes = probes;
-    const a = lib.avatars[id];
     this.root = new THREE.Group();
-    const mdl = cloneSkinned(a.scene);
-    mdl.scale.setScalar(0.01);
-    this.root.add(mdl);
-    this.mdl = mdl;
     scene.add(this.root);
     this.ac = cube6();
-    this.B = {};
-    this.meshes = [];
-    mdl.traverse((o) => {
-      if (o.isBone) this.B[o.name.replace('Bip01_', '')] = o;
-      if (o.isSkinnedMesh) {
-        const n = o.material.name,
-          t = a.t;
-        let m;
-        if (n === 'opacity')
-          m = new THREE.MeshPhysicalMaterial({
-            map: t.oc,
-            roughness: 0.8,
-            specularIntensity: 0.18,
-            envMapIntensity: 0.3,
-            side: THREE.DoubleSide,
-            alphaTest: 0.36,
-            alphaToCoverage: true,
-          });
-        else if (n === 'head')
-          m = new THREE.MeshPhysicalMaterial({
-            map: t.hc,
-            normalMap: t.hn,
-            roughnessMap: t.hr,
-            roughness: 0.82,
-            sheen: 0.35,
-            sheenColor: new THREE.Color(0.5, 0.22, 0.15),
-            sheenRoughness: 0.55,
-            specularIntensity: 0.7,
-          });
-        else m = new THREE.MeshStandardMaterial({ map: t.bc, normalMap: t.bn, roughnessMap: t.br, roughness: 1 });
-        o.material = patch(m, 'p', { ac: this.ac, key: n, skin: n === 'head' });
-        o.castShadow = o.receiveShadow = true;
-        o.frustumCulled = false;
-        this.meshes.push(o);
-      }
-    });
-    this.mixer = new THREE.AnimationMixer(mdl);
-    this.act = {};
     this.cur = null;
     this.yaw = 0;
     this.pos = this.root.position;
@@ -167,11 +178,85 @@ export class Person {
     this.lookT = 0;
     this.look = new V();
     this.lookS = new V();
-    this.rest = {};
-    for (const k of [...EYE, 'MJaw']) this.rest[k] = this.B[k]?.quaternion.clone();
     this.blink = Math.random() * 4;
     this.seed = Math.random() * 100;
     this.t = this.seed;
+    this.dress(id);
+  }
+  /** Whether the look can change now without a jump: not on the way into a chair, and nothing holds the hands or feet. */
+  can(id) {
+    return !this.mv && !this.hook && !(this.due && sex(id) !== this.g); // men and women have their own way of sitting down
+  }
+  /** Becomes another person who goes on with exactly what this one was doing. */
+  wear(id) {
+    const old = this.mdl,
+      B = this.B,
+      m = this.meshes,
+      c = this.cur,
+      x = c && this.act[c],
+      k = x ? x.time / this.C[c].dur : 0,
+      rate = x ? x.timeScale : 1,
+      loop = !x || x.loop === THREE.LoopRepeat;
+    this.mixer.stopAllAction();
+    this.dress(id);
+    for (const s of ['L_Hand', 'R_Hand']) for (const o of [...B[s].children]) if (!o.isBone) this.B[s].add(o); // a mug stays in the hand
+    old.removeFromParent();
+    for (const o of m) {
+      o.material.dispose();
+      o.skeleton?.dispose();
+    }
+    this.cur = null;
+    if (c) this.play(c, { fade: 0, at: Math.min(k, 1), rate, loop });
+  }
+  dress(id) {
+    const a = this.lib.avatars[id],
+      mdl = cloneSkinned(a.scene),
+      t = a.t;
+    this.g = sex(id);
+    this.C = this.lib.clips[this.g];
+    mdl.scale.setScalar(0.01);
+    this.root.add(mdl);
+    this.mdl = mdl;
+    this.B = {};
+    this.meshes = [];
+    this._f = null;
+    mdl.traverse((o) => {
+      if (o.isBone) this.B[o.name.replace('Bip01_', '')] = o;
+      if (o.isSkinnedMesh) {
+        const n = o.material.name;
+        let m;
+        if (n === 'opacity' || n === 'glasses')
+          m = new THREE.MeshPhysicalMaterial({
+            map: t[n],
+            roughness: 0.8,
+            specularIntensity: 0.18,
+            envMapIntensity: 0.3,
+            side: THREE.DoubleSide,
+            alphaTest: 0.36,
+            alphaToCoverage: true,
+          });
+        else if (n === 'head')
+          m = new THREE.MeshPhysicalMaterial({
+            map: t.head,
+            normalMap: t.headN,
+            roughnessMap: t.headR,
+            roughness: 0.82,
+            sheen: 0.35,
+            sheenColor: new THREE.Color(0.5, 0.22, 0.15),
+            sheenRoughness: 0.55,
+            specularIntensity: 0.7,
+          });
+        else m = new THREE.MeshStandardMaterial({ map: t[n], normalMap: t[n + 'N'], roughnessMap: t[n + 'R'] || null, roughness: t[n + 'R'] ? 1 : 0.62 });
+        o.material = patch(m, 'p', { ac: this.ac, key: n, skin: n === 'head' });
+        o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false;
+        this.meshes.push(o);
+      }
+    });
+    this.mixer = new THREE.AnimationMixer(mdl);
+    this.act = {};
+    this.rest = {};
+    for (const k of [...EYE, 'MJaw']) this.rest[k] = this.B[k]?.quaternion.clone();
     // hand frames, measured from the rig itself: along the fingers, toward the index finger, out of the back of the hand
     this.hand = {};
     for (const s of ['L', 'R']) {
@@ -211,12 +296,14 @@ export class Person {
   }
   // play a clip that moves the body (sit, stand): the group follows the captured root path exactly
   move(n, rate = 1) {
+    this.due = null;
     this.play(n, { loop: false, fade: 0.22, rate });
     this.mv = { n, x0: this.pos.x, z0: this.pos.z, y0: this.yaw, err: null };
     return this.mv;
   }
   startFor(n, tx, tz, tyaw) {
     // where to stand so that clip n ends exactly on the target
+    this.due = n;
     const e = this.C[n].end,
       y0 = tyaw - e[2],
       c = Math.cos(y0),

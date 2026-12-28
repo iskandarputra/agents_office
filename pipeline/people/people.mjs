@@ -1,4 +1,4 @@
-// Turns the Rocketbox people into compact GLB files inside site/people.json.
+// Turns each Rocketbox person into a compact file, site/people/<name>.glb. Names on the command line build only those people.
 import { THREE, RB, SITE, PEOPLE, load } from './fbx.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -18,8 +18,36 @@ globalThis.FileReader = class {
     });
   }
 };
-const L = PEOPLE,
-  PJ = {};
+const only = process.argv.slice(2),
+  L = PEOPLE.filter((p) => !only.length || only.includes(p.split('/')[1])),
+  DIR = path.join(SITE, 'people');
+fs.mkdirSync(DIR, { recursive: true });
+/** Smaller numbers where nobody sees the difference: this halves the file. */
+function pack(g) {
+  const A = THREE.BufferAttribute,
+    n = g.attributes.position.count,
+    out = (k, T, f) => {
+      const a = g.attributes[k];
+      g.setAttribute(k, new A(T.from(a.array, f), a.itemSize, true));
+    };
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+  out('normal', Int16Array, (x) => Math.round(x * 32767));
+  if (g.attributes.uv.array.every((x) => x >= 0 && x <= 1)) out('uv', Uint16Array, (x) => Math.round(x * 65535));
+  const w = g.attributes.skinWeight.array,
+    W = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    // the four weights of a point must still add up to exactly 1
+    const v = [0, 1, 2, 3].map((k) => w[i * 4 + k]),
+      s = v[0] + v[1] + v[2] + v[3] || 1,
+      b = v.map((x) => Math.round((x / s) * 255));
+    b[b.indexOf(Math.max(...b))] += 255 - b.reduce((x, y) => x + y);
+    W.set(b, i * 4);
+  }
+  g.setAttribute('skinWeight', new A(W, 4, true));
+  g.setAttribute('skinIndex', new A(Uint8Array.from(g.attributes.skinIndex.array), 4));
+  if (n < 65536) g.setIndex(new A(Uint16Array.from(g.index.array), 1));
+}
+let all = 0;
 for (const p of L) {
   const n = p.split('/')[1];
   const o = load(RB + `Avatars/${p}/Export/${n}.fbx`);
@@ -54,6 +82,7 @@ for (const p of L) {
     if (b.length) mg.addGroup(s, b.length, i);
     s += b.length;
   });
+  pack(mg);
   sk.geometry = mg;
   sk.material = mats.map((m) => {
     const x = new THREE.MeshStandardMaterial();
@@ -67,7 +96,8 @@ for (const p of L) {
     x.children.filter((c) => c.isLight).forEach((c) => x.remove(c));
   });
   const buf = await new GLTFExporter().parseAsync(o, { binary: true, onlyVisible: false });
-  PJ[n] = Buffer.from(buf).toString('base64');
+  fs.writeFileSync(path.join(DIR, n + '.glb'), Buffer.from(buf));
+  all += buf.byteLength;
   const bb = new THREE.Box3().setFromObject(o);
   console.log(
     n,
@@ -81,6 +111,4 @@ for (const p of L) {
     ((buf.byteLength / 1024) | 0) + 'KB',
   );
 }
-const out = path.join(SITE, 'people.json');
-fs.writeFileSync(out, JSON.stringify(PJ));
-console.log('people.json', (fs.statSync(out).size / 1e6).toFixed(1), 'MB');
+console.log(L.length, 'people,', (all / 1e6).toFixed(1), 'MB');

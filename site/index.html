@@ -67,6 +67,7 @@ dialog::backdrop{background:rgb(10 13 15/.34)}
 :is(.btn,.acts button,#askb button,#follow,#usex,#infox):active{transform:scale(.975)}
 .acts button:disabled{opacity:.5;cursor:default;background:var(--well);transform:none}
 :is(.btn,.acts button).main,.acts button[aria-pressed=true],#follow[aria-pressed=true],#askb button:first-child,#usex,#infox{background:var(--solid);color:var(--onsolid)}
+:is(.btn,.acts button).main:hover,.acts button[aria-pressed=true]:hover,#follow[aria-pressed=true]:hover,#askb button:first-child:hover{background:color-mix(in srgb,var(--solid),var(--plain) 16%)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts button{padding:8px 10px}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
@@ -104,7 +105,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #side li button{display:grid;grid-template-columns:36px 1fr;column-gap:11px;align-items:center;width:100%;padding:6px 10px;border-radius:14px;text-align:left;min-height:50px}
 #side li button:hover{background:var(--well)}
 #side li button[aria-current=true]{background:var(--thumb);box-shadow:0 1px 2px rgb(0 0 0/.12)}
-#side li i{grid-row:1/3;position:relative;width:36px;height:36px;border-radius:50%;background:var(--well) center/cover}
+#side li i{grid-row:1/3;position:relative;width:36px;height:36px;border-radius:50%;background:var(--well) 50% 11%/230%}
 #side li i::after{content:"";position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px light-dark(#f4f5f5,#24292c)}
 #side li b{align-self:end;font-size:14.5px;font-weight:600;line-height:1.25;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #side li span{grid-column:2;align-self:start;font-size:12.5px;color:var(--soft);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -131,7 +132,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 /* somebody up close */
 #panel,#fun{position:fixed;right:16px;top:16px;width:324px;max-height:calc(100% - 128px);overflow:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--press) transparent}
 #fun{z-index:6}
-#pface{float:left;width:58px;height:58px;margin:0 14px 10px 0;border-radius:50%;background:var(--well) center/cover}
+#pface{float:left;width:58px;height:58px;margin:0 14px 10px 0;border-radius:50%;background:var(--well) 50% 11%/230%}
 #panel h2,#fun h2{margin:0;font-size:23px;line-height:1.15;font-weight:600;letter-spacing:-.02em;padding-right:40px;overflow-wrap:anywhere}
 #panel h2{padding-top:4px}
 #prole{margin:3px 0 0;color:var(--soft);font-size:14px;overflow:hidden}
@@ -154,7 +155,8 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #facts :is(dt,dd){padding:6px 0;border-top:1px solid var(--line)}
 #facts dt{color:var(--soft)}
 #facts dd{margin:0;padding-left:14px;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#follow{width:100%;margin-top:14px}
+#pact{margin-top:14px}
+#pact button{padding-inline:6px}
 #plog{list-style:none;margin:2px 0 0;padding:0;font-size:13.5px}
 #plog li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
 #plog li:first-child{border:0}
@@ -271,6 +273,26 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 #usage tbody th{text-align:left;font-weight:500;overflow-wrap:anywhere}
 #usage tbody th small{margin-left:7px;font-weight:400}
 #usage tbody tr>*{padding:7px 0;border-top:1px solid var(--line)}
+/* characters: the list scrolls, everything around it stays */
+#who{max-width:880px;padding:22px 0 0;overflow:hidden}
+#who[open]{display:flex;flex-direction:column}
+#who>:is(h2,#whos,#whob,.row){margin-inline:24px}
+#whos{margin-block:0 14px;color:var(--soft);font-size:14px;max-width:62ch}
+#whob{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
+#whog{overflow-x:auto;scrollbar-width:none;max-width:100%}
+#whog button{flex:none}
+#whol{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--press) transparent;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:4px 24px 20px;border-top:1px solid var(--line);padding-top:16px}
+#whol button{position:relative;display:grid;align-content:start;gap:1px;padding:5px 5px 9px;border-radius:18px;text-align:left}
+#whol button:hover{background:var(--well)}
+#whol :is(img,i){display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;background:var(--well)}
+#whol i{display:grid;place-items:center}
+#whol svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#whol b{font-size:14px;font-weight:600;line-height:1.25;padding:6px 5px 0}
+#whol small{font-size:12px;line-height:1.3;color:var(--soft);padding:0 5px}
+#whol em{position:absolute;left:11px;top:11px;max-width:calc(100% - 22px);padding:2px 9px;border-radius:99px;background:rgb(22 27 30/.72);color:#fff;font-style:normal;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#whol button[aria-pressed=true]{background:var(--thumb);box-shadow:inset 0 0 0 2px var(--ink)}
+#who .row{margin-block:0;padding:14px 0 18px;border-top:1px solid var(--line)}
+#whon{color:var(--soft);font-size:14px}
 #arcd,#photo{max-width:calc(100% - 24px);max-height:94vh}
 #arcd{width:fit-content}
 #arcd p{margin:0 0 14px;font-size:14px;color:var(--soft)}
@@ -294,16 +316,21 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   #fun{max-height:62%}
   #pface{width:48px;height:48px}
   #dock{bottom:8px;max-width:calc(100% - 16px)}
+  #dock>button{min-width:42px;font-size:0;gap:0}
+  #dock>.cut{margin-inline:0}
   .open :is(#plog,#plogh){display:none}
   .arc{grid-template-columns:1fr}
   .pads{display:flex}
   #toast{top:72px}
+  #who{padding-top:18px}
+  #who>:is(h2,#whos,#whob,.row){margin-inline:16px}
+  #whol{grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:6px;padding-inline:12px}
   #views{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-bytes="55457505">
+<body data-bytes="52534814">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button">Agents</button>
@@ -326,7 +353,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <h3 id="pth">Current task</h3><div id="ptask"></div><div id="pdoing"></div>
   <div class="prog" id="prog"><div><span id="pbar"></span></div><span id="ppc"></span></div>
   <dl id="facts" hidden></dl>
-  <button id="follow" type="button" aria-pressed="true">Follow</button>
+  <div id="pact" class="acts"><button id="follow" type="button" aria-pressed="true">Follow</button><button id="plook" type="button">Change character</button></div>
   <h3 id="plogh">Recent activity (sample)</h3><ul id="plog"></ul>
 </aside>
 <section id="fun" class="card" hidden aria-labelledby="funt">
@@ -356,6 +383,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <span class="cut"></span>
   <label for="tod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></svg><input id="tod" type="range" min="0" max="100" value="100" aria-label="Time of day, evening to morning"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.800"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600 18 18M18 6l-1.400 1.400M7.400 16.600 6 18"/></svg></label>
   <span class="cut"></span>
+  <button id="people" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3"/><path d="M3.500 19c0-3.300 2.400-5.200 5.500-5.200s5.500 1.900 5.500 5.200M15 5.900a3 3 0 0 1 0 5.200M17 14.200c2.200.6 3.500 2.300 3.500 4.800"/></svg>People</button>
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
   <button id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11.300v4.700M12 8v.1"/></svg>About</button>
 </nav>
@@ -385,12 +413,21 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <p class="soft">These effects need Full. Automatic starts with Full and steps down if your computer is slow.</p>
   <button id="picx" type="button">Close</button>
 </dialog>
+<dialog id="who" aria-labelledby="whot">
+  <h2 id="whot"></h2>
+  <p id="whos"></p>
+  <div id="whob"><div id="whom" class="seg" role="group" aria-label="Who may come in"><button type="button" data-m="any">Anyone</button><button type="button" data-m="mine">My choice</button></div><div id="whog" class="seg" role="group" aria-label="Show"></div></div>
+  <div id="whol" role="group" aria-label="Characters"></div>
+  <div class="row"><button id="whox" class="btn main" type="button">Done</button><span id="whon" role="status"></span></div>
+</dialog>
 <dialog id="info">
   <h2>About this office</h2>
   <p class="islive">People stand for your Claude Code sessions, their helpers and anything else you connect. Names, states and activity are real. What's on their screens is only a picture. The office watches and can't change anything.</p>
   <p class="isdemo">This is the demo. Every person, task, message and number in it is invented.</p>
   <h3>Off duty</h3>
   <p>People with a light tag are off duty: they aren't sessions and never count as one. They play, talk in the meeting room or do something of their own at a desk. Click them, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot. Turn them off under Off duty.</p>
+  <h3>Characters</h3>
+  <p>Click a person and choose Change character to pick who stands for that project. Under People you choose who is in the office. Both change looks only, and stay in this browser.</p>
   <h3>Robots</h3>
   <p>The coffee robot brings a cup to people who order one. Click a person and choose Bring coffee, or click the robot to see its job and battery. Both robots and everything on the fleet screen are simulated. They never touch a session. Turn the service off under Off duty.</p>
   <h3>Moving around</h3>

@@ -28,7 +28,7 @@ const only = process.argv[2],
       await fn(o.page, o.office);
       await check(`${name}: no errors on the page`, async () =>
         assert.deepEqual(
-          o.errors.filter((e) => !/ERR_|EventSource|Failed to load/.test(e)),
+          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of/.test(e)),
           [],
         ),
       );
@@ -250,7 +250,10 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.match(await text(p, '#mode'), /nobody is here/);
     assert.match(await p.evaluate(() => localStorage.getItem('agent-office.offduty')), /"mode":"off"/);
     await p.click('#funmode input[value=always]');
-    await step(p, 60);
+    for (let i = 0; i < 15; i++) {
+      await step(p, 5);
+      await p.evaluate(() => Promise.all(office.sim.lib.coming.values())); // characters load in real time
+    }
     assert.equal(await p.evaluate(() => office.agents.length), 10);
     await p.click('#funx');
   });
@@ -510,6 +513,114 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     await p.click('#dayo');
     await step(p, 2);
     assert.equal(await p.locator('#offlist li').count(), 10);
+  });
+});
+await part('people', { test, live: true }, async (p) => {
+  const names = ['website', 'api', 'website'],
+    sess = (n) => names.slice(0, n).map((name, i) => ({ id: `p${i}`, parent: null, project: name, name: i === 2 ? 'website 2' : name, role: 'Claude Code', state: 'work', kind: 'edit', text: 'Editing', log: [], order: i, since: Date.now() })),
+    feed = (n) => p.evaluate((L) => office.take({ now: Date.now(), events: 1, agents: L }), sess(n)),
+    who = (i) => p.evaluate((i) => office.sim.ids.get('p' + i)?.av, i),
+    // lets a character load, then moves the room on
+    until = async (fn, arg, s = 40) => {
+      for (let i = 0; i < s; i++) {
+        if (await p.evaluate(fn, arg)) return true;
+        await step(p, 1);
+      }
+      return false;
+    },
+    ready = () => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 }).then(() => p.waitForTimeout(1300)),
+    tile = (n) => `#whol button:has(b:text-is("${n}"))`,
+    calls = [];
+  p.on('request', (r) => r.method() !== 'GET' && calls.push(r.url()));
+  await check('people: dozens of characters, in groups', async () => {
+    await p.click('#people');
+    assert.ok((await p.locator('#whol button:visible').count()) >= 48);
+    await p.click('#whog [data-g=business]');
+    const n = await p.locator('#whol button:visible').count();
+    assert.ok(n > 5 && n < 20);
+    await p.click('#whog [data-g=all]');
+    assert.equal(await p.evaluate(() => [...document.querySelectorAll('#whol button[aria-pressed=true]')].length), 10);
+    await p.waitForTimeout(400);
+    await shot(p, 'people');
+  });
+  await check('people: the arrow keys move through them', async () => {
+    await p.locator('#whol button[tabindex="0"]').focus();
+    await p.keyboard.press('Home');
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await p.evaluate(() => document.activeElement.querySelector('b').textContent), 'Hana');
+  });
+  await check('people: only the ones you choose stay, and the page remembers them', async () => {
+    await p.evaluate(() => office.cast.setCrew(['Male_Adult_09', 'Female_Adult_03']));
+    await p.click(tile('Lin'));
+    assert.match(await text(p, '#whon'), /Lin is coming in/);
+    assert.equal(await p.getAttribute('#whom [data-m=mine]', 'aria-pressed'), 'true');
+    await p.click('#whox');
+    assert.ok(
+      await until(() => office.agents.length === 3 && office.agents.map((a) => a.name).sort().join() === 'Kenji,Lin,Mei', null, 90),
+      await p.evaluate(() => office.agents.map((a) => a.name).join()),
+    );
+    await p.reload();
+    await ready();
+    assert.deepEqual(await p.evaluate(() => office.agents.map((a) => a.name).sort()), ['Kenji', 'Lin', 'Mei']);
+    await p.evaluate(() => office.cast.setCrew(null));
+  });
+  await check('people: a character chosen for a session changes at once, and nobody appears twice', async () => {
+    await feed(2);
+    await step(p, 1);
+    await p.click('#list li:first-child button');
+    await step(p, 1);
+    await p.click('#plook');
+    assert.match(await text(p, '#whot'), /website/);
+    await p.click(tile('Erik'));
+    await p.click('#whox');
+    assert.ok(await until(() => office.sim.ids.get('p0').av === 'Construction_Male_07'), 'changed');
+    assert.match(await p.getAttribute('#pface', 'style'), /Construction_Male_07/);
+    assert.ok(await p.evaluate(() => new Set(office.agents.map((a) => a.want || a.av)).size === office.agents.length));
+    await step(p, 8);
+    await shot(p, 'character');
+  });
+  await check('people: a second session of the project gets somebody else, and its own choice', async () => {
+    await feed(3);
+    await step(p, 1);
+    assert.notEqual(await who(2), await who(0));
+    await p.evaluate(() => ((office.who.a = office.sim.ids.get('p2')), office.who.pick('Medical_Male_01')));
+    assert.ok(await until(() => office.sim.ids.get('p2').av === 'Medical_Male_01'), 'changed');
+    assert.equal(await who(0), 'Construction_Male_07');
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.people')).by), {
+      'project:website': ['Construction_Male_07', 'Medical_Male_01'],
+    });
+  });
+  await check('people: a new session gets a person at once, even if its character has to load', async () => {
+    await p.reload();
+    await ready();
+    const r = await p.evaluate((L) => {
+      const had = office.sim.lib.has('Construction_Male_07');
+      office.take({ now: Date.now(), events: 1, agents: L });
+      const a = office.sim.ids.get('p0');
+      return [had, !!a, !!a?.p];
+    }, sess(1));
+    assert.deepEqual(r, [false, true, true]);
+    assert.ok(await until(() => office.sim.ids.get('p0').av === 'Construction_Male_07'), 'remembered');
+  });
+  await check('people: a character that cannot load changes nothing', async () => {
+    await p.route('**/Pilot_Male_01*', (r) => r.abort());
+    const was = await who(0);
+    await p.evaluate(() => office.sim.look(office.sim.ids.get('p0'), 'Pilot_Male_01'));
+    await p.waitForTimeout(500);
+    await step(p, 2);
+    assert.deepEqual([await who(0), await p.evaluate(() => office.sim.ids.get('p0').want)], [was, null]);
+  });
+  await check('people: looks nobody has leave the memory again, and nothing is sent anywhere', async () => {
+    const n = await p.evaluate(async () => {
+      const lib = office.sim.lib;
+      for (const id of office.cast.order('x').filter((x) => !lib.has(x)).slice(0, 8)) await lib.load(id);
+      return Object.keys(office.sim.lib.avatars).length;
+    });
+    await step(p, 30);
+    const m = await p.evaluate(() => [Object.keys(office.sim.lib.avatars).length, office.agents.length]);
+    assert.ok(m[0] < n && m[0] <= m[1] + 5, `${n} to ${m}`);
+    assert.deepEqual(calls, []);
   });
 });
 await part('calm', { test, day: 'off', calm: true, width: 390, height: 780 }, async (p) => {
