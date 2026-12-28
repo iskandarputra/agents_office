@@ -39,6 +39,10 @@
 - Nobody pets the robot, waters the plants or carries a plate. There's no recording that fits.
 - Nobody uses the lobby's bench, coats or parcels, and the lift has only one floor.
 - In the lab, people solder and read the instruments. Nobody works in the fume hood, uses the printer or sits on the stools: there's no recording that fits.
+- Reflections on tables only show what is in the picture. What's behind the camera or hidden isn't reflected. The floor has a true mirror picture.
+- Motion blur follows the camera, not people or the ball.
+- Light shafts come from the sun only, not from lamps.
+- The new effects (light shafts, reflections, soft shadows, steam) were looked at in pictures, but their speed wasn't measured on a real graphics card.
 - Blurred glass over a moving picture costs time on the graphics card. This wasn't measured on a real one. On the lowest quality the glass is solid.
 
 ## Next steps for realism

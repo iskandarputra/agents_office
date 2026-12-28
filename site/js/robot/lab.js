@@ -85,6 +85,10 @@ export class Lab {
     this.iron.position.set(0.6, BENCH.h + 0.125, 0);
     this.iron.rotation.set(-0.72, 0, 0);
   }
+  /** Where the hot end of the iron is. */
+  tip() {
+    return this.iron.localToWorld((this.end ??= new V()).set(0, -0.1125, 0));
+  }
   /** White letters on the glass next to the door. */
   sign() {
     const c = document.createElement('canvas');

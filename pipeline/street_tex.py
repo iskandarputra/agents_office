@@ -40,3 +40,16 @@ for m, rng in (("day", 3.2), ("dusk", 1.15)):
     e = np.clip(a / rng, 0, 1)
     e = np.where(e <= 0.0031308, e * 12.92, 1.055 * np.maximum(e, 1e-9) ** (1 / 2.4) - 0.055)
     Image.fromarray((e * 255 + 0.5).astype("uint8")).save(O + f"city_{m}.webp", quality=88)
+
+# where the sky is. The page draws the sky itself there, with clouds
+f = BUILD + "city_sky.exr"
+if os.path.exists(f):
+    from scipy.ndimage import gaussian_filter as gf
+
+    i = bpy.data.images.load(f)
+    w, h = i.size
+    a = np.empty(w * h * 4, "f")
+    i.pixels.foreach_get(a)
+    a = 1 - np.clip(a.reshape(h, w, 4)[::-1, :, 3], 0, 1)
+    a = gf(a, w / 2560 * 1.2)
+    Image.fromarray((a * 255 + 0.5).astype("uint8")).save(O + "city_sky.webp", quality=90)

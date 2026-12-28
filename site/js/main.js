@@ -4,6 +4,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { LightPass, MotionPass } from './fx.js';
+import { Air } from './air.js';
 import { U } from './core.js';
 import { loadRoom } from './room.js';
 import { loadPeople, addClips, damp, wrap } from './people.js';
@@ -50,7 +52,7 @@ try {
   throw e;
 }
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap; // core.js makes the shadows soft, and fx.js needs to read the plain depth
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.info.autoReset = false;
@@ -93,6 +95,7 @@ composer.addPass(ao);
     hide(ring);
     caps.forEach(hide);
     room.thin.forEach(hide);
+    air.all.forEach(hide);
     for (const a of sim.agents) for (const m of a.p.meshes) if (m.material.alphaTest) hide(m);
     draw(...x);
     off.forEach((o) => {
@@ -114,15 +117,17 @@ const grade = new ShaderPass(
       toneMappingExposure: { value: 1.2 },
       time: { value: 0 },
       asp: { value: 1 },
-      warm: { value: 0 },
+      day: { value: 1 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float time,asp,warm; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float time,asp,day; varying vec2 vUv;
     #include <tonemapping_pars_fragment>
     float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
     void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; vec2 d=(vUv-.5)*vec2(min(asp,1.6),1.); c*=1.-dot(d,d)*.34; c=AgXToneMapping(max(c,0.));
       c=clamp(c,0.,1.); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.16); c=pow(max(c,0.),vec3(1.13))*1.07;
-      c=mix(c*12.92, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); c+=(h(vUv*vec2(1920.,1080.)+fract(time)*61.)-.5)*.018; gl_FragColor=vec4(c,1.); }`,
+      // shadows a little cooler, lights a little warmer; after dark more of both
+      float sh=1.-smoothstep(0.,.45,l), hi=smoothstep(.35,.95,l), k=mix(1.6,1.,day); c+=vec3(-.006,.0005,.010)*sh*k*min(1.,l*9.)+vec3(.014,.004,-.014)*hi*k; c=max(c,0.);
+      c=mix(c*12.92, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); c+=(h(vUv*vec2(1920.,1080.)+fract(time)*61.)-.5)*mix(.024,.012,smoothstep(.05,.8,l)); gl_FragColor=vec4(c,1.); }`,
     toneMapped: false,
   }),
 );
@@ -130,7 +135,14 @@ grade.renderToScreen = true;
 composer.addPass(grade);
 
 // ---------------------------------------------------------------- quality: starts high, steps down only if frames are slow
-const Q = { level: T.q ?? 3, auto: T.q === undefined, res: 1, mirror: true };
+const Q = { level: T.q ?? 3, auto: T.q === undefined, res: 1, mirror: true, fx: true };
+/** What the person chose under Picture. Everything is on until somebody turns it off. */
+const LOOK = { quality: 'auto', shafts: true, mirrors: true, motion: true, air: true, soft: true };
+try {
+  Object.assign(LOOK, JSON.parse(localStorage.getItem('agent-office.picture')));
+} catch {
+  // private windows may refuse storage
+}
 const mir = new THREE.WebGLRenderTarget(8, 8, {
   type: THREE.HalfFloatType,
   generateMipmaps: true,
@@ -138,6 +150,7 @@ const mir = new THREE.WebGLRenderTarget(8, 8, {
 });
 U.tMir.value = mir.texture;
 function size() {
+  if (air) air.h.value = innerHeight * Q.res * (T.dpr ?? Math.min(devicePixelRatio || 1, [0, 0.8, 1.25, 2][Q.level]));
   const w = innerWidth,
     h = innerHeight,
     cap = [0, 0.8, 1.25, 2][Q.level];
@@ -153,6 +166,7 @@ function size() {
   const s = Math.min(1, 1100 / (w * pr)) * (Q.level > 2 ? 1 : 0.6);
   mir.setSize(Math.round(w * pr * s), Math.round(h * pr * s));
   Q.mirror = Q.level > 1;
+  U.uSoft.value = Q.level > 2 && LOOK.soft ? 1 : 0;
   U.uMirLod.value = 5.2 + Math.log2(Math.max(0.4, mir.width / 1100));
 }
 addEventListener('resize', size);
@@ -492,6 +506,7 @@ function light(v) {
   room.sun.intensity = 8.5 * s * s;
   room.sun.color.setRGB(1, 0.72 + 0.17 * s, 0.44 + 0.3 * s);
   room.view.material.uniforms.day.value = d;
+  grade.uniforms.day.value = v;
   grade.uniforms.toneMappingExposure.value = 1.14 + (1 - v) * 0.2;
   for (const m of room.glow) m.emissiveIntensity = m.userData.e * (m.userData.e < 1 ? 1.4 - 0.6 * v : 1);
   scr.dm.emissiveIntensity = 0.72 + 0.5 * v;
@@ -504,9 +519,11 @@ function captureEnv() {
   envDirty = 0;
   const old = env,
     h = [...sim.agents.map((a) => a.p.root), body.root, ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
+  h.push(...air.all.filter((o) => o.visible));
   h.forEach((o) => {
     o.visible = false;
   });
+  room.view.material.uniforms.disc.value = 0; // the sun itself would sparkle in every reflection
   for (const g of room.panes) g.visible = false;
   ring.visible = false;
   const c = ceilHidden;
@@ -521,6 +538,7 @@ function captureEnv() {
   room.glass.uniforms.env.value = cube.texture;
   U.uMirOn.value = mo;
   if (c) showCeil(false);
+  room.view.material.uniforms.disc.value = 1;
   h.forEach((o) => {
     o.visible = true;
   });
@@ -801,6 +819,13 @@ async function start() {
   things = new Things(room, scene);
   gear = new Gear(things);
   body = new Body(rb, scene);
+  const floating = new THREE.Group();
+  scene.add(floating);
+  air = new Air(floating, room.probes, room.sun);
+  fx = new LightPass(camera, ao, room.sun);
+  motion = new MotionPass(camera, ao);
+  composer.insertPass(fx, 2);
+  composer.insertPass(motion, 3);
   scr = new Screens(room, scene);
   pm = new THREE.PMREMGenerator(renderer);
   cube = new THREE.WebGLCubeRenderTarget(T.cube ?? 256, {
@@ -906,6 +931,10 @@ async function start() {
     camera,
     renderer,
     bloom,
+    air,
+    fx,
+    motion,
+    LOOK,
     cam,
     goal,
     view,
@@ -930,6 +959,9 @@ async function start() {
   if (!T.manual) requestAnimationFrame(loop);
 }
 let lib,
+  air,
+  fx,
+  motion,
   things,
   gear,
   body,
@@ -1139,6 +1171,7 @@ function tune(ms) {
   if (med > 21) {
     // fewer people at play first, then a lighter picture
     if (sim.fun && sim.fun.cap > 7) sim.fun.cap = 7;
+    else if (Q.fx && Q.level > 2 && med < 48) Q.fx = false;
     else if (Q.level > 1) Q.level -= med > 48 ? Q.level - 1 : 1;
     else if (Q.res > 0.6) Q.res = Math.max(0.6, Q.res - (med > 48 ? 0.4 : 0.15));
     else {
@@ -1161,6 +1194,9 @@ function frame(ms, first, dry) {
   if (sim.fun) sound.update(camera.position, HIFI);
   moveCamera(dt);
   gear.update(dt, sim, camera);
+  air.puffs.parent.visible = LOOK.air;
+  if (LOOK.air) air.update(dt, camera.position, gear.air(sim));
+  room.view.material.uniforms.t.value = calm ? 0 : air.clock = (air.clock || 0) + dt;
   scr.update(first ? 1 : dt, sim);
   const hi = camera.position.y > 3.3 || camera.position.z > -0.3;
   if (hi !== ceilHidden) showCeil(!hi);
@@ -1179,7 +1215,14 @@ function frame(ms, first, dry) {
     captureEnv();
   }
   if (!dry) {
-    ao.enabled = Q.ao !== false && Q.level > 2 && !ceilHidden;
+    const near = Q.level > 2 && !ceilHidden,
+      fine = near && Q.fx;
+    ao.enabled = Q.ao !== false && near;
+    fx.haze = LOOK.shafts ? 1 : 0;
+    fx.mirror = LOOK.mirrors ? 1 : 0;
+    fx.time = calm ? 0 : air.clock;
+    fx.enabled = ao.enabled && fine && (LOOK.shafts || LOOK.mirrors);
+    motion.check(dt, ao.enabled && fine && LOOK.motion && !calm);
     reflect();
     grade.uniforms.time.value = calm ? 0 : (performance.now() / 1000) % 10;
     composer.render(dt);
@@ -1295,6 +1338,47 @@ $('need').onclick = () => {
 $('rosterb').onclick = () => document.body.classList.toggle('roster');
 $('tod').oninput = (e) => light(+e.target.value / 100);
 $('about').onclick = () => $('info').showModal();
+$('pic').onclick = () => {
+  picture(); // Automatic may have stepped down since
+  $('picd').showModal();
+};
+$('picx').onclick = () => $('picd').close();
+/** Applies the choices under Picture. */
+function picture(fresh) {
+  if (fresh && T.q === undefined) {
+    Q.auto = LOOK.quality === 'auto';
+    Q.level = { light: 1, balanced: 2 }[LOOK.quality] || 3;
+    Q.res = 1;
+    Q.fx = true;
+    ft = [];
+    fn = 0;
+  }
+  for (const b of $('picq').children) b.setAttribute('aria-pressed', b.dataset.q === LOOK.quality);
+  for (const b of $('pico').querySelectorAll('input')) {
+    b.checked = LOOK[b.name];
+    b.disabled = Q.level < 3 && b.name !== 'air';
+  }
+  document.body.classList.toggle('plain', Q.level < 2);
+  size();
+}
+const picked = (fresh) => {
+  picture(fresh);
+  try {
+    localStorage.setItem('agent-office.picture', JSON.stringify(LOOK));
+  } catch {
+    // see LOOK
+  }
+};
+$('picq').onclick = (e) => {
+  if (!e.target.dataset.q) return;
+  LOOK.quality = e.target.dataset.q;
+  picked(true);
+};
+$('pico').onchange = (e) => {
+  LOOK[e.target.name] = e.target.checked;
+  picked();
+};
+picture(true);
 $('infox').onclick = () => $('info').close();
 start().catch((e) => {
   console.error(e);

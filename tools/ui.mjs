@@ -107,6 +107,39 @@ await part('demo', { test }, async (p) => {
     await step(p, 1);
     assert.ok(!(await shown(p, '#ask')));
   });
+  await check('demo: Picture switches effects off, and remembers it', async () => {
+    await p.click('#pic');
+    await step(p, 0.2);
+    assert.ok(await shown(p, '#picd'));
+    await p.click('#picq [data-q=full]');
+    await p.click('#pico [name=air]');
+    await shot(p, 'picture');
+    const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.picture')));
+    assert.deepEqual([kept.quality, kept.air, kept.shafts], ['full', false, true]);
+    await p.click('#picx');
+  });
+  await check('demo: every effect draws at full quality', async () => {
+    const r = await p.evaluate(() => {
+      const f = office,
+        was = f.Q.level;
+      Object.assign(f.LOOK, { shafts: true, mirrors: true, motion: true, air: true, soft: true });
+      f.Q.level = 3;
+      f.size();
+      f.view('lounge');
+      Object.assign(f.cam, { az: f.goal.az, po: f.goal.po, d: f.goal.d, sd: undefined });
+      f.cam.t.copy(f.goal.t);
+      f.frame(40);
+      f.goal.az += 0.02; // a small turn: a jump would count as a cut and isn't blurred
+      f.cam.az = f.goal.az;
+      f.frame(40);
+      const on = [f.fx.enabled, f.motion.enabled, f.U.uSoft.value, f.air.dust.visible, !!f.fx.sun.shadow.map.depthTexture],
+        bad = f.renderer.info.programs.filter((x) => x.diagnostics && !x.diagnostics.runnable).length;
+      f.Q.level = was;
+      f.size();
+      return [...on, bad];
+    });
+    assert.deepEqual(r, [true, true, 1, true, true, 0]);
+  });
   await check('demo: evening and About work', async () => {
     await p.evaluate(() => {
       const t = document.getElementById('tod');

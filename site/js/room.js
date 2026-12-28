@@ -76,11 +76,12 @@ export async function loadRoom(scene, onBytes, base = '') {
   ];
   const T = {},
     lm = {};
-  const [json, chairJ, cityD, cityN] = await Promise.all([
+  const [json, chairJ, cityD, cityN, citySky] = await Promise.all([
     getJSON(base + 'room.json', onBytes),
     getJSON(base + 'chair.json', onBytes),
     tex(base + 'tex/city_day.webp', { srgb: true, repeat: false }),
     tex(base + 'tex/city_dusk.webp', { srgb: true, repeat: false }),
+    tex(base + 'tex/city_sky.webp', { repeat: false }),
     ...names.map((n) =>
       tex(base + `tex/${n}.webp`, { srgb: n.endsWith('_c') }).then((t) => {
         T[n] = t;
@@ -134,6 +135,7 @@ export async function loadRoom(scene, onBytes, base = '') {
       range: json.range,
       col: e.col !== undefined,
       mirror: k === 'floor',
+      leaf: !!d?.leaf || k === 'pplant__leaves',
     });
     return m;
   };
@@ -182,11 +184,23 @@ export async function loadRoom(scene, onBytes, base = '') {
     sg,
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      uniforms: { a: { value: cityD }, b: { value: cityN }, day: { value: 1 } },
+      // the buildings are a picture. The sky is calculated, with its real range of brightness and clouds that drift
+      uniforms: { a: { value: cityD }, b: { value: cityN }, m: { value: citySky }, day: { value: 1 }, t: { value: 0 }, disc: { value: 1 }, S: { value: SUN.clone().negate() } },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform sampler2D a,b; uniform float day; void main(){ vec3 n=normalize(d);
+      fragmentShader: `varying vec3 d; uniform sampler2D a,b,m; uniform float day,t,disc; uniform vec3 S;
+      float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+      vec3 sky(vec3 n, vec3 dusk){ float e=max(n.y,0.), c=max(dot(n,S),0.);
+        vec3 k=mix(vec3(1.55,1.95,2.3),vec3(.2,.56,1.65),pow(min(e*1.25,1.),.52));
+        k+=vec3(1.,.86,.66)*(pow(c,7.)*.6+pow(c,48.)*2.2+pow(c,420.)*7.)+vec3(1.,.9,.75)*smoothstep(.99972,.99986,c)*42.*disc;
+        vec3 w=mix(dusk,k,day);
+        vec2 p=n.xz/(e+.16)*1.15+vec2(t*.0042,t*.0011); float f=fb(p+.35*fb(p*1.9)), v=smoothstep(.47,.74,f)*smoothstep(.015,.16,e), th=smoothstep(.5,.95,fb(p+S.xz*.16));
+        vec3 lit=mix(vec3(3.7,3.65,3.55),vec3(1.5,1.7,2.05),th)+vec3(1.,.85,.62)*pow(c,9.)*(1.-th)*4.5;
+        return mix(w,mix(dusk*1.05+vec3(.05,.035,.04),lit,day),v*mix(.55,.93,day)); }
+      void main(){ vec3 n=normalize(d);
       vec2 uv=vec2(.5-atan(n.x,n.z)/3.14159265, asin(n.y)/1.57079633+.5);
-      vec3 c=mix(texture2D(b,uv).rgb*1.15, texture2D(a,uv).rgb*3.2, day); gl_FragColor=vec4(c,1.); }`,
+      vec3 c=mix(texture2D(b,uv).rgb*1.15, texture2D(a,uv).rgb*3.2, day); float q=smoothstep(.01,.4,texture2D(m,uv).r); if(q>.004) c=mix(c,sky(n,texture2D(b,uv).rgb*1.15),q); gl_FragColor=vec4(c,1.); }`,
     }),
   );
   view.position.set(9, 1.7, 1);

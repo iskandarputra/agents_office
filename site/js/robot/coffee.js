@@ -263,9 +263,11 @@ export class Coffee {
     this.gear.fill(c, 0);
     let t = 0;
     while (t < 2.6) {
+      this.rinsing = true;
       t += yield;
       this.g.hand.p.set(at.x + Math.sin(t * 5) * 0.018, at.y + Math.sin(t * 7) * 0.008, at.z);
     }
+    this.rinsing = false;
     yield* this.carry(0.7);
     this.job = 'Putting a cup away';
     while (!(yield* this.go(c.home))) yield* this.wait(0.5);

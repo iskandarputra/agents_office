@@ -188,6 +188,7 @@ input[type=range]:disabled{opacity:.4}
 :is(.opt,#funmode label) small{grid-column:1;font-size:13px;color:var(--soft);font-weight:400}
 .opt input{appearance:none;-webkit-appearance:none;position:relative;width:46px;height:28px;margin:0;border-radius:28px;background:var(--press);transition:background .2s;cursor:pointer}
 .opt input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.3);transition:transform .2s}
+.opt input:disabled{opacity:.4}
 .opt input:checked{background:#24a06f}
 .opt input:checked::after{transform:translateX(18px)}
 #funmode{border:0;padding:0;margin:0}
@@ -302,7 +303,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-bytes="55257505">
+<body data-bytes="55457505">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button">Agents</button>
@@ -355,6 +356,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <span class="cut"></span>
   <label for="tod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></svg><input id="tod" type="range" min="0" max="100" value="100" aria-label="Time of day, evening to morning"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.800"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600 18 18M18 6l-1.400 1.400M7.400 16.600 6 18"/></svg></label>
   <span class="cut"></span>
+  <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
   <button id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11.300v4.700M12 8v.1"/></svg>About</button>
 </nav>
 <dialog id="usage" aria-labelledby="ut">
@@ -369,11 +371,24 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <div class="row"><button id="arcgo" class="btn main" type="button" hidden>Play again</button><button id="arcx" class="btn" type="button">Close</button></div>
 </dialog>
 <dialog id="photo" aria-labelledby="photot"><h2 id="photot">Your photo</h2><img id="photoi" alt="The people in the office, posing together"><p id="photon" class="soft" hidden>To keep it, press and hold the picture, or right-click it.</p><div class="row"><a id="photos" class="btn main" download="office-photo.jpg">Save</a><button id="photox" class="btn" type="button">Close</button></div></dialog>
+<dialog id="picd" aria-labelledby="pict">
+  <h2 id="pict">Picture</h2>
+  <div id="picq" class="seg" role="group" aria-label="Quality"><button type="button" data-q="auto">Automatic</button><button type="button" data-q="light">Light</button><button type="button" data-q="balanced">Balanced</button><button type="button" data-q="full">Full</button></div>
+  <p id="fps"></p>
+  <div id="pico">
+    <label class="opt"><input type="checkbox" name="shafts">Light shafts<small>Sunlight you can see in the air</small></label>
+    <label class="opt"><input type="checkbox" name="mirrors">Reflections on tables<small>The floor always reflects, except with Light</small></label>
+    <label class="opt"><input type="checkbox" name="soft">Soft shadows<small>Softer the further away the thing is</small></label>
+    <label class="opt"><input type="checkbox" name="motion">Motion blur<small>Only while the camera moves</small></label>
+    <label class="opt"><input type="checkbox" name="air">Steam, smoke and dust<small>Over coffee, in the lab, in the sun</small></label>
+  </div>
+  <p class="soft">These effects need Full. Automatic starts with Full and steps down if your computer is slow.</p>
+  <button id="picx" type="button">Close</button>
+</dialog>
 <dialog id="info">
   <h2>About this office</h2>
   <p class="islive">People stand for your Claude Code sessions, their helpers and anything else you connect. Names, states and activity are real. What's on their screens is only a picture. The office watches and can't change anything.</p>
   <p class="isdemo">This is the demo. Every person, task, message and number in it is invented.</p>
-  <p id="fps"></p>
   <h3>Off duty</h3>
   <p>People with a light tag are off duty: they aren't sessions and never count as one. They play, talk in the meeting room or do something of their own at a desk. Click them, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot. Turn them off under Off duty.</p>
   <h3>Robots</h3>

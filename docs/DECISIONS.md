@@ -29,6 +29,10 @@ What was chosen, why, and what would be a reason to change it.
 - **Roles come from a file, never from a guess.** A folder called "firmware" may be a website. The file is read in the hook, so that folder paths never leave it.
 - **The fleet screen shows simulated data and says so.** It reads one small object, so real robots can be connected without touching the drawing.
 - **The lab is a room of its own, and its light is computed.** Soldering and solvents need extraction, and a bench among the desks looked like a prop. Instruments that stand still are part of the model, so their shadows are right and they cost almost nothing. Only the displays and the iron are drawn by the page.
+- **Effects use what is drawn already.** Light shafts and dust read the sun's shadow map. Reflections and motion blur read the depth and normals of the contact shadow pass. The room is never drawn an extra time for them.
+- **Every effect can be switched off** under Picture, and Automatic drops them first when a computer is slow.
+- **The sky is calculated, the buildings are a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
+- **Smoke only where there's a reason:** over fresh coffee, at the soldering iron, at the running tap.
 - **Fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table.
 - **People come and go by lift.** Before, they appeared in an empty hallway. A lift explains where they come from, and its doors hide the moment they appear.
 - **Off duty, a chair is only borrowed.** People may sit at any desk that no session has. If a session needs that desk, the person who sits there takes it, which is also the quickest way.

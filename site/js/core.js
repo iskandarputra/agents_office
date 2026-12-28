@@ -14,6 +14,8 @@ export const U = {
   uBoxMax: { value: new THREE.Vector3(22.9, 3.6, 0) },
   tMir: { value: null },
   uMirM: { value: new THREE.Matrix4() },
+  uSoft: { value: 1 },
+  uSunS: { value: new THREE.Vector3(1 / 26.8, 1 / 13.6, 40) }, // the shadow picture: 1 / width, 1 / height, depth, see the sun in room.js
   uMirOn: { value: 0 },
   uMirLod: { value: 7 },
   // mood lighting: x how much of the lamps' light turns into slow colour, y its clock, z how bright the mirror ball's spots are
@@ -97,6 +99,56 @@ export function geom(e, buf) {
   return g;
 }
 
+/* Shadows get softer the further away the thing is that casts them, as with the real sun. First the shader looks for what
+   blocks the light nearby, then it blurs as wide as that distance asks for. uSoft 0: a small even blur, for light quality. */
+{
+  const C = THREE.ShaderChunk,
+    k = 'shadowmap_pars_fragment',
+    hard = /float depth = texture2D\( shadowMap, shadowCoord\.xy \)\.r;[\s\S]*?#endif/,
+    head = '\tfloat getShadow( sampler2D shadowMap';
+  if (!hard.test(C[k])) console.warn('Soft shadows: three.js has changed its shadow code');
+  const at = C[k].lastIndexOf('float getShadow( sampler2D shadowMap');
+  let tail = C[k].slice(at).replace(
+    hard,
+    `float ang = 6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
+      vec2 wide = vec2(.0085); float n = 8.;
+      if (uSoft > .5) {
+        float far = 0., hits = 0.;
+        for (int i = 0; i < 8; i++) { vec2 o = shDisk(float(i), 8., ang)*.085; float d = texture2D(shadowMap, shadowCoord.xy + o*uSunS.xy).r; if (d < shadowCoord.z + clamp(dot(slope, o*uSunS.xy), -.008, .008) - .0004) { far += d; hits += 1.; } }
+        if (hits < .5) return 1.;
+        wide = vec2(clamp((shadowCoord.z - far/hits)*uSunS.z*.0095, .0095, .07)); n = 18.;
+      }
+      shadow = 0.; shadowCoord.z -= .00035 + wide.x*.012;
+      for (int i = 0; i < 18; i++) { if (float(i) >= n) break; vec2 o = shDisk(float(i), n, ang)*wide*uSunS.xy; shadow += step(shadowCoord.z + clamp(dot(slope, o), -.008, .008), texture2D(shadowMap, shadowCoord.xy + o).r); }
+      shadow /= n;`,
+  );
+  // how the depth changes across this surface, so that a wide blur doesn't shade the surface itself
+  tail = tail.replace(
+    'if ( frustumTest ) {',
+    `vec3 sx = dFdx(shadowCoord.xyz), sy = dFdy(shadowCoord.xyz); float de = sx.x*sy.y - sx.y*sy.x;
+    vec2 slope = abs(de) < 1e-14 ? vec2(0.) : vec2(sy.y*sx.z - sx.y*sy.z, sx.x*sy.z - sy.x*sx.z)/de;
+    if ( frustumTest ) {`,
+  );
+  C[k] =
+    C[k].slice(0, at) +
+    `uniform float uSoft; uniform vec3 uSunS;
+  vec2 shDisk(float i, float n, float a) { float r = sqrt((i + .5)/n); a += i*2.39996323; return vec2(cos(a), sin(a))*r; }
+  ` +
+    tail;
+}
+/* leaves are thin: the sun behind one makes it glow, and some light always comes through */
+const leaf = (s) => {
+  s.fragmentShader = s.fragmentShader.replace(
+    '#include <lights_fragment_end>',
+    `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      float bk = max(0., -dot(geometryNormal, directionalLights[0].direction));
+      if (bk > 0. && directionalLights[0].color.r > .01) { vec4 sq = vDirectionalShadowCoord[0]; sq.z -= .0012;
+        reflectedLight.directDiffuse += directionalLights[0].color*bk*diffuseColor.rgb*vec3(.42,.5,.12)*getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, sq); }
+    #endif
+    reflectedLight.indirectDiffuse += gi*diffuseColor.rgb*vec3(.14,.17,.04);`,
+  );
+};
 /* kind: 'l' light map, 'v' light stored per vertex, 'p' lit by the probe grid (people, chairs, screens) */
 /* skin lets red light through, so its shadows are softer and warmer; eyeballs are darker at the lids and wet */
 const skin = (s) => {
@@ -205,10 +257,20 @@ export function patch(mat, kind, o = {}) {
           #endif
         #endif`,
         );
+    // the picture's alpha tells fx.js how smooth this is: 0 to .5 off for polish, .55 to .95 off for metal
+    if (kind !== 'p' && !o.mirror && !o.leaf)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+        #ifdef OPAQUE
+          { float gk = 1. - smoothstep(.12, .62, roughnessFactor); gl_FragColor.a = 1. - (metalnessFactor > .5 ? .55 + .4*gk : .5*gk); }
+        #endif`,
+      );
+    if (o.leaf) leaf(s);
     if (o.skin) skin(s);
     if (o.extra) o.extra(s);
   };
-  mat.customProgramCacheKey = () => kind + JSON.stringify([!!o.col, !!o.mirror, !!o.ao, o.range, o.key]);
+  mat.customProgramCacheKey = () => kind + JSON.stringify([!!o.col, !!o.mirror, !!o.ao, o.range, o.key, !!o.leaf]);
   return mat;
 }
 

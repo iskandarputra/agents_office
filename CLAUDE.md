@@ -25,7 +25,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
 - `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
-- `site/js/main.js` has the renderer, camera and panels. `portraits.js` takes the small pictures in the list. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
+- `site/js/main.js` has the renderer, camera and panels. `fx.js` has light shafts, reflections on tables and motion blur, `air.js` steam, smoke, water and dust. `portraits.js` takes the small pictures in the list. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
 - `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
@@ -51,6 +51,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Plan coordinates are metres: x along the windows, y into the room, z up. In three.js that point is `(x, z, -y)`. `yawOf()` converts a direction.
 - `site/js/nav.js` has its own list of furniture to walk around. Moving furniture in `pipeline/model.py` means changing that list, and often `PLACES` in `sim.js`.
 - The page's materials are three.js materials changed by text replacement in `core.js` `patch()`. A new three.js version can break it silently, so compare pictures before and after.
+- The sun's shadow map is read as plain depth (`BasicShadowMap`): `core.js` makes the shadows soft, and `fx.js` and `air.js` look up what is in the sun. Another shadow type breaks all three.
+- Materials of the room write how smooth they are into the picture's alpha, for the reflections in `fx.js`. A new opaque material without `patch()` leaves 1, which means none.
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.

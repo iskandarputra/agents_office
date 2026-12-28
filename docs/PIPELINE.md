@@ -49,7 +49,7 @@ Run one step or several: `python make.py model bake split light denoise room`.
 | `denoise` | `denoise.py` | Fills the gaps, removes noise, adds S and U, and saves `site/tex/lm_*.jpg` |
 | `room` | `export.py`, `pack.py` | `site/room.json` and the textures as WebP |
 | `chair` | `chair.py` | `site/chair.json`. Chairs move, so they aren't in the light maps |
-| `street` | `street.py`, `street_tex.py` | The view outside, by day and at dusk |
+| `street` | `street.py`, `street_tex.py` | The view outside, by day and at dusk, and where the sky is. The page draws the sky itself (`room.js`) |
 | `people` | `people/*.mjs`, `people/textures.py` | `people.json`, `clips.json`, `play.json` (movements for off duty) and the pictures in `site/people/` |
 
 Which steps you need:

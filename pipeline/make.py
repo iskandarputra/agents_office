@@ -34,6 +34,7 @@ STEPS = {
     "street": lambda q: [
         ["street.py", "day", "640" if q else "2560"],
         ["street.py", "dusk", "640" if q else "2560"],
+        ["street.py", "sky", "640" if q else "2560"],
         ["street_tex.py"],
     ],
     "people": lambda q: [["people/people.mjs"], ["people/clips.mjs"], ["people/textures.py"]],

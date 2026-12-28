@@ -1,4 +1,5 @@
-"""Models a made-up street and renders the view from the windows. Argument: day or dusk, then the width in pixels."""
+"""Models a made-up street and renders the view from the windows. Argument: day, dusk or sky (only where the sky is), then the
+width in pixels."""
 
 import sys
 import os
@@ -158,7 +159,8 @@ for row, (y, hmin, hmax) in enumerate(((-84, 13, 27), (-128, 17, 42), (-190, 24,
         cube(x + w / 2, y, w * 0.4, d * 0.4, h + U(1.5, 4), roof)
         x += w + U(2, 9 if row < 2 else 16)
 sc = C.scene
-light.cycles(64 if mode == "day" else 96, 4)
+light.cycles({"day": 64, "dusk": 96, "sky": 16}[mode], 4)
+sc.render.film_transparent = mode == "sky"
 w = D.worlds.new("w")
 sc.world = w
 w.use_nodes = True
@@ -168,9 +170,9 @@ t = nt.nodes.new("ShaderNodeTexSky")
 t.sky_type = "MULTIPLE_SCATTERING"
 t.sun_disc = False
 d = -Vector(light.SUN).normalized()
-el = math.asin(d.z) if mode == "day" else math.radians(-3.2)
+el = math.asin(d.z) if mode != "dusk" else math.radians(-3.2)
 t.sun_elevation = el
-t.sun_rotation = math.atan2(d.x, d.y) if mode == "day" else math.radians(215)
+t.sun_rotation = math.atan2(d.x, d.y) if mode != "dusk" else math.radians(215)
 t.aerosol_density = 1.6
 nt.links.new(t.outputs[0], bg.inputs[0])
 bg.inputs[1].default_value = 0.32 if mode == "day" else 2.2
@@ -198,7 +200,7 @@ cam.rotation_euler = (math.pi / 2, 0, math.pi)
 sc.camera = cam
 sc.render.resolution_x = int(sys.argv[2])
 sc.render.resolution_y = int(sys.argv[2]) // 2
-sc.cycles.use_denoising = True
+sc.cycles.use_denoising = mode != "sky"
 sc.view_layers[0].use_pass_z = True
 sc.view_layers[0].use_pass_mist = True
 w.mist_settings.start = 40
@@ -206,5 +208,6 @@ w.mist_settings.depth = 620
 w.mist_settings.falloff = "LINEAR"
 sc.view_settings.view_transform = "Standard"
 sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER" if False else "OPEN_EXR"
+sc.render.image_settings.color_mode = "RGBA"
 sc.render.filepath = BUILD + f"city_{mode}.exr"
 bpy.ops.render.render(write_still=True)

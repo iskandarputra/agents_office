@@ -191,6 +191,21 @@ export class Gear {
   noKits() {
     for (const id of [...this.kits.keys()]) this.kit({ id }, null);
   }
+  /** What floats in the air right now, for air.js. */
+  air(sim) {
+    const now = this.clock || 0,
+      rinse = sim.coffee?.rinsing;
+    for (const c of this.cups) if (c.level > (c.was ?? 0) + 0.02) c.since = now; else if (c.level <= 0) c.since = undefined;
+    for (const c of this.cups) c.was = c.level;
+    return {
+      // a fresh coffee steams for about four minutes, less and less
+      cups: this.cups.map((c) => ({ p: c.coffee.getWorldPosition((c.top ??= new V())), hot: c.g.visible && c.level > 0.05 && c.since !== undefined ? Math.max(0, 1 - (now - c.since) / 240) : 0 })),
+      pour: this.stream.visible ? this.stream.position : null,
+      iron: this.using ? this.lab.tip() : null,
+      pull: MOUTH,
+      tap: rinse ? { p: TAP, len: 0.085 } : null,
+    };
+  }
   // ---- cups
   cup(i) {
     const T = this.T,
@@ -228,5 +243,7 @@ export class Gear {
     c.coffee.scale.setScalar(0.86 + 0.12 * level);
   }
 }
-const P = new V();
+const P = new V(),
+  MOUTH = new V(20.02, 1.3, -4.245), // the extraction arm above the bench, see pipeline/lab.py
+  TAP = new V(9.4, 1.075, -10.7); // the kitchen tap, see pipeline/model.py
 const KITS = new Set(['embedded', 'electronics', 'fleet']);
