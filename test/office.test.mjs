@@ -13,6 +13,7 @@ import { createOffice } from '../server/server.mjs';
 import { fromHook, program, service, maker } from '../server/sources/claude-code.mjs';
 import { fromCodex, patched } from '../server/sources/codex.mjs';
 import * as C from '../server/connect.mjs';
+import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
   fx = (n) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', n), 'utf8'));
@@ -354,6 +355,7 @@ test('the page and everything it imports are in the project', () => {
     'clips.json',
     'play.json',
     'people.json',
+    'robot.json',
     'tex/lm_A_D.jpg',
     'vendor/font/instrument-sans.woff2',
   ])
@@ -683,4 +685,99 @@ test('off duty: agents are counted without the people who relax', () => {
   assert.match(main, /people\(\s*\$\('list'\),\s*sim\.agents\.filter\(\(a\) => !a\.off\)/);
   assert.match(live, /if \(this\.real\.length >= ROOM_FOR\)/);
   assert.doesNotMatch(fun, /stats\.agents|fetch\(/, 'the off-duty office neither writes to the feed nor calls anyone');
+});
+
+test('roles: only what you listed, the closest folder wins, and nothing is guessed', () => {
+  const home = os.homedir(),
+    F = {
+      '~/work/firmware': 'embedded',
+      '~/work/firmware/board': 'Electronics engineer',
+      '/srv/robots/': 'fleet',
+      warehouse: 'fleet',
+      '~/own': 'Night shift',
+      '~/off': 'none',
+      '~/bad': 7,
+    };
+  for (const [d, r] of [
+    [home + '/work/firmware', 'embedded'],
+    [home + '/work/firmware/src/drivers', 'embedded'],
+    [home + '/work/firmware/board/rev2', 'electronics'],
+    [home + '/work/firmware-old', ''],
+    [home + '/work', ''],
+    ['/srv/robots', 'fleet'],
+    ['/somewhere/warehouse', 'fleet'],
+    ['/somewhere/warehouse/src', ''],
+    [home + '/own/x', 'Night shift'],
+    [home + '/off', ''],
+    [home + '/bad', ''],
+    ['/home/x/embedded', ''],
+    [undefined, ''],
+  ])
+    assert.equal(roleOf(F, d), r, String(d));
+  assert.equal(role('constructor'), 'constructor'); // your own words, not something from inside JavaScript
+  assert.ok(['embedded', 'electronics', 'fleet'].every((k) => ROLES[k]));
+  assert.deepEqual(folders(tmp()), {});
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'roles.json'), '{ "folders": ');
+  assert.deepEqual(folders(d), {});
+});
+test('roles: the hook sends the role, never the folder, and a broken file changes nothing', async () => {
+  const d = tmp(),
+    got = [],
+    s = http.createServer((q, r) => {
+      let b = '';
+      q.on('data', (x) => (b += x));
+      q.on('end', () => {
+        got.push(b);
+        r.end('{}');
+      });
+    });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port: s.address().port, token: 't' }));
+  const set = (t) => fs.writeFileSync(path.join(d, 'roles.json'), t),
+    run = (cwd, x = {}, env = {}) =>
+      new Promise((ok) => {
+        const c = spawn(process.execPath, [C.HOOK], { env: { ...process.env, CLAUDE_PROJECT_DIR: '', AGENT_OFFICE_DIR: d, ...env } });
+        let out = '';
+        c.stdout.on('data', (y) => (out += y));
+        c.stderr.on('data', (y) => (out += y));
+        c.on('close', (code) => ok({ code, out }));
+        c.stdin.end(JSON.stringify({ session_id: 'r', cwd, hook_event_name: 'UserPromptSubmit', prompt: 'TOPSECRET', ...x }));
+      });
+  const silent = { code: 0, out: '' },
+    last = () => JSON.parse(got.at(-1));
+  try {
+    set(JSON.stringify({ folders: { '/private/place/firmware': 'embedded' } }));
+    assert.deepEqual(await run('/private/place/firmware/src'), silent);
+    assert.equal(last()[0].job, 'embedded');
+    assert.ok(!/private|place|TOPSECRET/.test(got.at(-1)));
+    // a session that has stepped into another folder keeps the role of its project
+    assert.deepEqual(await run('/elsewhere', {}, { CLAUDE_PROJECT_DIR: '/private/place/firmware' }), silent);
+    assert.equal(last()[0].job, 'embedded');
+    assert.ok(!/private|place/.test(got.at(-1)));
+    assert.deepEqual(await run('/elsewhere'), silent);
+    assert.equal(last()[0].job, 'none');
+    assert.deepEqual(await run('/private/place/firmware', { agent_id: 'h', agent_type: 'Explore', hook_event_name: 'SubagentStart' }), silent);
+    assert.equal(last()[0].job, undefined);
+    set('not json');
+    assert.deepEqual(await run('/private/place/firmware'), silent);
+    assert.equal(last()[0].job, 'none');
+  } finally {
+    s.close();
+  }
+});
+test('roles: a session shows the role it was given, and loses it again', () => {
+  const s = play([E('agent.arrive', { job: 'fleet' }), E('turn.start')]);
+  assert.equal(one(s).job, 'fleet');
+  s.feed(E('tool.start', { text: 'Editing a.c', call: '1' }));
+  assert.equal(one(s).job, 'fleet');
+  s.feed(E('turn.end', { job: 'none' }));
+  assert.equal(one(s).job, '');
+  assert.equal(one(play([E('agent.arrive')])).job, '');
+});
+test('robots: the fleet screen says its data is simulated, and the service never touches a session', async () => {
+  const js = (f) => fs.readFileSync(path.join(here, '..', 'site/js', f), 'utf8');
+  assert.match(js('robot/fleet.js'), /this\.label = 'Simulated'/);
+  assert.match(js('fun/ui.js'), /Simulated, not a real robot/);
+  for (const f of ['robot/coffee.js', 'robot/tray.js', 'robot/fleet.js', 'robot/gear.js']) assert.doesNotMatch(js(f), /fetch\(|\.d\.|WebSocket/, f);
 });

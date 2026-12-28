@@ -183,6 +183,201 @@ const KIND = [
   [dash, code],
 ];
 
+// ---- pictures for three of the roles: made up in the demo, and only a picture in the live office
+function firmware(c, t, k) {
+  code(c, t, k);
+  // below the code: what the board says over its cable
+  c.fillStyle = '#0b1012';
+  c.fillRect(96, 206, TW - 96, TH - 206);
+  c.fillStyle = '#26313a';
+  c.fillRect(96, 206, TW - 96, 2);
+  mono(c, 12);
+  const S = ['boot: clock 170 MHz', 'can0: up, 1 Mbit', 'motor: loop 20 kHz ok', 'imu: 1.0 g, offset saved', 'adc: 4 channels ready', 'motor: current limit 12 A', 'watchdog: fed', 'log: 0 lost frames'],
+    n = Math.floor(t * 0.8);
+  for (let i = 0; i < 6; i++) {
+    const j = n + i;
+    c.fillStyle = '#5b7078';
+    c.fillText(`${(j * 1.25).toFixed(2).padStart(8, ' ')}`, 106, 224 + i * 14.5);
+    c.fillStyle = j % 5 === 1 ? '#8fd6a6' : '#b9c7cc';
+    c.fillText(S[(j * 3) % S.length], 178, 224 + i * 14.5);
+  }
+}
+function debug(c, t) {
+  // registers, a signal and where the program has stopped
+  c.fillStyle = '#12171b';
+  c.fillRect(0, 0, TW, TH);
+  mono(c, 13);
+  const n = Math.floor(t / 2.5);
+  for (let i = 0; i < 12; i++) {
+    const r = rnd(i * 31 + (i % 4 === n % 4 ? n : 0));
+    c.fillStyle = '#6d7f89';
+    c.fillText(['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'sp', 'lr', 'pc', 'psr'][i], 18, 36 + i * 21);
+    c.fillStyle = i % 4 === n % 4 ? '#f0c445' : '#c9d5da';
+    c.fillText('0x' + Math.floor(r() * 2 ** 32).toString(16).padStart(8, '0'), 54, 36 + i * 21);
+  }
+  c.strokeStyle = '#26313a';
+  c.strokeRect(176.5, 18.5, 318, 262);
+  ['#7fd1f0', '#f0c445', '#8fd6a6', '#e58f8f'].forEach((col, j) => {
+    c.strokeStyle = col;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    let on = 0;
+    for (let x = 0; x < 316; x += 4) {
+      const v = (Math.sin((Math.floor((x + t * 26) / (9 + j * 7)) * (j + 3) * 12.9898) % 628) * 43758.5) % 1 > 0 ? 1 : 0,
+        y = 74 + j * 60 - v * 32;
+      if (!x) c.moveTo(178, y);
+      else {
+        if (v !== on) c.lineTo(178 + x, 74 + j * 60 - on * 32);
+        c.lineTo(178 + x, y);
+      }
+      on = v;
+    }
+    c.stroke();
+  });
+  c.lineWidth = 1;
+}
+function schematic(c, t, k) {
+  c.fillStyle = '#f4f3ec';
+  c.fillRect(0, 0, TW, TH);
+  c.strokeStyle = '#e2e0d4';
+  c.beginPath();
+  for (let x = 0; x < TW; x += 16) c.moveTo(x + 0.5, 0), c.lineTo(x + 0.5, TH);
+  for (let y = 0; y < TH; y += 16) c.moveTo(0, y + 0.5), c.lineTo(TW, y + 0.5);
+  c.stroke();
+  const wire = (...p) => {
+    c.strokeStyle = '#2f7a4e';
+    c.lineWidth = 2;
+    c.beginPath();
+    p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.stroke();
+  };
+  const chip = (x, y, w, h, name, pins) => {
+    c.fillStyle = '#fdf6d8';
+    c.strokeStyle = '#8e3a2e';
+    c.lineWidth = 2;
+    c.fillRect(x, y, w, h);
+    c.strokeRect(x, y, w, h);
+    c.fillStyle = '#4a3a30';
+    F(c, 13, 600);
+    c.fillText(name, x + 10, y + h / 2 + 4);
+    c.strokeStyle = '#8e3a2e';
+    c.beginPath();
+    for (let i = 0; i < pins; i++) {
+      const q = y + 16 + i * 16;
+      c.moveTo(x, q), c.lineTo(x - 14, q);
+      c.moveTo(x + w, q), c.lineTo(x + w + 14, q);
+    }
+    c.stroke();
+  };
+  chip(208, 80, 112, 144, 'MCU', 8);
+  chip(48, 96, 80, 64, 'SENSOR', 3);
+  chip(400, 112, 72, 80, 'DRIVER', 4);
+  wire([142, 112], [194, 112]);
+  wire([142, 128], [168, 128], [168, 144], [194, 144]);
+  wire([334, 128], [386, 128]);
+  wire([334, 144], [360, 144], [360, 160], [386, 160]);
+  wire([80, 272], [272, 272], [272, 240]);
+  c.strokeStyle = '#8e3a2e';
+  c.lineWidth = 2;
+  for (const [x, y] of [[80, 208], [112, 208], [352, 240], [448, 240]]) {
+    c.strokeRect(x - 5, y, 10, 26);
+    c.beginPath();
+    c.moveTo(x, y - 12), c.lineTo(x, y), c.moveTo(x, y + 26), c.lineTo(x, y + 40);
+    c.moveTo(x - 9, y + 40), c.lineTo(x + 9, y + 40);
+    c.stroke();
+  }
+  // the wire that is being drawn
+  const e = Math.min(1, (t % 9) / 5);
+  wire([486, 128], [486 + 12 * Math.min(1, e * 3), 128], [498, 128 + 130 * Math.max(0, e - 0.33) * 1.5]);
+}
+function pcb(c, t) {
+  c.fillStyle = '#0c1210';
+  c.fillRect(0, 0, TW, TH);
+  c.fillStyle = '#123527';
+  c.beginPath();
+  c.roundRect(56, 28, 400, 248, 12);
+  c.fill();
+  const r = rnd(41),
+    done = Math.floor(t * 0.9) % 34;
+  for (let i = 0; i < 26 + done * 0.5; i++) {
+    c.strokeStyle = i % 3 ? '#c8553d' : '#4c79c9';
+    c.lineWidth = i % 5 ? 2.4 : 5;
+    let x = 80 + r() * 350,
+      y = 46 + r() * 210;
+    c.beginPath();
+    c.moveTo(x, y);
+    for (let j = 0; j < 3; j++) {
+      const d = 14 + r() * 46,
+        a = (Math.floor(r() * 8) * Math.PI) / 4;
+      x = Math.min(446, Math.max(66, x + Math.cos(a) * d));
+      y = Math.min(266, Math.max(38, y + Math.sin(a) * d));
+      c.lineTo(x, y);
+    }
+    c.stroke();
+    c.fillStyle = '#d8b45a';
+    c.beginPath();
+    c.arc(x, y, 4, 0, 7);
+    c.fill();
+  }
+  c.fillStyle = '#d8b45a';
+  for (let i = 0; i < 10; i++) for (const s of [0, 1]) c.fillRect(204 + i * 10, 106 + s * 84, 5, 14), c.fillRect(196 + s * 104, 120 + i * 7, 12, 3.5);
+  c.strokeStyle = '#e9efe9';
+  c.lineWidth = 1.5;
+  c.strokeRect(210, 122, 84, 66);
+  for (const [x, y] of [[72, 44], [440, 44], [72, 260], [440, 260]]) {
+    c.fillStyle = '#d8b45a';
+    c.beginPath();
+    c.arc(x, y, 9, 0, 7);
+    c.fill();
+    c.fillStyle = '#0c1210';
+    c.beginPath();
+    c.arc(x, y, 5, 0, 7);
+    c.fill();
+  }
+}
+function fleetLog(c, t) {
+  // batteries over the day, and what the robots did
+  c.fillStyle = '#10201f';
+  c.fillRect(0, 0, TW, TH);
+  F(c, 18, 600);
+  c.fillStyle = '#e6efec';
+  c.fillText('Battery today', 24, 34);
+  F(c, 13, 500);
+  c.fillStyle = '#d9a75b';
+  c.fillText('Simulated', TW - 88, 33);
+  c.strokeStyle = 'rgba(160,200,190,.16)';
+  c.lineWidth = 1;
+  c.beginPath();
+  for (let i = 0; i < 4; i++) c.moveTo(24, 56 + i * 32), c.lineTo(TW - 24, 56 + i * 32);
+  c.stroke();
+  [['#ffb45c', 150, 40], ['#63d2c2', 205, 90]].forEach(([col, T, o]) => {
+    c.strokeStyle = col;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    for (let x = 0; x <= TW - 48; x += 4) {
+      const p = ((x + o + t * 1.5) % T) / T,
+        v = p < 0.76 ? 0.92 - p * 0.92 : 0.22 + (p - 0.76) * 2.9;
+      x ? c.lineTo(24 + x, 154 - v * 98) : c.moveTo(24, 154 - v * 98);
+    }
+    c.stroke();
+  });
+  F(c, 14, 500);
+  const L = ['Coffee robot: cup delivered', 'Tray robot: round finished', 'Coffee robot: cup collected', 'Coffee robot: way blocked, new route', 'Tray robot: charging', 'Coffee robot: back at the charger'],
+    n = Math.floor(t / 6);
+  for (let i = 0; i < 5; i++) {
+    const s = L[(n + 5 - i) % L.length];
+    c.fillStyle = s[0] === 'C' ? '#ffb45c' : '#63d2c2';
+    c.beginPath();
+    c.arc(31, 188 + i * 24, 4.5, 0, 7);
+    c.fill();
+    c.fillStyle = i ? '#a9bfba' : '#e6efec';
+    c.fillText(s, 46, 193 + i * 24);
+  }
+}
+const FOR = { embedded: [firmware, debug], electronics: [schematic, pcb] };
+/** The picture for somebody with one of these roles, or nothing. */
+const ofJob = (job, m, fleet) => (job === 'fleet' ? (m ? fleetLog : fleet) : Object.hasOwn(FOR, job) ? FOR[job][m] : null);
+
 // ---- live office: a picture of the kind of work, never its content
 function shell(c, t, k) {
   c.fillStyle = '#0d1113';
@@ -257,7 +452,7 @@ function bar(c, text, col) {
   c.fillStyle = '#eef4f2';
   c.fillText(fit(c, text, TW - 50), 34, 22);
 }
-function real(c, t, k, a, second) {
+function real(c, t, k, a, second, own) {
   if (!a) {
     c.fillStyle = '#050606';
     c.fillRect(0, 0, TW, TH);
@@ -266,6 +461,7 @@ function real(c, t, k, a, second) {
   const d = a.d,
     on = d.state === 'work';
   if (second) {
+    if (on && own) return own(c, t * 0.4, k);
     on && d.kind === 'edit' ? page(c, t * 0.2, k) : on ? code(c, t * 0.12, k) : calm(c, t, k);
     return;
   }
@@ -281,7 +477,7 @@ function real(c, t, k, a, second) {
     return;
   }
   if (!on && d.state !== 'think') return calm(c, t, k, d.name, d.text);
-  (({ edit: code, run: shell, read: page, web: page, plan: page, delegate: page, other: shell })[d.kind] || code)(
+  (({ edit: own, run: shell, read: page, web: page, plan: page, delegate: page, other: shell })[d.kind] || own || code)(
     c,
     on ? t : t * 0.05,
     k,
@@ -452,7 +648,9 @@ export class Screens {
   }
   tile(i) {
     const [d, m, col, row] = this.tiles[i],
-      c = this.c;
+      c = this.c,
+      job = this.sim?.agents.find((a) => (this.live ? a.home === this.live.seats[d] : a.desk === d))?.job,
+      own = ofJob(job, m, (x) => this.gear && x.drawImage(this.gear.map.c.canvas, 0, this.live ? 32 : 5, TW, this.live ? TH - 32 : 294));
     c.save();
     c.translate(col * TW, row * TH);
     c.beginPath();
@@ -465,8 +663,9 @@ export class Screens {
           d * 2 + m + 1,
           this.live.agents.find((a) => a.home === this.live.seats[d] && (a.seat === a.home || a.state !== 'rest')),
           m > 0,
+          own,
         )
-      : KIND[d][m](c, this.t + d * 13, d * 2 + m + 1);
+      : (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
     c.restore();
   }
   // every number and name on these two comes from the feed
@@ -785,6 +984,12 @@ export class Screens {
     c.putImageData(im, 0, 0);
   }
   update(dt, sim) {
+    this.gear = sim.gear;
+    if (this.sim !== sim) {
+      this.sim = sim;
+      this.tiles.forEach((_, i) => this.tile(i));
+      this.map.needsUpdate = true;
+    }
     if (sim.demo && this.live) {
       this.live = null; // the demo went back to its working day
       this.tiles.forEach((_, i) => this.tile(i));

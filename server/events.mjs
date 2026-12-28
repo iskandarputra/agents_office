@@ -39,6 +39,7 @@ export function clean(e, now = Date.now()) {
     ['project', 80],
     ['name', 60],
     ['role', 60],
+    ['job', 40],
     ['text', 200],
     ['tool', 60],
     ['call', 100],

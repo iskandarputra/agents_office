@@ -40,6 +40,7 @@ export class State {
       project: e.project || this.agents.get(e.parent)?.project || '',
       name: this.name(e),
       role: (e.role !== 'auto' && e.role) || (e.parent ? 'Helper' : 'Session'),
+      job: '', // the role you chose for its folder, see roles.mjs
       model: e.model || '',
       provider: e.provider || '',
       state: 'idle',
@@ -89,6 +90,7 @@ export class State {
     }
     if (e.model) a.model = e.model;
     if (e.provider) a.provider = e.provider;
+    if (e.job) a.job = e.job === 'none' ? '' : e.job;
     if (e.project && !a.parent && !a.project) a.project = e.project;
     if (e.name && !a.parent && e.type === 'agent.arrive' && !a.name.startsWith(e.name)) a.name = this.name(e);
     const late = e.ts < a.ts - 250;

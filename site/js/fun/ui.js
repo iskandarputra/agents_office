@@ -23,7 +23,8 @@ export class FunUI {
   constructor(page, sound) {
     this.page = page;
     this.sound = sound;
-    this.set = { mode: 'always', volume: 0.7, tune: 'auto', best: 0, ...load() };
+    this.set = { mode: 'always', volume: 0.7, tune: 'auto', best: 0, coffee: true, ...load() };
+    this.set.coffee = this.set.coffee !== false;
     if (!['always', 'quiet', 'off'].includes(this.set.mode)) this.set.mode = 'always';
     if (this.set.tune !== 'auto' && this.set.tune !== '' && !TUNES[this.set.tune]) this.set.tune = 'auto';
     this.follow = false;
@@ -40,9 +41,11 @@ export class FunUI {
     }
   }
   /** Connects a room. fun: null while the demo shows a working day. */
-  attach(fun) {
+  attach(fun, sim) {
     this.stop();
+    this.thing(null);
     this.fun = fun;
+    this.sim = sim;
     document.body.classList.toggle('hasfun', !!fun);
     if (!fun) return;
     fun.calm = fun.tennis.calm = this.page.calm;
@@ -68,6 +71,7 @@ export class FunUI {
         if (this.fun) this.fun.mode = b.value;
         this.show();
       };
+    $('cofon').onchange = (e) => this.setCoffee(e.target.checked);
     $('jtennis').onclick = () => this.tennis();
     $('jarcade').onclick = () => this.arcade();
     $('jparty').onclick = () => this.fun?.setParty(!this.fun.party);
@@ -163,6 +167,13 @@ export class FunUI {
     this.sound.enable(on);
     this.show();
   }
+  /** Turns the coffee service on or off. The robot finishes what it is carrying. */
+  setCoffee(on) {
+    this.set.coffee = on;
+    this.save();
+    this.sim?.coffee?.setOn(on);
+    this.show();
+  }
   setFollow(on) {
     this.follow = on;
     this.sceneT = 0;
@@ -192,7 +203,8 @@ export class FunUI {
     txt('jparty', f?.party ? 'End the party' : 'Throw a party');
     $('jfollow').setAttribute('aria-pressed', this.follow);
     for (const i of ['jtennis', 'jphoto']) $(i).disabled = !f || n < (i === 'jphoto' ? 2 : 1);
-    for (const i of ['jarcade', 'jparty', 'jrobot', 'jfollow']) $(i).disabled = !f;
+    $('cofon').checked = this.set.coffee;
+    for (const i of ['jarcade', 'jparty', 'jfollow']) $(i).disabled = !f;
     $('tune').value = this.set.tune;
     txt('snd', this.sound.on ? 'Sound is on' : 'Turn sound on');
     $('snd').setAttribute('aria-pressed', this.sound.on);
@@ -211,26 +223,33 @@ export class FunUI {
   }
   // ---- things in the room
   label(id) {
-    return { tennis: 'Table tennis', arcade: 'Bean Drop', music: 'Record player', robot: 'Tray robot' }[id];
+    return { tennis: 'Table tennis', arcade: 'Bean Drop', music: 'Record player', robot: 'Tray robot', coffee: 'Coffee robot', fleet: 'Fleet screen', bench: 'Electronics bench' }[id];
   }
   thing(id, x, y) {
     const e = $('thing');
     e.hidden = !id;
-    if (!id || !this.fun) return void (e.hidden = true);
+    this.shown = id;
+    if (!id || !this.sim) return void (e.hidden = true);
     if (id === 'robot') {
       e.hidden = true;
-      this.fun.patBot();
+      this.sim.tray.pat();
       return;
     }
     const f = this.fun,
-      t = f.tennis,
-      top = f.best[0],
-      line = {
-        tennis: t.full ? `${t.names[0]} ${t.score[0]} : ${t.score[1]} ${t.names[1]}` : 'Nobody is playing.',
+      t = f?.tennis,
+      top = f?.best[0],
+      line = this.robotLine(id) || {
+        tennis: t?.full ? `${t.names[0]} ${t.score[0]} : ${t.score[1]} ${t.names[1]}` : 'Nobody is playing.',
         arcade: top ? `Best today: ${top.n}, ${top.s} points.` : 'Catch the beans, let the bugs fall.',
-        music: f.tune ? `Playing: ${TUNES[f.tune].name}` : 'No music.',
+        music: f?.tune ? `Playing: ${TUNES[f.tune].name}` : 'No music.',
       }[id],
       acts = {
+        coffee: [
+          ['Follow', () => this.page.followRobot()],
+          [this.set.coffee ? 'Stop service' : 'Start service', () => this.setCoffee(!this.set.coffee)],
+        ],
+        fleet: [['Look closer', () => this.page.view('fleet')]],
+        bench: [['Look closer', () => this.page.view('bench')]],
         tennis: [
           ['Play', () => this.tennis()],
           ['Watch', () => this.goto('tennis')],
@@ -259,6 +278,19 @@ export class FunUI {
     );
     e.style.left = Math.max(12, Math.min(innerWidth - 232, x - 110)) + 'px';
     e.style.top = Math.max(12, Math.min(innerHeight - 210, y + 14)) + 'px';
+  }
+  /** What the card of the coffee robot, the fleet screen or the bench says. */
+  robotLine(id) {
+    const c = this.sim.coffee;
+    if (id === 'coffee') {
+      const n = c.queue.length;
+      return [`${c.job}.`, c.fault && `Fault: ${c.fault.toLowerCase()}.`, `Battery ${Math.round(c.battery * 100)}%.`, n ? `${n} more ${n > 1 ? 'orders' : 'order'} waiting.` : '', 'Simulated, not a real robot.']
+        .filter(Boolean)
+        .join(' ');
+    }
+    if (id === 'fleet') return 'Where both robots are and what they do. Simulated, no real robot is connected.';
+    if (id === 'bench') return this.sim.gear.using ? `${this.sim.gear.using.name} is soldering.` : 'Nobody is using it.';
+    return '';
   }
   next() {
     const L = Object.keys(TUNES),
@@ -292,8 +324,8 @@ export class FunUI {
   robot() {
     // it comes to where you are looking
     const p = this.page.spot();
-    this.fun?.callBot(p.x, p.z);
-    this.say('The robot is on its way.', 2200);
+    this.sim?.tray.call(p.x, p.z);
+    this.say('The tray robot is on its way.', 2200);
   }
   // ---- table tennis against somebody
   tennis(who) {
@@ -446,6 +478,11 @@ export class FunUI {
   // ---- every frame
   update(dt) {
     const f = this.fun;
+    if (!$('thing').hidden && (this.lineT = (this.lineT || 0) - dt) < 0) {
+      this.lineT = 0.4;
+      const l = this.robotLine(this.shown);
+      if (l && $('thingl').textContent !== l) $('thingl').textContent = l;
+    }
     if (!f) return;
     if (f.my === 'arcade') this.play(dt);
     if (f.my === 'tennis') {

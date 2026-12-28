@@ -47,7 +47,7 @@ class Real extends Agent {
     this.d = { id: null, state: 'off', parent: null };
     this.off = true;
     this.person = this.name = name;
-    this.role = '';
+    this.role = this.job = '';
     this.state = 'off';
     this.doing = '';
     this.home = null;
@@ -56,6 +56,7 @@ class Real extends Agent {
     this.d = d;
     this.name = d.name;
     this.role = d.role;
+    this.job = d.job || '';
     this.state = MAP[d.state] || 'quiet';
     this.doing = d.text || '';
   }
@@ -612,7 +613,6 @@ export class Live extends Office {
           this.swap(a, this.life(a, false));
         }
       this.fun.update(dt);
-      this.bodies = [...this.agents, this.fun.bot.as];
     }
     super.update(dt, cam);
     const d = this.R.door;

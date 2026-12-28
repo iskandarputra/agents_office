@@ -288,10 +288,13 @@ export class Person {
     const k = Math.min(1, mx / an) * this.lookW * (an > 2 ? 0 : 1);
     q2.setFromUnitVectors(v3, v2);
     q3.identity().slerp(q2, k);
-    for (const [b, w] of [
-      [n, 0.4],
-      [h, 0.6],
-    ]) {
+    // the shoulders hang from the neck, so it stays still while something has placed the hands
+    for (const [b, w] of this.hook
+      ? [[h, 0.85]]
+      : [
+          [n, 0.4],
+          [h, 0.6],
+        ]) {
       q2.identity().slerp(q3, w);
       b.getWorldQuaternion(q1).premultiply(q2);
       b.parent.getWorldQuaternion(q2).invert();

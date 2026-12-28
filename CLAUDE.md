@@ -9,7 +9,7 @@ npm test                              # unit tests, no browser, about 2 s
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, offduty, phone, calm (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, robots, offduty, phone, calm (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -24,8 +24,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code and Codex. `server/connect.mjs` installs it.
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
+- `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and the electronics bench. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
 - `site/js/main.js` has the renderer, camera and panels. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest.
-- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `tex/` and `people/`. Never edit those by hand.
+- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
 
@@ -39,6 +40,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
 - Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, seat or usage. They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
+- Robots only serve people. They never read or delay a session. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
+- A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
 - Running the office must not need `npm install`. Browser and Blender packages stay in `tools/` and `pipeline/`.
 - Words on screen: plain, short sentences. No internal names.
 
@@ -51,12 +54,15 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - An activity can be cut off at any `yield`. Clean up in `tidy()` in `fun/fun.js`, not at the end of the activity.
 - A movement that keeps a bone still doesn't write it again each frame. Changes made to bones after it add up unless they're undone, see `Untouched` in `fun/moves.js`.
+- The shoulders hang from the neck in the people's skeleton. Turning the neck after the hands were placed moves the hands; `aim()` in `people.js` turns only the head then.
+- The coffee robot's feet stay planted only if it turns slowly (1.15 radians a second) and its hand targets move without jumps.
 - After changing files in `site/tex`, `site/people` or the big JSON files, run `node tools/page-size.mjs`.
 
 ## More
 
 - `docs/ARCHITECTURE.md`: how the parts fit together
 - `docs/OFF-DUTY.md`: what people do when no session needs them, and how to add to it (skill: `off-duty`)
+- `docs/ROBOTS.md`: the robots, the coffee service, roles, and how to connect real robots (skill: `robots-and-roles`)
 - `docs/EVENTS.md`: the event format, for anything that feeds the office
 - `docs/USAGE.md`: limits, tokens, LiteLLM
 - `docs/PIPELINE.md`: how the room, light and people are made, with versions
@@ -64,4 +70,4 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `docs/DECISIONS.md`: what was chosen and why, and what was tried
 - `docs/KNOWN-GAPS.md`: what isn't done or tested
 - `docs/RESEARCH.md`: the research behind the look
-- Skills in `.claude/skills/`: `add-agent-source`, `change-people`, `change-room`, `test-and-measure`
+- Skills in `.claude/skills/`: `add-agent-source`, `change-people`, `change-room`, `off-duty`, `robots-and-roles`, `test-and-measure`

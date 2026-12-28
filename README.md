@@ -42,11 +42,31 @@ People without a session relax. They have a light name tag, and they never count
 Click **Off duty** at the bottom of the page to:
 
 - play table tennis against someone, or Bean Drop on the arcade machine
-- throw a party, take a photo, change the record, or call the robot
+- throw a party, take a photo, change the record, or call the tray robot
 - turn on **Follow the fun**, so the camera moves to whatever is going on
 - choose who stays: everyone who's free, people only when nobody works, or nobody
 
-You can also click a person, the table, the arcade machine, the record player or the robot. Double-click the floor to call the robot there. Sound is off until you turn it on.
+You can also click a person, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot there. Sound is off until you turn it on.
+
+## Coffee robot
+
+A humanoid robot makes coffee in the kitchen, brings it to people and collects the empty cups. Click a person and choose **Bring coffee**, or click the robot to see its job and battery. People with nothing to do also order by themselves. The **Robots** view shows both robots on the big screen. They are simulated and never touch a session.
+
+To turn it off, open **Off duty** and clear **Coffee service**.
+
+## Roles
+
+Give your sessions a role by project folder:
+
+```bash
+node bin/office.mjs roles     # makes roles.json and says where it is
+```
+
+```json
+{ "folders": { "~/work/firmware": "embedded", "~/work/boards": "electronics", "~/work/warehouse": "fleet" } }
+```
+
+Those three put their own things on the desk and the monitors. Any other words show in the panel. A folder that isn't listed has no role. If the office was open when you updated, start it again. More in [docs/ROBOTS.md](docs/ROBOTS.md).
 
 ## Usage
 

@@ -36,6 +36,7 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
     project: 'p',
     name: `n${n}`,
     role: 'r',
+    job: pick(['', '', 'embedded', 'electronics', 'fleet', 'Night shift']),
     state: 'work',
     text: 'Editing a.js',
     kind: 'edit',
@@ -70,8 +71,39 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
     L = [make(), make(), make()];
     send();
   }
+  // the robots: where they are, whether the coffee robot gets on with its work, and what happens to the cups
+  const C = S.coffee,
+    bot = { x: C.g.pos.x, z: C.g.pos.z, t: 0, job: '', since: 0 };
+  out.coffee = { ordered: 0, served: 0, close: 0, foot: 0, lowest: 1 };
+  C.onOrder = (o) => {
+    out.coffee.ordered++;
+    if (live && o.by === 'them' && !o.who.off && o.who.d.state === 'work') bad('ordered by itself while its session works:', o.who.name);
+  };
+  const robots = (t, k) => {
+    const g = C.g,
+      p = g.pos,
+      on = `${t.toFixed(0)} s, ${p.x.toFixed(1)} ${(-p.z).toFixed(1)}, ${C.job}`;
+    if (!isFinite(p.x + p.z + g.yaw + S.tray.p.x + S.tray.p.z)) bad('a robot is lost:', on);
+    if (Math.hypot(p.x - bot.x, p.z - bot.z) > 0.06) bad('the coffee robot jumped:', on);
+    bot.x = p.x;
+    bot.z = p.z;
+    if (C.job !== bot.job) Object.assign(bot, { job: C.job, since: t });
+    else if (t - bot.since > 150 && !/^(Waiting|Charging|Off)/.test(C.job)) {
+      bad('the coffee robot does not finish:', on);
+      bot.since = t;
+    }
+    if (g.miss > 0.12) bad('a foot is not where it should be:', g.miss.toFixed(2), on);
+    out.coffee.foot = Math.max(out.coffee.foot, +g.miss.toFixed(3));
+    out.coffee.lowest = Math.min(out.coffee.lowest, +C.battery.toFixed(2));
+    if (C.cups.some((c) => (c.at === 'hand') !== (c === C.cup) && c.at === 'hand')) bad('a cup hangs in the air:', on);
+    if (k % 6 === 0) for (const a of S.agents) if (!a.seat && a.p.pos.distanceTo(p) < 0.36) out.coffee.close++;
+  };
   for (let k = 0; k < (minutes * 60) / dt; k++) {
     const t = k * dt;
+    if (k === (minutes * 30) / dt) C.battery = Math.min(C.battery, 0.24); // the second half starts with a low battery
+    if (k % 1500 === 900) C.order(pick(S.agents) || {}); // somebody at the page asks for a coffee
+    if (k % 7000 === 5000) C.setOn(false);
+    if (k % 7000 === 5600) C.setOn(true);
     if (live && k % 45 === 0) {
       const u = R(),
         roots = L.filter((a) => !a.parent);
@@ -97,11 +129,13 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
       else if (u < 0.25) f.startPhoto('you');
       else if (u < 0.4) f.playTennis(R() < 0.5 ? a : undefined);
       else if (u < 0.5) f.stopTennis();
-      else if (u < 0.65) f.callBot(2 + R() * 14, -(1 + R() * 9));
+      else if (u < 0.65) S.tray.call(2 + R() * 14, -(1 + R() * 9));
       else if (u < 0.75) f.my ? f.stopArcade() : f.playArcade();
       else f.ask(a, pick(['wave', 'cheer', 'dance']));
     }
     S.update(dt, eye);
+    robots(t, k);
+    office.gear.update(dt, S, office.camera);
     out.most = Math.max(out.most, S.agents.length);
     if (S.fun) {
       const reals = S.agents.filter((a) => !a.off);
@@ -123,8 +157,6 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
             }
           }
         } else a.called = 0;
-      const b = S.fun.bot.p;
-      if (!isFinite(b.x + b.z)) bad('the robot is lost');
       if (k % 30 === 0)
         for (const a of S.agents)
           if (!a.p.hook && a.p.mdl.position.lengthSq()) bad('left hanging after a game:', a.name, a.kind, t.toFixed(0));
@@ -160,6 +192,7 @@ const r = await page.evaluate(({ live, off, mode, seed, minutes }) => {
       for (let i = 0; i < S.agents.length; i++)
         for (let j = i + 1; j < S.agents.length; j++) if (S.agents[i].p.pos.distanceTo(S.agents[j].p.pos) < 0.36) out.close++;
   }
+  out.coffee.served = C.served;
   if (S.fun) {
     out.did = Object.fromEntries(Object.entries(did).map(([k, v]) => [k, Math.round(v)]));
     out.offDuty = S.fun.off().length;

@@ -4,7 +4,7 @@
 // sessions or the list of agents, and their name tags look different. When a session starts, one of them gets up and
 // becomes its person (see call() in live.js), and goes back to relaxing when the session has gone.
 import * as THREE from 'three';
-import { free, route } from '../nav.js';
+import { free } from '../nav.js';
 import { yawOf, ROSTER } from '../sim.js';
 import { damp, wrap } from '../people.js';
 import { U as UNI } from '../core.js';
@@ -13,6 +13,7 @@ import { BeanDrop } from './arcade.js';
 import { Stance, doze } from './moves.js';
 import { TABLE, ARCADE } from './things.js';
 import { TUNES } from './sound.js';
+import { solder, stop as leaveBench, SPOT as BENCHSPOT } from '../robot/bench.js';
 const V = THREE.Vector3,
   R = Math.random,
   U = (a, b) => a + R() * (b - a),
@@ -34,17 +35,19 @@ export const SAYS = {
   photo: 'Posing for a photo',
   walk: 'Wandering about',
   hello: 'Saying hello',
+  treat: 'Coffee from the robot',
+  bench: 'Building a little gadget',
 };
 // what each of them likes best
 const LIKES = {
   Mira: { chat: 1.6, shelf: 2, film: 1.4 },
   Idris: { tennis: 2, arcade: 1.5 },
   Hana: { dance: 2.4, chat: 1.3 },
-  Tom: { arcade: 2.6, film: 1.5 },
+  Tom: { arcade: 2.6, film: 1.5, bench: 2 },
   Lena: { tennis: 1.8, coffee: 1.6 },
   Omar: { sofa: 1.8, nap: 2.5, chat: 1.2 },
   Priya: { dance: 1.8, tennis: 1.5 },
-  Ben: { coffee: 2, chat: 1.6, watch: 1.6 },
+  Ben: { coffee: 2, chat: 1.6, watch: 1.6, bench: 4 },
   Noor: { shelf: 2, chat: 1.4, film: 1.5 },
   Theo: { nap: 1.5, watch: 1.8, dance: 1.3 },
 };
@@ -52,9 +55,9 @@ export const CAST = Object.fromEntries(ROSTER.map((r) => [r.av, r.name]));
 // places as plan x, y and the way they face; groups stand in a ring
 const GROUPS = [
     [9.4, 6.98],
-    [6.45, 8.75],
+    [6.0, 1.9],
     [11.0, 1.15],
-    [16.95, 4.6],
+    [14.35, 1.1],
     [5.9, 3.5],
   ],
   DANCE = [
@@ -67,7 +70,7 @@ const GROUPS = [
   WATCH = [
     [12.0, 8.72, 0.25, -1],
     [12.75, 8.6, 0, -1],
-    [13.5, 8.68, -0.25, -1],
+    [11.25, 8.66, 0.5, -1],
     [14.35, 6.55, -0.7, 0.7],
   ],
   POSE = [
@@ -106,8 +109,6 @@ export class Fun {
     this.best = [];
     this.spawn = 1e9; // nobody comes through the door before fill()
     this.lastWork = -1e9;
-    this.bot = { p: things.bot.position, yaw: 0, v: 0, path: null, t: 2, hop: 0, face: 'smile', spin: 0, blink: 3 };
-    this.bot.as = { p: { pos: this.bot.p }, i: -1, spd: 0, seat: null }; // so that people walk around it
     const j = this.tennis;
     j.onPoint = (s, won) => {
       for (const a of this.watchers) if (a.there && R() < (won ? 1 : 0.45)) a.cheer = won ? 4.5 : 2.4;
@@ -213,6 +214,8 @@ export class Fun {
     a.glow = null;
     a.rate = 1;
     S.hold(a, null);
+    this.giveBack(a);
+    leaveBench(S, a);
     if (a.stance) a.stance.end();
     a.stance = null;
     doze(p, false);
@@ -233,6 +236,7 @@ export class Fun {
         window: S.busy.window0 && S.busy.window1 ? 0 : 0.7,
         stretch: 0.3,
         shelf: 0.6,
+        bench: S.gear && !S.busy.bench0 ? 0.7 : 0,
         sofa: S.sofas.some((s) => !s.who) ? 1.8 : 0,
         nap: S.sofas[0].who ? 0 : 0.35,
         arcade: this.player ? 0 : 2.6,
@@ -538,6 +542,52 @@ export class Fun {
     p.play('drink', { fade: 0.5, at: R() * 0.5 });
     yield* this.hang(a, U(20, 40));
   }
+  /** A little project of their own at the electronics bench. */
+  *do_bench(a) {
+    const S = this.sim;
+    if (S.busy.bench0) return void (yield* S.wait(0.5));
+    S.busy.bench0 = true;
+    a.spot = 'bench0';
+    const [x, y, fx, fy] = BENCHSPOT;
+    yield* S.walk(a, x, -y, yawOf(fx, fy));
+    a.there = true;
+    const end = Math.min(a.until, this.clock + U(35, 70));
+    yield* solder(S, a, () => this.clock > end);
+  }
+  /** The coffee robot has put a cup down for somebody who stands nearby: they fetch it and drink it there. */
+  treat(a, c) {
+    if (!a.off || a.going || a.seat || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'walk', 'bench'].includes(a.kind)) return;
+    a.gift = c; // not a.cup yet: tidy() puts that one back when the last activity ends
+    this.send(a, 'treat');
+  }
+  *do_treat(a) {
+    const S = this.sim,
+      c = (a.cup = a.gift || null),
+      s = c?.spot,
+      R1 = S.coffee?.g.pos;
+    a.gift = null;
+    if (!c || c.at !== 'table') return;
+    a.p.play('idle2', { fade: 0.4 });
+    for (let t = 0; t < 12 && R1 && Math.hypot(R1.x - s.sx, R1.z + s.sy) < 1.3; t += yield);
+    yield* S.walk(a, s.sx, -s.sy, yawOf(s.fx, s.fy));
+    if (a.cup !== c || c.at !== 'table' || c.level <= 0) return;
+    c.at = 'taken';
+    c.g.visible = false;
+    S.hold(a, 'mug');
+    a.prop.material.color.copy(c.body.material.color);
+    a.there = true;
+    a.p.play('drink', { fade: 0.5 });
+    yield* S.wait(U(18, 32));
+  }
+  /** Puts a cup from the coffee robot back where it stood, empty. */
+  giveBack(a) {
+    const c = a.cup;
+    a.cup = null;
+    if (c?.at !== 'taken') return;
+    c.g.visible = true;
+    c.at = 'table';
+    this.sim.gear.fill(c, 0);
+  }
   *do_window(a) {
     const s = this.sim.spot('window'),
       p = a.p;
@@ -563,7 +613,7 @@ export class Fun {
     const [x, y] = pick([
       [11.6, 5.1],
       [6.0, 4.5],
-      [16.9, 6.1],
+      [16.4, 6.15],
       [10.9, 7.6],
     ]);
     yield* this.sim.walk(a, x, -y, R() * 6);
@@ -784,19 +834,6 @@ export class Fun {
     const L = this.off().filter((a) => ['chat', 'sofa', 'window', 'shelf', 'coffee', 'stretch', 'watch', 'nap'].includes(a.kind));
     for (const a of L.sort(() => R() - 0.5).slice(0, n)) a.until = Math.min(a.until, this.clock + U(0.5, 6));
   }
-  callBot(x, z) {
-    this.bot.path = null;
-    this.bot.goal = { x, z, you: true };
-    this.bot.t = 0;
-  }
-  patBot() {
-    const b = this.bot;
-    b.hop = 1;
-    b.spin = 1;
-    b.mood = 'love';
-    b.moodT = 3;
-    this.sound.fx('robot', b.p);
-  }
   startPhoto(by = 'someone') {
     if (this.posing || this.party) return null;
     const w = this.spare(3, -4.6)
@@ -818,7 +855,6 @@ export class Fun {
     this.tennis.update(dt, this.clock);
     this.machine(dt);
     this.lights(dt);
-    this.robot(dt);
     if (this.posing) this.pose(dt);
     this.things.update(dt, this.clock);
     const T = this.things,
@@ -897,7 +933,7 @@ export class Fun {
         to.z += U(-0.5, 0.5);
         this.things.throwPlane(h, to);
         a.p.play('wave', { fade: 0.2, rate: 1.4, loop: true });
-      } else if (k < 0.75) this.patBot();
+      } else if (k < 0.75) this.sim.tray.pat();
       else this.startPhoto();
     }
   }
@@ -983,124 +1019,6 @@ export class Fun {
     }
     this.onPose?.(this.posing, c.n);
   }
-  robot(dt) {
-    const b = this.bot,
-      g = this.things.bot,
-      body = this.things.body,
-      p = b.p;
-    g.visible = this.mode !== 'off' || this.off().length > 0 || !!b.goal;
-    if (!g.visible) return;
-    b.t -= dt;
-    b.moodT = (b.moodT || 0) - dt;
-    if (!b.path && b.t < 0) {
-      const o = b.goal || this.errand();
-      b.goal = null;
-      if (o) {
-        b.path = route(
-          p.x,
-          p.z,
-          o.x,
-          o.z,
-          this.sim.agents.filter((a) => !a.seat).map((a) => a.p.pos),
-        );
-        b.k = 1;
-        b.for = o;
-      }
-      b.t = 3;
-    }
-    let v = 0;
-    if (b.path) {
-      const q = b.path[b.k],
-        dx = q.x - p.x,
-        dz = q.z - p.z,
-        d = Math.hypot(dx, dz),
-        end = b.k === b.path.length - 1;
-      const e = wrap(Math.atan2(dx, dz) - b.yaw),
-        // it gives way to people
-        near = this.sim.agents.some((a) => {
-          const ax = a.p.pos.x - p.x,
-            az = a.p.pos.z - p.z,
-            r = Math.hypot(ax, az);
-          return r < 0.62 && (a.spd > 0.2 || (ax * dx + az * dz) / (r * d + 1e-6) > 0.6);
-        });
-      b.yaw += THREE.MathUtils.clamp(e * 4, -2.6, 2.6) * dt;
-      v = near ? 0 : (b.for.you ? 1.15 : 0.7) * Math.max(0, 1 - Math.abs(e) * 1.1) * Math.min(1, end ? d / 0.4 + 0.1 : 1);
-      b.wait = near ? (b.wait || 0) + dt : 0;
-      if (d < (end ? 0.06 : 0.22)) b.k++;
-      if (b.k >= b.path.length || b.wait > 5) {
-        b.path = null;
-        b.wait = 0;
-        b.t = U(3, 9);
-        if (b.for.you) this.patBot();
-        else if (b.for.a) {
-          b.face1 = b.for.a;
-          b.mood = 'happy';
-          b.moodT = 2.6;
-          if (R() < 0.4) this.sound.fx('robot', p, 0.5);
-        }
-      }
-    } else if (b.face1) {
-      const q = b.face1.p.pos;
-      b.yaw += THREE.MathUtils.clamp(wrap(Math.atan2(q.x - p.x, q.z - p.z) - b.yaw) * 4, -2.5, 2.5) * dt;
-      if (b.moodT < 0) b.face1 = null;
-    }
-    b.v = damp(b.v, v, v > b.v ? 3 : 7, dt);
-    let nx = p.x + Math.sin(b.yaw) * b.v * dt,
-      nz = p.z + Math.cos(b.yaw) * b.v * dt;
-    if (!free(nx, nz) && free(p.x, p.z) && b.path) {
-      const q = b.path[b.k] || p,
-        d = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-      nx = p.x + ((q.x - p.x) / d) * b.v * dt;
-      nz = p.z + ((q.z - p.z) / d) * b.v * dt;
-    }
-    p.x = nx;
-    p.z = nz;
-    b.hop = Math.max(0, b.hop - dt * 1.7);
-    b.spin = Math.max(0, b.spin - dt * 0.9);
-    const s = b.spin ? b.spin * b.spin * (3 - 2 * b.spin) : 0,
-      groove =
-        this.tune && this.tune !== 'slow' && !b.path && !this.calm
-          ? Math.sin(((this.clock * TUNES[this.tune].bpm) / 60) * Math.PI)
-          : 0;
-    g.rotation.y = b.yaw + s * Math.PI * 2;
-    body.position.y = Math.abs(Math.sin(b.hop * Math.PI * 2)) * 0.05 * b.hop;
-    body.rotation.set((v - b.v) * 0.09, 0, groove * 0.05);
-    this.things.bpick.position.set(p.x, 0.3, p.z);
-    this.things.bpick.updateMatrixWorld();
-    if ((b.blink -= dt) < -0.14) b.blink = U(2, 6);
-    this.things.face(
-      b.moodT > 0
-        ? b.mood
-        : b.path && Math.abs(b.v) > 0.1
-          ? 'smile'
-          : Math.floor(this.clock / 3) % 4 === 1
-            ? 'left'
-            : Math.floor(this.clock / 3) % 4 === 3
-              ? 'right'
-              : 'smile',
-      b.blink < 0 ? 1 : 0,
-    );
-    if (b.v > 0.02 || !b.lit) {
-      this.sim.R.probes.sample(p.x, 0.4, p.z, g.userData.ac);
-      b.lit = 1;
-    }
-  }
-  /** The robot brings its tray to somebody. */
-  errand() {
-    const L = this.off().filter((a) => a.there && !['tennis', 'dance', 'film', 'photo'].includes(a.kind));
-    for (let i = 0; i < 6; i++) {
-      const a = pick(L);
-      if (!a) break;
-      const q = a.p.pos,
-        an = R() * 6.28,
-        x = q.x + Math.cos(an) * 0.85,
-        z = q.z + Math.sin(an) * 0.85;
-      if (free(x, z) && !this.sim.agents.some((o) => Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 0.5)) return { x, z, a };
-    }
-    const x = U(5.6, 16.5),
-      z = -U(4.4, 8);
-    return free(x, z) ? { x, z } : null;
-  }
   /** Where something is going on, for a camera that follows the fun. */
   scenes() {
     const L = [],
@@ -1118,13 +1036,18 @@ export class Fun {
       if (g.who.filter((a) => a.there).length > 1) {
         const E = [
           [11.2, 1.65, 5.2],
-          [8.6, 1.65, 7.3],
+          [8.4, 1.65, 1.0],
           [13.2, 1.6, 1.0],
-          [15.3, 1.6, 5.75],
+          [16.6, 1.6, 2.2],
           [6.4, 1.6, 5.4],
         ][i];
         L.push({ id: 'chat' + i, w: 1.2, e: E, t: [g.x, 1.18, -g.z] });
       }
+    const c = this.sim.coffee,
+      p = c?.g.pos;
+    if (c?.on && c.now && p.x > 5.6)
+      L.push({ id: 'coffee', w: 3, e: p.z < -8.8 ? [8.6, 1.7, 7.35] : [p.x > 9 ? p.x - 2.9 : p.x + 2.9, 1.6, Math.min(9.4, Math.max(0.7, -p.z + (p.z < -5 ? -1.6 : 1.6)))], t: [p.x, 1.02, -p.z] });
+    if (this.sim.gear?.using?.off) L.push({ id: 'bench', w: 2, e: [15.2, 1.65, 5.95], t: [17.3, 1.1, 4.9] });
     for (const [i, s] of this.sim.sofas.entries())
       if (s.who?.off && s.who.seat === s)
         L.push({

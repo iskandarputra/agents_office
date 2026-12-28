@@ -7,9 +7,10 @@
 | `start` | `--port 4400` (remembered) |
 | `connect [claude\|codex]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage` |
 | `disconnect [claude\|codex]` | `--dir FOLDER`. Without options it disconnects everything |
+| `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
 | `settings [claude\|codex]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
-| `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source` |
+| `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source`, `--job` |
 
 Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, and `CODEX_HOME` or `~/.codex`.
 
@@ -31,6 +32,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, and `CODEX_H
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
+| Coffee service on or off | Off duty, or click the coffee robot | yes |
 | Which record plays, volume | Off duty | yes |
 | Your best Bean Drop score | Off duty | yes |
 | Sound on or off | the speaker button | no, it starts off |
@@ -43,6 +45,7 @@ The page keeps these in the browser, under `agent-office.offduty`. A computer th
 | File | Holds |
 |---|---|
 | `config.json` | Port, private tokens, what is connected |
+| `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits and token counts of the last 8 days |
 | `events.jsonl` | The last 12 hours of events. Starts a new file at 8 MB and keeps one old one |
 
@@ -57,6 +60,7 @@ To start fresh, close the office and delete `events.jsonl`.
 | How many people relax | `cap` in `site/js/fun/fun.js`: 10, or 7 on a phone and on slow computers |
 | What they like, where they stand | `LIKES`, `GROUPS`, `DANCE`, `WATCH`, `POSE` in `site/js/fun/fun.js` |
 | How often something happens | `plan()` in `site/js/fun/fun.js` |
+| Coffee: orders at once, low battery, tables | `MOST`, `LOW`, `TABLES` in `site/js/robot/coffee.js` |
 | Music | `TUNES` in `site/js/fun/sound.js` |
 | Camera views | `VIEWS` in `site/js/main.js` |
 | Contact shadows, glow, colours | `ao`, `bloom` and `grade` in `site/js/main.js` |

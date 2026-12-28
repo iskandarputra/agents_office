@@ -17,6 +17,13 @@ import { Fun } from './fun/fun.js';
 import { FunUI } from './fun/ui.js';
 import { Sound } from './fun/sound.js';
 import { BeanDrop } from './fun/arcade.js';
+import { getJSON } from './core.js';
+import { Body } from './robot/body.js';
+import { Gear } from './robot/gear.js';
+import { Coffee } from './robot/coffee.js';
+import { Tray } from './robot/tray.js';
+import { Simulated } from './robot/fleet.js';
+import { roleName } from './roles.js';
 
 const $ = (i) => document.getElementById(i),
   T = window.__test || {},
@@ -92,6 +99,11 @@ composer.addPass(ao);
   };
 }
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.05, 0.55, 1.6);
+{
+  // a glint on metal can be thousands of times brighter than a lamp in one single pixel. It must not glow like one
+  const m = bloom.materialHighPassFilter;
+  m.fragmentShader = m.fragmentShader.replace('texture2D( tDiffuse, vUv );', 'min( texture2D( tDiffuse, vUv ), vec4( 24.0 ) );');
+}
 composer.addPass(bloom);
 const grade = new ShaderPass(
   new THREE.ShaderMaterial({
@@ -156,6 +168,9 @@ const VIEWS = {
   kitchen: { e: [11.9, 1.75, 7.2], t: [8.1, 1.05, 10.1] },
   lounge: { e: [6.7, 1.6, 4.9], t: [2.1, 0.72, 2.4] },
   board: { e: [13.0, 1.72, 6.75], t: [17.6, 1.35, 7.9] },
+  robots: { e: [8.35, 1.62, 7.35], t: [5.75, 1.22, 8.75] },
+  bench: { e: [15.35, 1.7, 6.1], t: [17.4, 1.12, 4.95] },
+  fleet: { e: [7.35, 1.5, 8.15], t: [5.7, 1.45, 8.15] },
 };
 function look(e, t, k = 2.4) {
   const d = new THREE.Vector3(e[0] - t[0], e[1] - t[1], -(e[2] - t[2]));
@@ -304,8 +319,11 @@ function moveCamera(dt) {
   }
   if (tour && !calm) goal.az += dt * 0.035;
   if (follow) {
-    follow.p.B.Spine2.getWorldPosition(goal.t);
-    goal.t.y = follow.seat ? 1.0 : 1.18;
+    if (follow.robot) goal.t.set(follow.p.pos.x, 1.05, follow.p.pos.z);
+    else {
+      follow.p.B.Spine2.getWorldPosition(goal.t);
+      goal.t.y = follow.seat ? 1.0 : 1.18;
+    }
   }
   const k = cam.k;
   cam.t.x = damp(cam.t.x, goal.t.x, k, dt);
@@ -470,7 +488,7 @@ function light(v) {
 function captureEnv() {
   envDirty = 0;
   const old = env,
-    h = sim.agents.map((a) => a.p.root);
+    h = [...sim.agents.map((a) => a.p.root), body.root, ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
   h.forEach((o) => {
     o.visible = false;
   });
@@ -508,9 +526,10 @@ const hover = { x: -1, y: -1, a: null },
   ray = new THREE.Raycaster(),
   caps = [];
 let sel = null;
+const WORK = new Set(['coffee', 'robot', 'fleet', 'bench']); // what can be clicked on a working day too
 function hit(x, y) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const h = ray.intersectObjects(sim.fun ? [...caps, ...things.picks] : caps, false)[0];
+  const h = ray.intersectObjects([...caps, ...things.picks.filter((o) => sim.fun || WORK.has(o.userData.thing))], false)[0];
   hover.thing = h?.object.userData.thing || null;
   return h?.object.userData.a || null;
 }
@@ -523,11 +542,11 @@ function pickAt(x, y) {
   const now = performance.now(),
     o = ray.ray.origin,
     d = ray.ray.direction;
-  if (now - tapped < 420 && sim.fun && d.y < -0.01) {
+  if (now - tapped < 420 && d.y < -0.01) {
     const k = -o.y / d.y,
       px = o.x + d.x * k,
       pz = o.z + d.z * k;
-    if (px > 0.3 && px < 17.7 && pz < -0.3 && pz > -10.7) sim.fun.callBot(px, pz);
+    if (px > 0.3 && px < 17.7 && pz < -0.3 && pz > -10.7) sim.tray.call(px, pz);
   }
   tapped = now;
 }
@@ -589,6 +608,10 @@ function panel(force) {
   const a = sel;
   if (!a) return;
   followed();
+  const c = sim.coffee.status(a);
+  $('pcof').hidden = !c.text;
+  $('pcofb').disabled = !c.can;
+  if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
   document.body.classList.toggle('offsel', !!a.off);
   if (a.off) return offPanel(a);
@@ -600,7 +623,7 @@ function panel(force) {
   if (!force && key === last) return;
   last = key;
   $('pname').textContent = a.name;
-  $('prole').textContent = a.role;
+  $('prole').textContent = roleName(a.job) || a.role;
   $('pstate').textContent = st[0];
   $('pstate').style.setProperty('--c', st[1]);
   $('ptask').textContent = a.task;
@@ -743,12 +766,14 @@ async function start() {
   header();
   startUsage(live);
   const all = [...new Set(ROSTER.map((r) => r.av))];
-  const [r, l] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress)]);
+  const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
   room = r;
   lib = l;
   $('msg').textContent = 'Setting the lights';
   things = new Things(room, scene);
+  gear = new Gear(things);
+  body = new Body(rb, scene);
   scr = new Screens(room, scene);
   pm = new THREE.PMREMGenerator(renderer);
   cube = new THREE.WebGLCubeRenderTarget(T.cube ?? 256, {
@@ -846,12 +871,14 @@ async function start() {
     },
     ui,
     things,
+    gear,
     take,
     openDay,
     room,
     scene,
     camera,
     renderer,
+    bloom,
     cam,
     goal,
     view,
@@ -877,6 +904,8 @@ async function start() {
 }
 let lib,
   things,
+  gear,
+  body,
   join,
   gone,
   day = 'live', // live: real agents; work: the demo's working day; off: the demo off duty
@@ -893,7 +922,12 @@ function open(kind) {
     if (sel === a) panel(true);
   };
   sim.agents.forEach(join);
-  things.bot.visible = kind !== 'work';
+  sim.gear = gear;
+  sim.tray = new Tray(sim, things, sound);
+  sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
+  sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
+  sim.coffee.onOrder = (o) => sim.demo && o.by === 'them' && o.who.emit('message.send', 'Ordered a coffee');
+  gear.source = new Simulated(sim);
   if (kind === 'work') {
     new BeanDrop().draw(things.acv.getContext('2d'), 240, 200, 'Bean Drop');
     things.act.needsUpdate = true;
@@ -903,7 +937,7 @@ function open(kind) {
     sim.fun.cam = camera;
     sim.fun.cap = innerWidth < 760 ? 7 : 10;
   }
-  ui.attach(sim.fun || null);
+  ui.attach(sim.fun || null, sim);
   document.body.dataset.day = kind;
   $('dayw').setAttribute('aria-pressed', kind === 'work');
   $('dayo').setAttribute('aria-pressed', kind === 'off');
@@ -1025,6 +1059,7 @@ function livePanel(a) {
     $('askb').hidden = true;
   }
   const f = [
+    ['Role', roleName(d.job)],
     ['Folder', d.project],
     ['Model', d.model],
     ['AI service', d.provider],
@@ -1097,6 +1132,7 @@ function frame(ms, first, dry) {
   ui.update(dt);
   if (sim.fun) sound.update(camera.position, HIFI);
   moveCamera(dt);
+  gear.update(dt, sim, camera);
   scr.update(first ? 1 : dt, sim);
   const hi = camera.position.y > 3.3 || camera.position.z > -0.3;
   if (hi !== ceilHidden) showCeil(!hi);
@@ -1133,7 +1169,7 @@ function frame(ms, first, dry) {
       const h = $('hint');
       h.hidden = !hover.thing || !$('thing').hidden;
       if (!h.hidden) {
-        h.textContent = hover.thing === 'robot' ? 'Tray robot' : ui.label(hover.thing);
+        h.textContent = ui.label(hover.thing);
         h.style.transform = `translate(${hover.x + 14}px,${hover.y + 16}px)`;
       }
     }
@@ -1151,6 +1187,15 @@ const ui = new FunUI(
     setDay: (v) => {
       $('tod').value = Math.round(v * 100);
       light(v);
+    },
+    view: (n) => view(n),
+    followRobot: () => {
+      select(null);
+      follow = sim.coffee.as;
+      goal.d = Math.min(goal.d, 3.6);
+      goal.po = 1.3;
+      cam.k = 2.6;
+      mark('');
     },
     spot: () => ({ x: THREE.MathUtils.clamp(cam.t.x, 0.6, 17.4), z: THREE.MathUtils.clamp(cam.t.z, -10.4, -0.6) }),
     hold: (e, t, side) => {
@@ -1181,6 +1226,9 @@ for (const [id, w] of [
   ['pdance', 'dance'],
 ])
   $(id).onclick = () => sel?.off && sim.fun.ask(sel, w);
+$('pcofb').onclick = () => {
+  if (sel && sim.coffee.order(sel)) panel(true);
+};
 $('ptt').onclick = () => sel?.off && ui.tennis(sel);
 $('offset').onclick = () => ui.open(true);
 $('offh').onclick = () => {

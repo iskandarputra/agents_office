@@ -24,6 +24,11 @@ What was chosen, why, and what would be a reason to change it.
 - **An idle session's person joins in too.** Their tag keeps the session's name. New work brings them back.
 - **Few things, done properly.** Table tennis has a ball that flies in true arcs and players who step and swing to meet it. More activities with canned movements would look worse.
 - **Games, music, film and the robot are original.** Nothing to license, nothing to download.
+- **The coffee robot is a real one.** Apollo's shape, joints and limits are public under Apache 2.0, so it looks and bends like a machine that exists. Its steps are calculated: recordings of people would slide or bend it in ways its joints can't. People keep their recordings.
+- **A working person never orders coffee by themselves.** In the live office they stand for a session, and the session didn't ask. You can ask for them.
+- **Roles come from a file, never from a guess.** A folder called "firmware" may be a website. The file is read in the hook, so that folder paths never leave it.
+- **The fleet screen shows simulated data and says so.** It reads one small object, so real robots can be connected without touching the drawing.
+- **Bench, fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table, so the room didn't have to be computed again.
 - **Sound only after a click.** Browsers require it, and an office page should be quiet by default.
 - **Ten people in total off duty and working, thirteen at most when all have work.** There are ten different people, and a fuller room costs frames.
 - **Thirteen places.** That's eight desks and five meeting chairs. More agents are listed by name as waiting for a place. A second floor would be the way to grow.

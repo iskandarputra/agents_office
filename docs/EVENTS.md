@@ -16,6 +16,7 @@ An event is one small JSON object that says what just happened to one agent. Any
 | `ts` | | When, in milliseconds. Now, if left out |
 | `name` | | Shown above the person. The folder name, if left out |
 | `role` | | Shown under the name. "Session" or "Helper", if left out |
+| `job` | | A role: one from `site/js/roles.js`, or your own words up to 40 characters. `none` takes it away. The hook sets it from `roles.json` |
 | `parent` | | The `agent` id it helps. It sits near them and hands over its result |
 | `project` | | Folder or project |
 | `source` | | Which tool sent it, such as `claude-code`, `codex` or `my-script` |

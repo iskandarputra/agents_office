@@ -3,7 +3,7 @@ const S = 0.1,
   NX = 180,
   NY = 110;
 // blocked rectangles in floor-plan metres (x0,y0,x1,y1); y runs north, so three.js z = -y
-const RECT = [
+export const RECT = [
   [6.9, 2.5, 10.1, 4.1],
   [11.7, 2.5, 14.9, 4.1], // desks
   [7.0, 5.76, 10.0, 6.14],
@@ -30,8 +30,11 @@ const RECT = [
   [11.85, 7.12, 13.75, 8.18],
   [15.87, 10.15, 16.55, 11],
   [1.28, 5.48, 3.02, 5.94], // table tennis, arcade machine, record player
+  [5.46, 7.42, 5.96, 8.88],
+  [5.46, 9.28, 5.68, 9.82],
+  [17.19, 4.05, 18, 5.85], // fleet screen, charger of the coffee robot, electronics bench (robot/gear.js)
 ];
-const DISC = [
+export const DISC = [
   [5.42, 6.02, 0.2],
   [11, 6.35, 0.2],
   [5.55, 0.85, 0.32],

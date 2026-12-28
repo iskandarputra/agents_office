@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Agent office</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%274%27 fill=%27%23173c3a%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%273.4%27 fill=%27%23f09a2e%27/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:"Instrument Sans";src:url(vendor/font/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -62,11 +63,11 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
 .usum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px}.usum div{padding:10px 12px;border-radius:10px;background:var(--fill)}.usum b{display:block;font-size:21px;line-height:1.2}.usum span{font-size:13px;color:var(--soft)}
 #usage table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 10px}#usage caption{text-align:left;color:var(--soft);font-size:13px;padding:6px 0 2px}#usage thead th{font-weight:400;font-size:12px;color:var(--soft);text-align:right}#usage td{text-align:right;width:74px;font-variant-numeric:tabular-nums}#usage tbody th{text-align:left;font-weight:500;overflow-wrap:anywhere}#usage tbody th small{margin-left:7px;font-weight:400}#usage tbody tr>*{padding:5px 0;border-top:1px solid var(--line)}
 #usex,#infox{min-height:44px;padding:8px 18px;border-radius:9px;font-weight:600;background:var(--go);color:var(--goi)}
-#fun{position:fixed;right:16px;top:16px;width:312px;max-height:calc(100% - 112px);overflow:auto;padding:16px;z-index:6}#fun[hidden],#thing[hidden],#hint[hidden],#hud[hidden],#offs[hidden],#offp[hidden],#arcgo[hidden]{display:none}
+#fun{position:fixed;right:16px;top:16px;width:312px;max-height:calc(100% - 112px);overflow:auto;padding:16px;z-index:6}#fun[hidden],#thing[hidden],#hint[hidden],#hud[hidden],#offs[hidden],#offp[hidden],#pcof[hidden],#arcgo[hidden]{display:none}
 #fun h2{margin:0;font-size:24px;line-height:1.1;font-weight:600}#fun h3,#fun legend{margin:16px 0 6px;font-size:13px;font-weight:500;color:var(--soft)}#funnow{margin:4px 0 0;padding-right:20px;color:var(--soft);font-size:14px}
 .x44{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:9px;font-size:22px;line-height:1}.x44:hover{background:var(--fill)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts button,.btn{min-height:44px;padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;background:var(--fill);line-height:1.2}.btn[hidden]{display:none}.acts button:hover,.btn:hover{outline:1px solid var(--line)}.acts button:disabled{opacity:.45;cursor:default;outline:0}.acts .main,.btn.main{background:var(--go);color:var(--goi)}.acts button[aria-pressed=true]{background:var(--go);color:var(--goi)}
-#fun fieldset{border:0;padding:0;margin:0}#funmode label{display:grid;grid-template-columns:20px 1fr;gap:2px 10px;align-items:center;padding:7px 0;min-height:44px;cursor:pointer;font-weight:500}#funmode input{width:18px;height:18px;margin:0;accent-color:var(--go)}#funmode small{grid-column:2;font-size:13px;color:var(--soft);font-weight:400}
+#fun fieldset{border:0;padding:0;margin:0}#funmode label,.opt{display:grid;grid-template-columns:20px 1fr;gap:2px 10px;align-items:center;padding:7px 0;min-height:44px;cursor:pointer;font-weight:500}#funmode input,.opt input{width:18px;height:18px;margin:0;accent-color:var(--go)}#funmode small,.opt small{grid-column:2;font-size:13px;color:var(--soft);font-weight:400}
 .music{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}#tune{font:inherit;font-size:14px;min-height:44px;padding:0 10px;border-radius:9px;border:0;background:var(--fill);color:inherit}#vol{grid-column:1/3;width:100%;height:32px;margin:0;accent-color:var(--go)}#vol:disabled{opacity:.4}select:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 #offs h3{margin:4px 12px 0;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}#offh{flex:1;min-height:44px;text-align:left;font-weight:600;color:var(--soft)}#offh::before{content:"";display:inline-block;width:0;height:0;border:4px solid transparent;border-left:6px solid;margin-right:6px;transform:rotate(90deg)}.shut #offh::before{transform:none}#offset{min-height:44px;padding:0 6px;font-size:13px;color:var(--go);font-weight:600}.shut #offlist{display:none}#offlist i{background:none!important;box-shadow:inset 0 0 0 2px #e7a977}
 .tag.off{background:rgb(250 243 232/.92);color:#4b3a2b}.tag.off i{background:none;box-shadow:inset 0 0 0 2px #d08a52}.tag.off span{color:#7a634e}.tag.off b{font-weight:500}
@@ -76,7 +77,7 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
 #sndq{flex:none;width:44px;height:44px;border-radius:9px;display:grid;place-items:center}#sndq:hover{background:var(--fill)}#sndq svg{width:22px;height:22px}#sndq[aria-pressed=true] .no,#sndq[aria-pressed=false] .yes{display:none}body:not(.hasfun) #sndq{display:none}
 #thing{position:fixed;width:220px;padding:12px 14px 14px;z-index:7}#thingt{font-weight:600;font-size:16px;padding-right:36px}#thingl{margin:2px 0 10px;font-size:14px;color:var(--soft)}
 #hint{position:fixed;left:0;top:0;padding:4px 10px;border-radius:99px;background:rgb(16 26 25/.85);color:#fff;font-size:13px;pointer-events:none;z-index:6;white-space:nowrap}
-#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-14px);max-width:min(460px,calc(100% - 32px));padding:11px 18px;border-radius:12px;background:var(--bg);box-shadow:0 8px 30px rgb(0 0 0/.25);font-weight:500;text-align:center;opacity:0;visibility:hidden;transition:.25s;z-index:9}#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#pcof{grid-template-columns:1fr;margin-top:10px}#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-14px);max-width:min(460px,calc(100% - 32px));padding:11px 18px;border-radius:12px;background:var(--bg);box-shadow:0 8px 30px rgb(0 0 0/.25);font-weight:500;text-align:center;opacity:0;visibility:hidden;transition:.25s;z-index:9}#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
 #hud{position:fixed;left:16px;top:16px;padding:14px 18px 16px;display:grid;gap:4px;justify-items:start;z-index:8;width:252px;max-width:calc(100% - 32px)}#huds{font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}#hudh{font-size:14px;color:var(--soft)}#hudx{margin-top:4px}
 .playing #side,.playing #dock,.playing #rosterb,.playing #tags,.playing #panel{display:none!important}.playing #view{cursor:none}
 #arcd,#photo{border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink);max-width:calc(100% - 24px);max-height:94vh;overflow:auto}#arcd::backdrop,#photo::backdrop{background:rgb(0 0 0/.45)}#arcd h2,#photo h2{margin:0 0 4px;font-size:22px}#arcd p{margin:0 0 12px;font-size:14px;color:var(--soft)}
@@ -88,7 +89,7 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-bytes="48667568">
+<body data-bytes="51310078">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button">Agents</button>
@@ -106,6 +107,7 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
   <button id="close" type="button" aria-label="Close">&times;</button>
   <h2 id="pname"></h2><p id="prole"></p><div id="pstate"></div>
   <div id="ask" hidden><p id="askq"></p><div id="askb"><button type="button"></button><button type="button"></button></div></div>
+  <div id="pcof" class="acts" hidden><button id="pcofb" type="button">Bring coffee</button></div>
   <div id="offp" class="acts" hidden><button id="pwave" type="button">Wave</button><button id="pcheer" type="button">Cheer</button><button id="pdance" type="button">Dance</button><button id="ptt" type="button"></button></div>
   <h3 id="pth">Current task</h3><div id="ptask"></div><div id="pdoing"></div>
   <div class="prog" id="prog"><div><span id="pbar"></span></div><span id="ppc"></span></div>
@@ -117,9 +119,11 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
   <button id="funx" class="x44" type="button" aria-label="Close">&times;</button>
   <h2 id="funt">Off duty</h2><p id="funnow" aria-live="polite"></p>
   <h3>Join in</h3>
-  <div class="acts"><button id="jtennis" class="main" type="button">Play table tennis</button><button id="jarcade" class="main" type="button">Play Bean Drop</button><button id="jparty" type="button">Throw a party</button><button id="jphoto" type="button">Take a photo</button><button id="jrobot" type="button">Call the robot</button><button id="jfollow" type="button" aria-pressed="false">Follow the fun</button></div>
+  <div class="acts"><button id="jtennis" class="main" type="button">Play table tennis</button><button id="jarcade" class="main" type="button">Play Bean Drop</button><button id="jparty" type="button">Throw a party</button><button id="jphoto" type="button">Take a photo</button><button id="jrobot" type="button">Call the tray robot</button><button id="jfollow" type="button" aria-pressed="false">Follow the fun</button></div>
   <h3>Music</h3>
   <div class="music"><select id="tune" aria-label="Which record plays"><option value="auto">They choose</option><option value="slow">Slow afternoon</option><option value="groove">Corner table</option><option value="party">After hours</option><option value="">No music</option></select><button id="snd" class="btn" type="button" aria-pressed="false">Turn sound on</button><input id="vol" type="range" min="0" max="100" aria-label="Volume"></div>
+  <h3>Coffee</h3>
+  <label class="opt"><input type="checkbox" id="cofon" checked>Coffee service<small>The robot brings coffee and collects the cups. Off, it stays at its charger</small></label>
   <fieldset id="funmode"><legend>Who stays and relaxes</legend>
     <label><input type="radio" name="funmode" value="always">Everyone who's free<small>Also while others are working</small></label>
     <label><input type="radio" name="funmode" value="quiet">Only when nobody works<small>They leave when a session gets busy</small></label>
@@ -131,7 +135,7 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
 <div id="hud" class="card" hidden><div id="huds" role="status"></div><div id="hudh"></div><button id="hudx" class="btn" type="button">Stop playing</button></div>
 <div id="toast" role="status"></div><div id="flash"></div>
 <nav id="dock" class="card ui" aria-label="Views">
-  <div id="views"><button type="button" data-v="overview">Overview</button><button type="button" data-v="desks">Desks</button><button type="button" data-v="meeting">Meeting</button><button type="button" data-v="kitchen">Kitchen</button><button type="button" data-v="lounge">Lounge</button><button type="button" data-v="board">Board</button></div>
+  <div id="views"><button type="button" data-v="overview">Overview</button><button type="button" data-v="desks">Desks</button><button type="button" data-v="meeting">Meeting</button><button type="button" data-v="kitchen">Kitchen</button><button type="button" data-v="lounge">Lounge</button><button type="button" data-v="board">Board</button><button type="button" data-v="robots">Robots</button></div>
   <button id="funb" type="button" aria-expanded="false" aria-controls="fun">Off duty</button>
   <button id="sndq" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="yes" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="no" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
   <label for="tod">Evening<input id="tod" type="range" min="0" max="100" value="100" aria-label="Time of day, evening to morning">Day</label>
@@ -155,15 +159,18 @@ button:focus-visible,input:focus-visible,#view:focus-visible{outline:3px solid v
   <p class="isdemo">This is the demo. Every person, task, message and number in it is invented.</p>
   <p id="fps"></p>
   <h3>Off duty</h3>
-  <p>People with a light tag are off duty: they aren't sessions and never count as one. Click them, the table, the arcade machine, the record player or the robot. Double-click the floor to call the robot. Turn them off under Off duty.</p>
+  <p>People with a light tag are off duty: they aren't sessions and never count as one. Click them, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot. Turn them off under Off duty.</p>
+  <h3>Robots</h3>
+  <p>The coffee robot brings a cup to people who order one. Click a person and choose Bring coffee, or click the robot to see its job and battery. Both robots and everything on the fleet screen are simulated. They never touch a session. Turn the service off under Off duty.</p>
   <h3>Moving around</h3>
   <p>Drag to look, scroll or pinch to zoom, W A S D to walk, right-drag to slide. Click a person to follow them.</p>
   <h3>Credits</h3>
   <ul>
     <li>People and their movements: Microsoft Rocketbox Avatar Library, &copy; Microsoft Corporation, MIT License. Resized, recompressed and re-timed.</li>
     <li>Glam Velvet Sofa: &copy; 2021 Wayfair, LLC, CC BY 4.0. Diffuse Transmission Plant: &copy; 2024 Darmstadt Graphics Group GmbH, CC BY 4.0. Sheen Chair: Wayfair, LLC, CC0. All from Khronos glTF Sample Assets, recoloured and simplified here.</li>
+    <li>Coffee robot: shape and joints of Apollo, &copy; Apptronik, Apache License 2.0 (<a href="LICENSE-apollo.txt">licence</a>), from MuJoCo Menagerie. Simplified and recoloured, with new hands. Its movement is made for this office. Apptronik has nothing to do with this office.</li>
     <li>Rendering: three.js, MIT License. Light computed with Blender Cycles.</li>
-    <li>Table tennis, Bean Drop, the film, the music and sounds, the robot and everything else for off duty: made for this office.</li>
+    <li>Table tennis, Bean Drop, the film, the music and sounds, the tray robot and everything else for off duty: made for this office.</li>
     <li>Room, desks, chairs, kitchen, plants, city and surface textures: made for this office.</li>
   </ul>
   <details><summary>MIT License text for the Rocketbox people</summary><p>Copyright (c) 2020 Microsoft</p><p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p><p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p><p>THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p></details>

@@ -8,6 +8,7 @@ import { fromHook, service, paidPerToken } from '../server/sources/claude-code.m
 import { fromCodex } from '../server/sources/codex.mjs';
 import { dataDir, accountOf } from '../server/paths.mjs';
 import { hostOf } from '../server/usage.mjs';
+import { folders, roleOf, NONE } from '../server/roles.mjs';
 const now = Date.now(),
   done = () => process.exit(0);
 setTimeout(done, 1500).unref();
@@ -23,12 +24,14 @@ process.stdin.on('data', (d) => {
   raw += d;
 });
 process.stdin.on('end', () => {
-  const cfg = JSON.parse(fs.readFileSync(path.join(arg('--data') || dataDir(), 'config.json'), 'utf8'));
+  const data = arg('--data') || dataDir(),
+    cfg = JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')),
+    said = JSON.parse(raw);
   const codex = arg('--source') === 'codex',
     dir = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR,
     home = codex ? '.codex' : '.claude',
     account = arg('--account') || accountOf(dir, home);
-  const list = (codex ? fromCodex : fromHook)(JSON.parse(raw), {
+  const list = (codex ? fromCodex : fromHook)(said, {
     account,
     now,
     detail: process.argv.includes('--detail'),
@@ -37,6 +40,10 @@ process.stdin.on('end', () => {
     via: codex || !service(process.env.ANTHROPIC_BASE_URL) ? undefined : hostOf(process.env.ANTHROPIC_BASE_URL),
   });
   if (!list.length) return done();
+  // the role you chose for this folder. The folder itself stays here
+  const map = folders(data),
+    job = roleOf(map, codex ? '' : process.env.CLAUDE_PROJECT_DIR) || roleOf(map, said.cwd) || NONE;
+  for (const e of list) if (!e.parent) e.job = job;
   const body = JSON.stringify(list),
     r = http.request(
       {

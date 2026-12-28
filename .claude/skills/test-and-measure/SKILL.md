@@ -11,6 +11,7 @@ description: Test the Agent office and measure how smoothly it runs. Use before 
 | `site/index.html`, `main.js`, `feed.js`, `usage.js` | `node tools/ui.mjs` |
 | `sim.js`, `live.js`, `people.js`, `nav.js` | `node tools/soak.mjs` and `node tools/soak.mjs --live --seed 3` |
 | `site/js/fun/` | `node tools/ui.mjs offduty`, `node tools/soak.mjs --off`, and `node tools/soak.mjs --live` with `--mode quiet` too |
+| `site/js/robot/`, `roles.js` | `node tools/ui.mjs robots`, and `node tools/soak.mjs` plain, with `--live` and with `--off` |
 | `update/`, or before you hand out a version | `npm test`, then the steps under "A new version" |
 | Anything you can see | `node tools/shots.mjs`, then look at the pictures |
 
@@ -19,8 +20,8 @@ Run `npm install` in `tools/` once. On Linux with an Intel or AMD processor a sm
 ## Pictures
 
 ```bash
-node tools/shots.mjs                              # six views, demo
-node tools/shots.mjs --live --ui                  # six views, with live agents and panels
+node tools/shots.mjs                              # seven views, demo
+node tools/shots.mjs --live --ui                  # seven views, with live agents and panels
 node tools/shots.mjs --evening
 node tools/shots.mjs --person Ben --dist 0.9 --quality 3
 node tools/shots.mjs --at 13,1.7,6.7 --to 17.6,1.3,7.9

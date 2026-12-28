@@ -83,7 +83,7 @@ export async function open({
     errors = [];
   page.on('console', (m) => {
     if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message|KHR_parallel/.test(m.text()))
-      errors.push(m.text().slice(0, 400));
+      errors.push((m.text() + (m.location()?.url ? ' ' + m.location().url : '')).slice(0, 400));
   });
   page.on('pageerror', (e) => errors.push(`${e.message} ${e.stack || ''}`.slice(0, 500)));
   await page.addInitScript((t) => {

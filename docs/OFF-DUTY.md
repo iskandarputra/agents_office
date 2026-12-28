@@ -4,7 +4,7 @@ What people do when no session needs them. All of it is in `site/js/fun/`, and w
 
 | File | Job |
 |---|---|
-| `fun.js` | `Fun`: who is there, what each person does, the evening's programme, the robot, party lights |
+| `fun.js` | `Fun`: who is there, what each person does, the evening's programme, party lights |
 | `things.js` | The objects: table, arcade machine, record player, mirror ball, robot, confetti, paper plane |
 | `tennis.js` | Ball, rally, points and the players' bodies |
 | `arcade.js` | `BeanDrop`, the arcade game. People in the room and you play the same one |
@@ -14,6 +14,8 @@ What people do when no session needs them. All of it is in `site/js/fun/`, and w
 | `ui.js` | The Off duty card, your own games, the photo, the camera that follows the fun |
 
 `live.js` has the change between working and relaxing. `core.js` has the party colours.
+
+The tray robot is in `site/js/robot/tray.js`, because it also works on the demo's working day. The coffee robot is in `docs/ROBOTS.md`.
 
 ## Who is who
 

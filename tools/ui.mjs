@@ -40,7 +40,7 @@ const only = process.argv[2],
 await part('demo', { test }, async (p) => {
   await check('demo: says it is a demo', async () => assert.match(await text(p, '#mode'), /demo|sample/i));
   await check('demo: every view opens', async () => {
-    for (const v of ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board']) {
+    for (const v of ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'robots']) {
       await p.click(`#views [data-v=${v}]`);
       await step(p, 0.5);
     }
@@ -164,6 +164,19 @@ await part('live', { test, live: true }, async (p, office) => {
     await p.click('#list li:nth-child(7) button');
     await step(p, 1);
     assert.match(await text(p, '#facts'), /DeepSeek/);
+    assert.match(await text(p, '#facts'), /Fleet management engineer/, 'the role chosen for its folder');
+  });
+  await check('live: a role puts things on the desk, and no role is made up', async () => {
+    assert.deepEqual(await p.evaluate(() => [...office.gear.kits.values()].map((k) => k.job).sort()), ['electronics', 'embedded', 'fleet']);
+    await p.click('#list li:nth-child(2) button');
+    await step(p, 0.5);
+    assert.doesNotMatch(await text(p, '#facts'), /Role/);
+  });
+  await check('live: someone who works gets a coffee only when you ask', async () => {
+    assert.ok(await p.evaluate(() => office.sim.coffee.lazy().every((a) => a.off || a.state === 'rest')));
+    await p.click('#pcofb');
+    assert.match(await text(p, '#pcofb'), /Coffee ordered|in line|on its way/);
+    assert.equal(await p.evaluate(() => office.sim.coffee.queue.concat(office.sim.coffee.now || []).some((o) => o.who === office.sel)), true);
   });
   await check('live: usage keeps subscription, API and LiteLLM apart', async () => {
     assert.match(await text(p, '#use'), /Usage/);
@@ -214,6 +227,108 @@ await part('live', { test, live: true }, async (p, office) => {
     await step(p, 1);
     assert.match(await text(p, '#mode'), /not running|lost|closed|reconnect|stopped/i);
     await shot(p, 'closed');
+  });
+});
+await part('robots', { test }, async (p) => {
+  const run = (cond, most = 400) =>
+      p.evaluate(
+        ([c, n]) => {
+          const S = office.sim,
+            C = S.coffee,
+            ok = new Function('S', 'C', `return ${c}`);
+          let i = 0;
+          while (!ok(S, C) && i++ < n * 20) S.update(0.05, office.camera.position);
+          return ok(S, C);
+        },
+        [cond, most],
+      ),
+    robot = () =>
+      p.evaluate(() => {
+        const v = office.sim.coffee.g.pos.clone();
+        v.y = 1.05;
+        v.project(office.camera);
+        return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+      });
+  await check('robots: three people have the new roles, with their things on the desk', async () => {
+    await step(p, 1);
+    assert.deepEqual(await p.evaluate(() => [...office.gear.kits.values()].map((k) => k.job).sort()), ['electronics', 'embedded', 'fleet']);
+    for (const [n, r] of [
+      ['Tom', 'Embedded software engineer'],
+      ['Ben', 'Electronics engineer'],
+      ['Omar', 'Fleet management engineer'],
+    ]) {
+      await p.click(`#list button:has(b:text-is("${n}"))`);
+      assert.equal(await text(p, '#prole'), r);
+    }
+  });
+  await check('robots: Bring coffee, from the click to the empty cup', async () => {
+    await p.click('#list button:has(b:text-is("Mira"))');
+    await p.evaluate(() => ((office.sim.coffee.next = 1e9), (office.sim.coffee.queue.length = 0)));
+    assert.equal(await text(p, '#pcofb'), 'Bring coffee');
+    await p.click('#pcofb');
+    assert.ok(await p.isDisabled('#pcofb'));
+    assert.match(await text(p, '#pcofb'), /ordered|in line|on its way/i);
+    assert.ok(await run("C.cups.some((c) => c.at === 'table' && c.who?.name === 'Mira')"), 'the cup arrives');
+    const d = await p.evaluate(() => {
+      const c = office.sim.coffee.cups.find((c) => c.who?.name === 'Mira'),
+        s = office.sim.seats[office.agents.find((a) => a.name === 'Mira').desk];
+      return Math.hypot(c.g.position.x - s.x, c.g.position.z - s.z);
+    });
+    assert.ok(d < 1.1, `on her desk, ${d.toFixed(2)} m from the chair`);
+    await step(p, 3);
+    assert.equal(await text(p, '#pcofb'), 'Has a coffee');
+    assert.ok(await run("C.cups.every((c) => c.at === 'home')"), 'the empty cup goes back');
+    await p.keyboard.press('Escape');
+  });
+  await check('robots: clicking the coffee robot shows its job and battery', async () => {
+    await run("C.job !== 'x' && C.charging", 300);
+    await p.click('#views [data-v=robots]');
+    await step(p, 3);
+    const at = await robot();
+    await p.mouse.click(at.x, at.y);
+    await step(p, 0.6);
+    assert.equal(await text(p, '#thingt'), 'Coffee robot');
+    assert.match(await text(p, '#thingl'), /Charging|Waiting/);
+    assert.match(await text(p, '#thingl'), /Battery \d+%/);
+    assert.match(await text(p, '#thingl'), /Simulated/);
+    await shot(p, 'robot-card');
+    await p.click('#thingb button:first-child');
+    await step(p, 2);
+    assert.ok(!(await shown(p, '#thing')));
+  });
+  await check('robots: a low battery sends it to its charger, and the fault shows', async () => {
+    await p.evaluate(() => office.sim.coffee.order(office.agents.find((a) => a.name === 'Mira')));
+    assert.ok(await run('/^Taking/.test(C.job)'), 'it carries a cup');
+    await p.evaluate(() => (office.sim.coffee.battery = 0.1));
+    assert.ok(await run("C.fault === 'Battery low'"), 'it brings the cup first, then says so');
+    assert.ok(await run('C.charging && C.battery > 0.3'), 'it charges');
+    const r = await p.evaluate(() => office.gear.source.read());
+    assert.deepEqual(
+      r.robots.map((x) => [x.name, typeof x.battery, typeof x.job, typeof x.fault]),
+      [
+        ['Coffee robot', 'number', 'string', 'string'],
+        ['Tray robot', 'number', 'string', 'string'],
+      ],
+    );
+  });
+  await check('robots: the service can be turned off and on, and that is remembered', async () => {
+    await p.click('#list button:has(b:text-is("Lena"))');
+    await step(p, 0.5);
+    await p.click('#pcofb');
+    await p.click('#funb');
+    await p.click('#cofon');
+    assert.equal(await p.evaluate(() => office.sim.coffee.queue.length), 0);
+    assert.match(await p.evaluate(() => localStorage.getItem('agent-office.offduty')), /"coffee":false/);
+    await shot(p, 'coffee-setting');
+    await p.click('#funx');
+    await p.click('#list button:has(b:text-is("Lena"))');
+    await step(p, 0.5);
+    assert.ok(!(await shown(p, '#pcof')));
+    assert.ok(await run("C.charging && C.cups.every((c) => c.at === 'home') && /Off duty/.test(C.job)", 500), 'it finishes and stays at its charger');
+    await p.click('#funb');
+    await p.click('#cofon');
+    await p.click('#funx');
+    assert.equal(await p.evaluate(() => office.sim.coffee.on), true);
   });
 });
 await part('phone', { test, width: 390, height: 780, dark: true }, async (p) => {

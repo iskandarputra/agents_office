@@ -3,3 +3,4 @@ __pycache__/
 tools/out/
 pipeline/build/
 pipeline/source/rocketbox/
+pipeline/source/menagerie/

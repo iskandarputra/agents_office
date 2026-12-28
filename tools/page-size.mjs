@@ -7,7 +7,7 @@ const size = (f) => fs.statSync(path.join(site, f)).size,
   many = (d) => fs.readdirSync(path.join(site, d)).filter((f) => f.endsWith('.webp')).length;
 // the same rough sizes that room.js and people.js report for each picture, plus 6 MB for the light maps
 const total = Math.round(
-  ['room.json', 'chair.json', 'clips.json', 'play.json', 'people.json'].reduce((a, f) => a + size(f), 0) +
+  ['room.json', 'chair.json', 'clips.json', 'play.json', 'people.json', 'robot.json'].reduce((a, f) => a + size(f), 0) +
     many('tex') * 2e5 +
     6e6 +
     many('people') * 1.2e5,

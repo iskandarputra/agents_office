@@ -23,6 +23,16 @@ sh people/fetch.sh                     # about 3 GB, at a fixed version
 python make.py people
 ```
 
+The coffee robot comes from the public description of Apptronik's Apollo, about 70 MB on disk:
+
+```bash
+sh robot/fetch.sh                      # at a fixed version
+(cd robot && npm install)
+node robot/robot.mjs                   # writes site/robot.json, about a minute
+```
+
+It simplifies each part twice, once for close up and once for shadows, reflections and far away. It leaves out nothing that moves, and adds simple hands with fingers.
+
 `make.py` writes straight into `site/`. To keep the current room while you try things, set `OFFICE_SITE=/tmp/try/`. Scratch files go to `pipeline/build/`.
 
 Run one step or several: `python make.py model bake split light denoise room`.

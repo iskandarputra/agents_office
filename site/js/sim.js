@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Person, damp, wrap } from './people.js';
 import { route, free, blockDisc } from './nav.js';
+import { solder, stop as leaveBench, SPOT as BENCHSPOT } from './robot/bench.js';
 
 const R = Math.random,
   U = (a, b) => a + R() * (b - a),
@@ -40,12 +41,13 @@ export const ROSTER = [
   },
   {
     name: 'Tom',
-    role: 'Testing',
+    role: 'Embedded software',
+    job: 'embedded',
     av: 'Male_Adult_08',
     desk: 3,
     tasks: [
-      ['Cover the billing edge cases', 'running 214 tests'],
-      ['Chase a flaky login test', 'reading the trace'],
+      ['Fix the motor controller timeout', 'stepping through the firmware'],
+      ['Bring up the new sensor board', 'flashing the dev board'],
     ],
   },
   {
@@ -60,12 +62,13 @@ export const ROSTER = [
   },
   {
     name: 'Omar',
-    role: 'Operations',
+    role: 'Fleet management',
+    job: 'fleet',
     av: 'Male_Adult_02',
     desk: 5,
     tasks: [
-      ['Deploy version 2.4 to staging', 'watching the rollout'],
-      ['Rotate the service logs', 'writing the runbook'],
+      ['Plan the robots\' charging times', 'comparing battery curves'],
+      ['Look into a blocked route', 'replaying the robot\'s path'],
     ],
   },
   {
@@ -80,12 +83,13 @@ export const ROSTER = [
   },
   {
     name: 'Ben',
-    role: 'Data',
+    role: 'Electronics',
+    job: 'electronics',
     av: 'Male_Adult_14',
     desk: 7,
     tasks: [
-      ['Backfill the usage table', 'running a query'],
-      ['Chart weekly retention', 'building a chart'],
+      ['Design the battery monitor board', 'routing the power traces'],
+      ['Find the noise on the sensor line', 'comparing scope captures'],
     ],
   },
   {
@@ -110,9 +114,9 @@ export const ROSTER = [
   },
 ];
 const ASK = {
-  Omar: { q: 'Staging looks healthy. Should I deploy version 2.4 to everyone?', yes: 'Deploy it', no: 'Not yet' },
+  Omar: { q: 'The new charging plan works in the simulation. Should both robots use it?', yes: 'Use it', no: 'Not yet' },
   Idris: { q: 'This change edits a shared table. Should I run the migration?', yes: 'Run it', no: 'Hold off' },
-  Ben: { q: 'The backfill will read two years of data. Should I start it?', yes: 'Start it', no: 'Wait' },
+  Ben: { q: 'The board layout is ready. Should I order five samples?', yes: 'Order them', no: 'Wait' },
 };
 export const STATE = {
   work: ['Working', '#1f8f6b'],
@@ -146,6 +150,11 @@ export const PLACES = {
     [16.85, 7.0, 1, 0.1],
     [16.9, 8.15, 1, -0.1],
   ],
+  fleet: [
+    [7.0, 8.55, -1, -0.1],
+    [6.95, 7.55, -1, 0.35],
+  ],
+  bench: [BENCHSPOT],
   window: [
     [6.3, 0.75, 0, -1],
     [11, 0.75, 0, -1],
@@ -228,10 +237,13 @@ export class Office {
     ].map((s) => ({ ...s, z: -s.y, yaw: yawOf(...s.f), who: null }));
     this.agents = [];
     this.busy = {};
+    this.gear = this.coffee = this.tray = null; // benches and cups, the coffee robot, the tray robot: see robot/
     this.shadows();
   }
   /** Takes the people, chairs and loose things out of the room again, for a switch to another kind of day. */
   clear() {
+    this.coffee?.end();
+    this.gear?.noKits();
     for (const a of [...this.agents]) this.drop(a);
     for (const s of this.seats) {
       s.chair.removeFromParent();
@@ -260,7 +272,7 @@ export class Office {
     const p = a.p;
     a.set('walk');
     const still = () =>
-      this.agents
+      (this.bodies || this.agents)
         .filter((o) => o !== a && !o.seat && o.spd < 0.15 && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) > 0.5)
         .map((o) => o.p.pos);
     let pts = route(p.pos.x, p.pos.z, x, z, still()),
@@ -307,7 +319,8 @@ export class Office {
             const f = (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / r;
             if (f > 0.3) {
               side -= (1.25 - r) * 1.1;
-              if (r < 0.62) block = Math.min(block, o.i < a.i ? 0.12 : 0.7);
+              if (o.robot && a.hurry > 1) side *= 0.5; // no robot holds up somebody on the way to a session
+              else if (r < 0.62) block = Math.min(block, o.i < a.i ? 0.12 : 0.7);
             }
           }
         }
@@ -335,6 +348,17 @@ export class Office {
         nx = p.pos.x + ((ax - p.pos.x) / d) * a.spd * dt;
         nz = p.pos.z + ((az - p.pos.z) / d) * a.spd * dt;
       }
+      // around the coffee robot, not through it
+      const c = this.coffee?.g.pos,
+        rc = c ? Math.hypot(nx - c.x, nz - c.z) : 9;
+      if (rc < 0.46 && rc > 0.01 && !(last && d < 0.45)) {
+        const e = Math.min(0.46 - rc, 0.5 * dt) / rc,
+          // sideways too, so that nobody pushes straight against it
+          s = (nx - c.x) * Math.cos(p.yaw) - (nz - c.z) * Math.sin(p.yaw) < 0 ? -1 : 1,
+          ox = nx + (nx - c.x) * e + Math.cos(p.yaw) * s * 0.35 * dt,
+          oz = nz + (nz - c.z) * e - Math.sin(p.yaw) * s * 0.35 * dt;
+        if (free(ox, oz)) [nx, nz] = [ox, oz];
+      }
       const mix = last ? Math.max(0, 1 - d / 0.5) : 0;
       p.pos.x = nx + (ax - nx) * mix * Math.min(1, 5 * dt);
       p.pos.z = nz + (az - nz) * mix * Math.min(1, 5 * dt);
@@ -350,7 +374,7 @@ export class Office {
       }
       if ((plan += dt) > 1.4 && !last) {
         plan = 0;
-        if (this.agents.some((o) => o !== a && !o.seat && Math.hypot(o.p.pos.x - p.pos.x, o.p.pos.z - p.pos.z) < 2.4)) {
+        if ((this.bodies || this.agents).some((o) => o !== a && !o.seat && Math.hypot(o.p.pos.x - p.pos.x, o.p.pos.z - p.pos.z) < 2.4)) {
           pts = route(p.pos.x, p.pos.z, x, z, still());
           k = 1;
         }
@@ -397,7 +421,7 @@ export class Office {
     const p = a.p,
       L = p.startFor('sitDownL', s.x, s.z, s.yaw),
       Q = p.startFor('sitDownR', s.x, s.z, s.yaw),
-      ok = (q) => free(q.x, q.z) && !this.agents.some((o) => o !== a && Math.hypot(o.p.pos.x - q.x, o.p.pos.z - q.z) < 0.5);
+      ok = (q) => free(q.x, q.z) && !(this.bodies || this.agents).some((o) => o !== a && Math.hypot(o.p.pos.x - q.x, o.p.pos.z - q.z) < 0.5);
     const dl = Math.hypot(L.x - p.pos.x, L.z - p.pos.z) + (ok(L) ? 0 : 50),
       dr = Math.hypot(Q.x - p.pos.x, Q.z - p.pos.z) + (ok(Q) ? 0 : 50),
       left = dl <= dr,
@@ -454,7 +478,7 @@ export class Office {
       L = e('standUpL'),
       Q = e('standUpR'),
       bad = ([x, z]) =>
-        (free(x, z) ? 0 : 1) + (this.agents.some((o) => o !== a && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 0.55) ? 2 : 0);
+        (free(x, z) ? 0 : 1) + ((this.bodies || this.agents).some((o) => o !== a && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 0.55) ? 2 : 0);
     return bad(L) <= bad(Q) ? 'standUpL' : 'standUpR';
   }
   *lounge(a, s) {
@@ -537,7 +561,7 @@ export class Office {
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(c),
-      n = 26 * 3 + this.seats.length;
+      n = 27 * 3 + this.seats.length;
     this.blob = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
@@ -559,7 +583,12 @@ export class Office {
     this.camPos = cam;
     dt *= this.speed;
     this.clock += dt;
+    // everybody who takes up room on the floor
+    this.bodies = [...this.agents];
+    for (const r of [this.tray, this.coffee]) if (r && !r.away) this.bodies.push(r.as);
     if (dt > 0) {
+      this.tray?.update(dt);
+      this.coffee?.update(dt);
       step(this, 'meeting', dt);
       for (const a of [...this.agents]) {
         step(a, a.over ? 'over' : 'run', dt);
@@ -599,6 +628,11 @@ export class Office {
       }
       this.blob.setMatrixAt(n++, M.makeScale(a.seat ? 0.01 : 0.8, 1, a.seat ? 0.01 : 0.8).setPosition(p.pos.x, 0.0175, p.pos.z));
     }
+    const c = this.coffee;
+    if (c) {
+      for (const f of Object.values(c.g.feet)) this.blob.setMatrixAt(n++, M.makeScale(0.32 + f.lift, 1, 0.32 + f.lift).setPosition(f.x + Math.sin(f.yaw) * 0.06, 0.0185, f.z + Math.cos(f.yaw) * 0.06));
+      this.blob.setMatrixAt(n++, M.makeScale(0.8, 1, 0.8).setPosition(c.g.pos.x, 0.0175, c.g.pos.z));
+    }
     this.blob.count = n;
     this.blob.instanceMatrix.needsUpdate = true;
   }
@@ -633,15 +667,15 @@ export class Sim extends Office {
     t.p.pos.set(4.12, 0, -10.2);
     t.p.setYaw(yawOf(-0.35, -1));
     t.p.play('present', { at: 0.1, fade: 0 });
+    A('Omar').first = true; // shows the fleet screen early
     const n = A('Noor');
     n.p.pos.set(12.9, 0, -10.2);
     n.p.setYaw(yawOf(0, 1));
     n.p.play('think', { at: 0.3, fade: 0 });
     const b = A('Ben');
-    b.p.pos.set(10.5, 0, -8.7);
-    b.p.setYaw(yawOf(-1, 0));
-    b.p.play('drink', { at: 0.2, fade: 0 });
-    this.hold(b, 'mug');
+    b.p.pos.set(BENCHSPOT[0], 0, -BENCHSPOT[1]);
+    b.p.setYaw(yawOf(1, 0));
+    b.p.play('idle', { at: 0.2, fade: 0 });
     for (const a of this.agents) {
       a.emit('task.start', `Started: ${a.task}`);
       a.emit('tool.start', cap(a.doing));
@@ -691,7 +725,9 @@ export class Sim extends Office {
     }
   }
   *errand(a) {
-    const kind = pick(['coffee', 'shelf', 'board', 'visit', 'coffee', 'shelf', 'window']);
+    const own = { electronics: ['bench', 'bench', 'bench', 'bench'], embedded: ['bench', 'bench'], fleet: ['fleet', 'fleet', 'fleet', 'fleet'] }[a.job] || [],
+      kind = a.first ? own[0] : pick(['coffee', 'shelf', 'board', 'visit', 'coffee', 'shelf', 'window', ...own]);
+    a.first = false;
     const p = a.p;
     if (kind === 'visit') {
       const o = pick(this.agents.filter((x) => x !== a && x.seat?.keys && x.state === 'work' && !x.guest && !x.inMeet));
@@ -739,6 +775,8 @@ export class Sim extends Office {
         coffee: 'Taking a short break',
         shelf: 'Looking something up',
         board: 'Checking the task board',
+        bench: 'Working at the electronics bench',
+        fleet: 'Checking the robots on the fleet screen',
         window: 'Taking a short break',
       }[kind],
     );
@@ -765,6 +803,26 @@ export class Sim extends Office {
       a.set('work', 'looking something up');
       p.play('think', { fade: 0.5 });
       yield* this.wait(U(9, 13));
+    }
+    if (kind === 'bench') {
+      a.set('work', a.job === 'embedded' ? 'soldering a debug connector' : 'soldering a sensor board');
+      const end = this.clock + U(28, 50);
+      try {
+        yield* solder(this, a, () => this.clock > end);
+      } finally {
+        leaveBench(this, a);
+      }
+      yield* this.wait(0.5);
+    }
+    if (kind === 'fleet') {
+      a.set('work', 'checking the robots');
+      p.look.set(5.75, 1.45, -8.15);
+      p.lookT = 0.5;
+      p.play('look', { fade: 0.5 });
+      yield* this.wait(5);
+      p.play('think', { fade: 0.5 });
+      yield* this.wait(U(10, 18));
+      p.lookT = 0;
     }
     if (kind === 'board') {
       a.set('work', 'checking the task board');
@@ -829,11 +887,11 @@ export class Sim extends Office {
     a.begun = true;
     if (!again && ['Theo', 'Hana', 'Tom'].includes(a.name)) a.inMeet = true;
     if (!again && a.name === 'Ben') {
-      a.set('rest', 'coffee break');
-      this.busy.island0 = true;
-      yield* this.wait(14);
-      this.busy.island0 = false;
-      this.hold(a, null);
+      a.set('work', 'soldering a sensor board');
+      this.busy.bench0 = true;
+      yield* solder(this, a, () => this.clock > 40);
+      leaveBench(this, a);
+      this.busy.bench0 = false;
     }
     if (!again && a.name === 'Noor') {
       a.set('work', 'looking something up');

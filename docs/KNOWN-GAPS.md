@@ -3,6 +3,9 @@
 ## Not tested
 
 - **A real graphics card.** Everything was tested on a computer without one. Run `node tools/speed.mjs --chrome` on yours, or read the frame rate in the About window.
+- **The coffee robot on a real graphics card.** It adds about 12 draw calls and at most 90,000 triangles to a view that has about 1.1 million. How smooth that is has to be seen on yours.
+- **Roles with a real session.** The hook was run with recorded messages and a real `roles.json`, not from a signed-in Claude Code or Codex.
+- **A feed from real robots.** Only the simulated one exists. The format is in `docs/ROBOTS.md`.
 - **A real subscription login.** Claude Code 2.1.358 and Codex 0.180.0 were run for real, with stand-in model servers. Hooks don't depend on how you sign in.
 - **DeepSeek itself.** The settings come from its documentation, and the example ran against a stand-in server.
 - **Plan limits from a real subscription.** The status line ran in the real Claude Code, but the limits themselves came from the example in its documentation, because they need a subscription login. The token counts were compared with the real tool: 10 requests made, 10 counted, 2 of them for a helper.
@@ -17,6 +20,7 @@
 
 - The demo: every person, task, message and number.
 - Off duty: everything. These people don't stand for sessions.
+- Both robots: where they are, batteries, jobs, faults, orders and the battery history on the monitors.
 - Code and charts on desk monitors, the whiteboard and the pictures, also in the live office.
 
 ## Limits
@@ -29,6 +33,9 @@
 - Codex reports fewer things than Claude Code. Helpers and permission questions are supported from its documentation, but weren't seen in a test.
 - Ten different people. With more agents, someone appears twice in a recoloured outfit.
 - Off duty, people sit on the front of the sofas. The recordings were made on a chair.
+- The coffee robot brings one cup at a time, about a minute from order to desk. It has no hand for the coffee machine's buttons; the machine starts when the cup stands there.
+- In a tight spot the robot and a person can come closer than they would in life.
+- When someone's desk is taken over by a new session, a cup on it stays until the robot collects it.
 - Nobody pets the robot, waters the plants or carries a plate. There's no recording that fits.
 - The door, elevator hall and other rooms: agents come in from a short hallway, and there's nothing beyond it.
 

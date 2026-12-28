@@ -24,6 +24,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/connect.mjs` | Adds and removes hook entries in `settings.json` or `hooks.json`, with a backup |
 | `server/sources/claude-code.mjs` | Claude Code message to events; also names providers |
 | `server/sources/codex.mjs` | The same for Codex, with its own tool names |
+| `server/roles.mjs` | The role you chose for a folder. Runs in the hook, see `docs/ROBOTS.md` |
 | `server/events.mjs` | The event format. Unknown fields are dropped here |
 | `server/state.mjs` | Events to agents. `RULES` holds the time limits |
 | `server/usage.mjs`, `server/sources/telemetry.mjs`, `litellm.mjs`, `codex-account.mjs` | Limits and tokens, see `docs/USAGE.md` |
@@ -53,6 +54,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `screens.js` | Monitors, wall board, meeting screen, whiteboard, pictures |
 | `entrance.js` | Door and hallway |
 | `fun/` | The office off duty, see `docs/OFF-DUTY.md` |
+| `robot/`, `roles.js` | Both robots, fleet screen, electronics bench and roles, see `docs/ROBOTS.md` |
 
 **Behaviour** is written as generator functions. `*life(a)` is one person's day; each `yield` waits for the next frame and returns the seconds that passed. `yield* this.walk(a, x, z, yaw)` runs until they arrive.
 

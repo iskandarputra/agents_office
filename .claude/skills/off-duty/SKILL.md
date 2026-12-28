@@ -1,6 +1,6 @@
 ---
 name: off-duty
-description: Change what people in the Agent office do when no session needs them. Use to add or tune an activity, a game, music, the robot, the party, or the setting for who stays.
+description: Change what people in the Agent office do when no session needs them. Use to add or tune an activity, a game, music, the party, or the setting for who stays.
 ---
 
 # Off duty

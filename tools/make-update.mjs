@@ -13,7 +13,7 @@ const SKIP = new Set(['node_modules', 'out', '.git', '.update-backup', '__pycach
     fs
       .readdirSync(path.join(d, p), { withFileTypes: true })
       .flatMap((e) =>
-        SKIP.has(e.name) || ['pipeline/build', 'pipeline/source/rocketbox'].includes(p + e.name)
+        SKIP.has(e.name) || ['pipeline/build', 'pipeline/source/rocketbox', 'pipeline/source/menagerie'].includes(p + e.name)
           ? []
           : e.isDirectory()
             ? walk(d, p + e.name + '/')

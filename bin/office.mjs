@@ -6,6 +6,7 @@ import { config, dataDir, ensureDir } from '../server/paths.mjs';
 import { createOffice } from '../server/server.mjs';
 import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
+import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
 const [cmd = 'help', ...rest] = process.argv.slice(2),
   all = (n) => rest.flatMap((x, i) => (x === n && rest[i + 1] ? [rest[i + 1]] : [])),
   one = (n) => all(n)[0],
@@ -23,6 +24,7 @@ const VALUE = [
     '--model',
     '--parent',
     '--source',
+    '--job',
   ],
   known = {
     start: ['--port'],
@@ -31,6 +33,7 @@ const VALUE = [
     status: [],
     settings: ['--account', '--detail'],
     send: VALUE.slice(3),
+    roles: [],
     help: [],
   };
 const fail = (m) => {
@@ -184,6 +187,29 @@ try {
     } catch {
       console.log("The office isn't running. Start it with: node bin/office.mjs start");
     }
+  } else if (cmd === 'roles') {
+    const f = rolesFile(ensureDir()),
+      fresh = !fs.existsSync(f);
+    if (fresh) fs.writeFileSync(f, JSON.stringify({ folders: {} }, null, 2) + '\n', { mode: 0o600 });
+    else
+      try {
+        JSON.parse(fs.readFileSync(f, 'utf8'));
+      } catch (e) {
+        fail(`${f} isn't valid JSON, so nobody has a role now. ${e.message}`);
+      }
+    const L = Object.entries(folders(dataDir()));
+    console.log(`${fresh ? 'Made' : 'Roles are in'} ${f}\n`);
+    for (const [k, v] of L) console.log(`  ${k}: ${ROLES[role(v)] || role(v) || 'no role'}`);
+    if (!L.length)
+      console.log(`Add your project folders to it, for example:
+
+  { "folders": {
+      "~/work/firmware": "embedded",
+      "~/work/boards": "electronics",
+      "~/work/warehouse": "fleet" } }`);
+    console.log(`\nRoles you can use: ${Object.keys(ROLES).join(', ')}, or your own words.
+Folders inside a listed folder have the same role. A folder that isn't listed has none.
+A change shows with the next thing a session does.`);
   } else if (cmd === 'send') {
     const type = words[0],
       name = one('--name'),
@@ -195,6 +221,7 @@ try {
     if (!agent) fail('Add --name so the office knows who this is about.');
     const e = { type, agent, name, source: one('--source') || 'script' };
     for (const k of ['text', 'kind', 'call', 'project', 'model', 'parent']) if (one('--' + k)) e[k] = one('--' + k);
+    if (one('--job')) e.job = role(one('--job')) || 'none';
     const b = JSON.stringify(e),
       c = config();
     const r = http.request(
@@ -230,6 +257,7 @@ try {
           [--detail]           Also show your messages and task names
           [--no-usage]         Leave out plan limits and token counts
   disconnect [claude|codex]    Remove the office from their settings
+  roles                        Choose a role for each project folder
   status                       Check what is connected and running
   settings [claude|codex]      Print the settings instead of changing any file
   send TYPE --name WHO [...]   Report something from your own script. See docs/EVENTS.md
