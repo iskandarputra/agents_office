@@ -1,10 +1,12 @@
 # Agent office
 
-**See which of your AI agents needs you, and what they did for each project.**
+**A live 3D virtual office where your Claude Code, Antigravity & Codex AI agents work at real desks, wave when they need approval, and get coffee from a humanoid robot.**
 
-![The office with people working at their desks, a list of agents on the left and the views at the bottom](docs/office.jpg)
+![Live 3D office with multiple AI coding sessions working at desks, Claude Code and Antigravity quota bars on the left, and room views at the bottom](docs/office.jpg)
 
-A realistic 3D office where every person is one of your AI coding sessions (Claude Code, Codex, Antigravity or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs on your own computer. By itself it only watches; if you switch it on, you can also [answer Claude Code and write to it](#answer-from-the-page) right on the page.
+A realistic, local-first 3D office where every person is one of your live AI coding sessions (**Claude Code**, **Antigravity (`agy`)**, **Codex**, or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs 100% on your own computer with zero `npm install` needed. By itself it only watches; if you switch it on, you can also [answer Claude Code and write to it](#answer-from-the-page) right on the page.
+
+![Roofless architectural overview of the full 3D office floorplan showing desks, meeting room, kitchen, lounge, operations board, server rack, lobby, and electronics lab](docs/overview.jpg)
 
 ## What it's for
 
@@ -31,8 +33,10 @@ You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install 
 ```bash
 git clone https://github.com/iskandarputra/agents_office.git
 cd agents_office
-node bin/office.mjs connect    # once: lets Claude Code tell the office what it's doing
-node bin/office.mjs start      # opens the office at http://127.0.0.1:4317
+node bin/office.mjs connect       # once: connects Claude Code (hooks, limits, token counts)
+node bin/office.mjs connect agy   # optional, once: connects Antigravity CLI (agy)
+node bin/office.mjs connect codex # optional, once: connects Codex
+node bin/office.mjs start         # opens the office at http://127.0.0.1:4317
 ```
 
 Open that address in Chrome, Edge, Firefox or Safari on a computer with a graphics card. Leave the tab open. Sessions you start from now on walk in through the door. A session that was already open may need a restart before it shows up.
@@ -55,11 +59,11 @@ To look around without connecting anything, open `http://127.0.0.1:4317/?demo`. 
 | A light tag with a first name | Off duty. Not a session |
 | A second person near a desk | A helper (subagent) of that session. It hands over its result, then leaves |
 
-The board on the wall and the meeting room screen show the same live information. Code on the desk monitors is decoration.
+Desk monitors display live project status and activity telemetry, the wall Operations Board tracks active sessions with a live event ticker, and the dry-erase whiteboard updates dynamically as work progresses.
 
 ## The rooms
 
-Desks, a meeting room, a kitchen, a lounge, an electronics lab with a fume hood, and a lobby with the lift people arrive in. The buttons at the bottom of the page take you to each of them.
+Start from the roofless **Overview** cutaway to see the entire floorplan at once, then drag, scroll-zoom, or jump to any space from the bottom dock: **Desks**, **Meeting** room, **Kitchen** (with espresso bar and table tennis), **Lounge** (sofas and Bean Drop arcade), **Board** (live Operations wall, blinking 42U server rack, and world-clock bar), **Lobby** (elevator, RFID door reader, and custom brand wall), **Lab** (electronics workbench, oscilloscope, probe station, and fume hood), **Robots** (live fleet telemetry screen and humanoid coffee robot), and **CCTV** (`CAM-01 · FL-04` overhead floor feed).
 
 ## People
 
@@ -72,7 +76,12 @@ Your choices stay in this browser, and they only change looks.
 
 ## Picture
 
-Click **Picture** to choose the quality and to switch single effects on or off: light shafts, reflections, soft shadows, motion blur, steam and dust. `docs/PICTURE.md` lists every effect. Automatic starts with everything and steps down if your computer is slow.
+Click **Picture** to tune visual quality, atmosphere, and office modes:
+
+- **Quality:** Automatic, Light, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](docs/PICTURE.md))
+- **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)
+- **Floor style:** Studio HQ, Robotics R&D, or Operations NOC (dark operational screens, cool lighting, and motorized glare-control window blinds)
+- **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
 
 ## Off duty
 
@@ -139,9 +148,9 @@ Time is counted while the office program runs, and kept for 100 days on this com
 
 ## Usage
 
-The bars in the corner show your 5-hour and weekly limits. Click them for tokens by model and by session, for 5 hours, today or 7 days. Subscription work and API work are listed apart.
+The bars in the corner show your 5-hour and weekly limits side by side for **Claude Code** and **Antigravity (`agy`)**. Click them for tokens by model and by session, for 5 hours, today or 7 days. Subscription work and API work are listed apart.
 
-Limits appear after the first answer in a session on a Claude subscription. Tokens are counted from the moment you connect. If you run [LiteLLM](https://docs.litellm.ai) for your API work, the office can show its numbers too. See [docs/USAGE.md](docs/USAGE.md).
+Claude Code limits appear after the first answer in a session on a Claude subscription, and Antigravity limits are polled automatically via `agy usage --json` when `agy` is installed. Tokens are counted from the moment you connect. If you run [LiteLLM](https://docs.litellm.ai) for your API work, the office can show its numbers too. See [docs/USAGE.md](docs/USAGE.md).
 
 ## Other AI
 
@@ -150,7 +159,7 @@ Limits appear after the first answer in a session on a Claude subscription. Toke
 | **More than one Claude Code account** | `node bin/office.mjs connect --dir ~/.claude-work --account work` |
 | **DeepSeek or another service through Claude Code** | Nothing extra. The panel shows the service and model. |
 | **Codex** | `node bin/office.mjs connect codex`, then type `/hooks` in Codex and trust the entries that end in `office-hook.mjs` |
-| **Antigravity CLI (`agy`)** | `node bin/office.mjs connect agy`, then restart `agy`. Version 1.5.30 or newer shows each step; older ones only show turns. Not yet tried with the real program, see [known gaps](docs/KNOWN-GAPS.md) |
+| **Antigravity CLI (`agy`)** | `node bin/office.mjs connect agy`, then restart `agy`. Shows live sessions and steps (1.5.30+) plus automatic 5-hour & weekly quota tracking via `agy usage --json`. See [known gaps](docs/KNOWN-GAPS.md) |
 | **Your own script with an API key** | Use `clients/agent_office.py`. `examples/api_agent.py` is a complete example. |
 | **Anything that can run a command** | `node bin/office.mjs send tool.start --name "Backup" --text "Copying files" --kind run` |
 
