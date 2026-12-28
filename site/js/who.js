@@ -86,14 +86,15 @@ export class Who {
     const S = this.room(),
       a = this.a;
     if (a) {
-      if (!S.agents.includes(a) || a.off || a.leaving) return $('who').close();
+      if (a.you ? S.you !== a : !S.agents.includes(a) || a.off || a.leaving) return $('who').close();
       const old = a.want || a.av,
         key = keyOf(a);
       let to = id;
-      cast.choose(key, id, old);
+      if (a.you) this.onYou?.(id);
+      else cast.choose(key, id, old);
       if (!id) {
         const used = S.looks(a);
-        to = a.real ? cast.order(a.d.id).find((x) => !used.has(x) && x !== old) : a.usual;
+        to = a.real || a.you ? cast.order(a.d.id || 'you').find((x) => !used.has(x) && x !== old) : a.usual;
       }
       if (!to || to === old) return this.show();
       // two people never look the same: whoever has this look takes the old one
@@ -102,7 +103,7 @@ export class Who {
       if (o?.off) S.fun.stop(o);
       if (a.playing) a.playing = 'end';
       S.look(a, to);
-      this.said = id ? `${a.name} is ${nameOf(id)} now.` : `${a.name} gets whoever is free.`;
+      this.said = id ? a.you ? `You look like ${nameOf(id)} now.` : `${a.name} is ${nameOf(id)} now.` : a.you ? 'You get a look that is free.' : `${a.name} gets whoever is free.`;
       return this.show();
     }
     const L = cast.crew || this.here(),
@@ -122,12 +123,14 @@ export class Who {
       a = this.a,
       key = a && keyOf(a),
       now = a && (a.want || a.av),
-      own = now && cast.chosen(key, now),
+      own = a?.you ? this.yours?.() === now : now && cast.chosen(key, now),
       crew = cast.crew || this.here(),
       users = new Map(S.agents.filter((x) => !x.off && x !== a).map((x) => [x.want || x.av, x.name]));
-    $('whot').textContent = a ? `Who is ${a.name}?` : 'Who is in the office?';
+    $('whot').textContent = a?.you ? 'Who are you?' : a ? `Who is ${a.name}?` : 'Who is in the office?';
     $('whos').textContent = !a
       ? `Pick the people you like to see. Up to ${S.fun?.cap === 7 ? 'seven' : 'ten'} are here at once, and the others take turns. New sessions get them first.`
+      : a.you
+        ? "Choose how you look when you walk around. You aren't a session, and never count as one."
       : !a.real
         ? `Choose who plays ${a.name} in the demo.`
         : a.d.parent

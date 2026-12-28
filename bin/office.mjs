@@ -2,10 +2,12 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
+import { spawnSync } from 'node:child_process';
 import { config, dataDir, ensureDir } from '../server/paths.mjs';
 import { createOffice } from '../server/server.mjs';
 import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
+import { canSeeSteps } from '../server/sources/antigravity.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
 const [cmd = 'help', ...rest] = process.argv.slice(2),
   all = (n) => rest.flatMap((x, i) => (x === n && rest[i + 1] ? [rest[i + 1]] : [])),
@@ -28,7 +30,7 @@ const VALUE = [
   ],
   known = {
     start: ['--port'],
-    connect: ['--dir', '--account', '--detail', '--no-usage'],
+    connect: ['--dir', '--account', '--detail', '--no-usage', '--control'],
     disconnect: ['--dir'],
     status: [],
     settings: ['--account', '--detail'],
@@ -47,15 +49,20 @@ if (known[cmd])
     if (x.startsWith('--') && !known[cmd].includes(x))
       fail(`I don't know the option ${x}. Run "node bin/office.mjs help" to see them all.`);
 const tool = () => {
-  const t = words[0] || 'claude';
-  if (!C.TOOLS[t]) fail(`I can connect ${Object.keys(C.TOOLS).join(' or ')}, not ${t}. For anything else, see docs/EVENTS.md.`);
+  const t = { antigravity: 'agy' }[words[0]] || words[0] || 'claude';
+  if (!C.TOOLS[t]) fail(`I can connect claude, codex or agy, not ${t}. For anything else, see docs/EVENTS.md.`);
   return t;
+};
+/** Which agy is installed, or nothing. */
+const agyVersion = () => {
+  const r = spawnSync('agy', ['--version'], { encoding: 'utf8', timeout: 8000, shell: process.platform === 'win32' });
+  return /\d+\.\d+\.\d+/.exec(r.stdout || '')?.[0];
 };
 const linked = () => config().linked || [],
   remember = (t, d, on) => {
     const dir = path.dirname(C.file(d, t)),
       l = linked().filter((x) => !(x.tool === t && x.dir === dir));
-    if (on) l.push({ tool: t, dir, ...(has('--no-usage') ? { usage: false } : {}) });
+    if (on) l.push({ tool: t, dir, ...(has('--no-usage') ? { usage: false } : {}), ...(has('--control') ? { control: true } : {}) });
     config({ linked: l });
   };
 try {
@@ -89,6 +96,10 @@ try {
         console.log('The port has changed. Run "node bin/office.mjs connect" again so that token counts find it.');
     }
     console.log(`The office is open at http://127.0.0.1:${port}\nLeave this window open. Press Ctrl+C to close the office.`);
+    if (linked().some((x) => x.control))
+      console.log(
+        `\nTo answer and write to your sessions on the page, open it with this link instead:\n  http://127.0.0.1:${port}/#key=${o.control.key}\nIt works until the office closes. Whoever has it can let your agents run commands, so don't share it.`,
+      );
     if (!linked().length)
       console.log('\nNothing is connected yet. To see your Claude Code sessions, run: node bin/office.mjs connect');
     let closing = false;
@@ -106,6 +117,9 @@ try {
       d = all('--dir');
     if (!d.length) d.push(C.defaultDir(t));
     if (one('--account') && d.length > 1) fail('Use --account with one --dir at a time.');
+    if (has('--control') && t !== 'claude')
+      fail(`Answering from the page works with Claude Code only. Connect ${C.TOOLS[t].name} without --control to watch it.`);
+    const steps = t === 'agy' ? agyVersion() : undefined;
     for (const x of d) {
       const r = C.connect(x, {
         tool: t,
@@ -113,6 +127,8 @@ try {
         detail: has('--detail'),
         data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
         usage: !has('--no-usage'),
+        control: has('--control'),
+        steps: canSeeSteps(steps),
         port: config().port,
         usageToken: config().usageToken,
       });
@@ -125,6 +141,18 @@ try {
     if (t === 'claude' && !has('--no-usage'))
       console.log(
         "Usage is on: your plan limits come from the status line, token counts from Claude Code's own telemetry. Both go only to this computer.",
+      );
+    if (t === 'agy') {
+      console.log(
+        canSeeSteps(steps)
+          ? `Found agy ${steps}. Sessions you start from now on will show. Type /hooks in agy to see the office there.`
+          : `${steps ? `Your agy ${steps} is older than 1.5.30` : "I couldn't find out which agy you have"}, so the office leaves out what it does step by step: older versions refuse a step when a hook has no opinion. With 1.5.30 or newer, run this command again.`,
+      );
+      console.log("agy doesn't tell anybody when it waits for a permission, so nobody waves for that.");
+    }
+    if (has('--control'))
+      console.log(
+        `You can now answer questions and write to these sessions on the page. Start the office again and open the link it prints. Sessions that are open already need a restart.\nTo take this back, run connect without --control.`,
       );
     if (t === 'codex')
       console.log(
@@ -155,14 +183,13 @@ try {
   } else if (cmd === 'settings')
     console.log(
       JSON.stringify(
-        {
-          hooks: C.hooks({
-            tool: tool(),
-            account: one('--account'),
-            detail: has('--detail'),
-            data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
-          }),
-        },
+        C.settings({
+          tool: tool(),
+          steps: true,
+          account: one('--account'),
+          detail: has('--detail'),
+          data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
+        }),
         null,
         2,
       ),
@@ -171,13 +198,15 @@ try {
     const c = config();
     if (!linked().length) console.log('Nothing is connected yet.');
     for (const x of linked()) {
-      let on = false;
+      let on = false,
+        may = false;
       try {
         on = C.connected(x.dir, x.tool);
+        may = x.tool === 'claude' && C.controlled(x.dir, x.tool);
       } catch {
         /* unreadable */
       }
-      console.log(`${C.TOOLS[x.tool].name}: ${on ? 'connected' : 'not connected any more'} (${C.file(x.dir, x.tool)})`);
+      console.log(`${C.TOOLS[x.tool].name}: ${on ? 'connected' : 'not connected any more'}${may ? ', and you can answer from the page' : ''} (${C.file(x.dir, x.tool)})`);
     }
     try {
       const s = await (await fetch(`http://127.0.0.1:${c.port}/api/state`, { signal: AbortSignal.timeout(1500) })).json();
@@ -252,15 +281,17 @@ A change shows with the next thing a session does.`);
     console.log(`Agent office
 
   start [--port 4317]          Open the office on this computer
-  connect [claude|codex]       Let the office see that tool's activity. Without a name it's Claude Code
+  connect [claude|codex|agy]   Let the office see that tool's activity. Without a name it's Claude Code
           [--dir FOLDER]       A different settings folder. Repeat it for more than one account
           [--account NAME]     What to call this account in the office
           [--detail]           Also show your messages and task names
+          [--control]          Also answer and write to sessions on the page (Claude Code)
           [--no-usage]         Leave out plan limits and token counts
-  disconnect [claude|codex]    Remove the office from their settings
+  disconnect [claude|codex|agy]
+                               Remove the office from their settings
   roles                        Choose a role for each project folder
   status                       Check what is connected and running
-  settings [claude|codex]      Print the settings instead of changing any file
+  settings [claude|codex|agy]  Print the settings instead of changing any file
   send TYPE --name WHO [...]   Report something from your own script. See docs/EVENTS.md
 
 The office keeps its own files in ${dataDir()}.`);

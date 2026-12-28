@@ -1,0 +1,105 @@
+// Answers and messages you give on the page, on their way to a session. Only for sessions connected with --control.
+// Everything here lives in memory: it is never written to a file, and /api/state and /api/stream never carry it.
+// Two keys keep the sides apart. The hook uses the token in config.json. The page needs a key that is made at every start and
+// exists only in the running office and in the link it prints, so an agent that can read your files still can't answer for you.
+import crypto from 'node:crypto';
+const same = (a, b) => {
+  const x = crypto.createHash('sha256').update(String(a || '')).digest(),
+    y = crypto.createHash('sha256').update(String(b || '')).digest();
+  return crypto.timingSafeEqual(x, y);
+};
+export const LIMIT = { ask: 1e6, say: 20000, asks: 200, waits: 200 };
+export class Control {
+  /** cleared(agent): a question is gone. told(session): a message was handed to it. changed(): what the page shows is different. */
+  constructor({ cleared = () => {}, told = () => {}, changed = () => {} } = {}) {
+    this.key = crypto.randomBytes(24).toString('hex');
+    this.asks = new Map();
+    this.waits = new Map();
+    Object.assign(this, { cleared, told, changed });
+  }
+  ok(k) {
+    return !!k && same(k, this.key);
+  }
+  /** A session's hook asks. reply(decision) answers it. Returns what to call when the hook goes away, or null. */
+  ask(x, reply) {
+    if (!x || typeof x.session !== 'string' || !x.session || typeof x.tool !== 'string' || this.asks.size >= LIMIT.asks) return null;
+    const id = crypto.randomUUID(),
+      input = x.input && typeof x.input === 'object' ? x.input : {},
+      agent = typeof x.agent === 'string' && x.agent ? x.agent : x.session;
+    this.asks.set(id, { id, session: x.session, agent, tool: x.tool, input, at: Date.now(), reply });
+    this.changed();
+    return (expired) => {
+      if (!this.asks.delete(id)) return;
+      if (!expired) this.gone(agent); // answered where the session runs
+      this.changed();
+    };
+  }
+  gone(agent) {
+    if (![...this.asks.values()].some((a) => a.agent === agent)) this.cleared(agent);
+  }
+  /** Your answer. Returns an error in plain words, or null. */
+  answer({ id, allow, note, answers } = {}) {
+    const a = this.asks.get(id);
+    if (!a) return 'This was already answered.';
+    if (typeof allow !== 'boolean') return 'Say yes or no.';
+    const d = { behavior: allow ? 'allow' : 'deny' };
+    if (!allow) d.message = (typeof note === 'string' && note.trim().slice(0, LIMIT.say)) || 'The user said no.';
+    else if (a.tool === 'AskUserQuestion') {
+      const list = Array.isArray(a.input.questions) ? a.input.questions : [],
+        out = {};
+      for (const q of list) {
+        const v = answers && Object.hasOwn(answers, q.question) ? answers[q.question] : '';
+        if (typeof v !== 'string' || !v.trim()) return 'Answer every question first.';
+        out[q.question] = v.slice(0, 4000);
+      }
+      if (!list.length) return 'I can’t read this question. Answer it in the session.';
+      d.updatedInput = { ...a.input, answers: out };
+    }
+    this.asks.delete(id);
+    a.reply(d);
+    this.gone(a.agent);
+    this.changed();
+    return null;
+  }
+  /** A session's hook waits for a message. Only the newest one per session stays. */
+  wait(session, reply) {
+    if (typeof session !== 'string' || !session || (!this.waits.has(session) && this.waits.size >= LIMIT.waits)) return null;
+    const old = this.waits.get(session);
+    this.waits.set(session, reply);
+    old?.(null);
+    this.changed();
+    return () => {
+      if (this.waits.get(session) !== reply) return;
+      this.waits.delete(session);
+      this.changed();
+    };
+  }
+  say({ session, text } = {}) {
+    const w = this.waits.get(session);
+    if (typeof text !== 'string' || !text.trim()) return 'Write something first.';
+    if (text.length > LIMIT.say) return 'That is too long.';
+    if (!w) return 'This session can’t take a message right now. Try again when it has finished its turn.';
+    this.waits.delete(session);
+    w(text.trim());
+    this.told(session);
+    this.changed();
+    return null;
+  }
+  /** The session has ended. */
+  end(session) {
+    const w = this.waits.get(session);
+    this.waits.delete(session);
+    w?.(null);
+  }
+  /** For the page with the key: the whole request, so that you can see what you allow. */
+  view() {
+    return {
+      asks: [...this.asks.values()].map(({ reply, ...a }) => a),
+      open: [...this.waits.keys()],
+    };
+  }
+  /** For everybody: changes when there's something new. Only random numbers and session ids, never what was asked. */
+  get rev() {
+    return `${[...this.asks.keys()].join()}|${[...this.waits.keys()].join()}`;
+  }
+}

@@ -15,6 +15,8 @@ What people do when no session needs them. All of it is in `site/js/fun/`, and w
 
 `live.js` has the change between working and relaxing. `core.js` has the party colours.
 
+Your own character is in `site/js/you.js`. When you talk to somebody off duty, they do the activity `do_you()`.
+
 The tray robot is in `site/js/robot/tray.js`, because it also works on the demo's working day. The coffee robot is in `docs/ROBOTS.md`.
 
 ## Who is who

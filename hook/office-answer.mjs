@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// Only in Claude Code's settings if you chose "connect --control". Lets you answer and write to a session on the office page.
+//   ask:  a question is open. Waits for your answer on the page and hands it over. The question in the terminal stays open too;
+//         if you answer there first, Claude Code ends this program.
+//   wait: a turn is over. Waits for a message from the page and wakes the session with it (exit code 2, asyncRewake).
+// It decides nothing itself. Whenever anything is wrong it says nothing, and Claude Code goes on as if it weren't there.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { dataDir } from '../server/paths.mjs';
+const what = process.argv[2],
+  arg = (n) => {
+    const i = process.argv.indexOf(n);
+    return i < 0 ? null : process.argv[i + 1];
+  },
+  quit = () => process.exit(0),
+  end = Date.now() + (Number(arg('--for')) || 3600) * 1000 - 5000;
+process.on('uncaughtException', quit);
+process.on('unhandledRejection', quit);
+// "claude -p" and programs built on it have nobody in front of them and expect an answer at once
+if (/^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) quit();
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, quit);
+// Claude Code ends this program with itself. If it was killed, nobody does, so look now and then whether it's still there.
+const parent = process.ppid,
+  alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return e.code === 'EPERM';
+    }
+  };
+let above = 0; // Claude Code itself, when a shell stands between
+if (process.platform !== 'win32')
+  execFile('ps', ['-o', 'ppid=', '-p', String(parent)], (e, out) => {
+    above = e ? 0 : Number(out) || 0;
+  });
+setInterval(() => {
+  if (process.ppid !== parent || !alive(parent) || (above > 1 && !alive(above))) quit();
+}, 10000).unref();
+let raw = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (d) => {
+  raw += d;
+});
+process.stdin.on('end', async () => {
+  const h = JSON.parse(raw),
+    file = path.join(arg('--data') || dataDir(), 'config.json');
+  if (!h.session_id || !['ask', 'wait'].includes(what) || (what === 'wait' && h.agent_id)) return quit();
+  const body = JSON.stringify(
+    what === 'ask'
+      ? { session: h.session_id, agent: h.agent_id ? `${h.session_id}/${h.agent_id}` : h.session_id, tool: h.tool_name, input: h.tool_input }
+      : { session: h.session_id },
+  );
+  // the office may be closed or start again while this waits
+  while (Date.now() < end) {
+    const r = await post(file, body);
+    if (r?.done) return quit();
+    if (r?.decision) {
+      const out = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: r.decision } });
+      return process.stdout.write(out, quit);
+    }
+    if (r?.text) return process.stderr.write(`The user wrote this on their Agent office page, for this session:\n\n${r.text}\n`, () => process.exit(2));
+    await new Promise((a) => setTimeout(a, 2000));
+  }
+  quit();
+});
+function post(file, body) {
+  return new Promise((a) => {
+    let cfg;
+    try {
+      cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return a(null);
+    }
+    const r = http.request(
+      {
+        host: '127.0.0.1',
+        port: cfg.port,
+        path: `/api/control/${what}`,
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), authorization: `Bearer ${cfg.token}` },
+      },
+      (s) => {
+        let b = '';
+        s.setEncoding('utf8');
+        s.on('data', (d) => {
+          b += d;
+        });
+        s.on('error', () => a(null));
+        s.on('end', () => {
+          if (s.statusCode >= 400 && s.statusCode < 500) return a({ done: true }); // an office that doesn't do this
+          try {
+            a(JSON.parse(b));
+          } catch {
+            a(null);
+          }
+        });
+      },
+    );
+    r.on('error', () => a(null));
+    setTimeout(() => r.destroy(), Math.max(1000, end - Date.now())).unref();
+    r.end(body);
+  });
+}

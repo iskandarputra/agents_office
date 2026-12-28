@@ -1,5 +1,5 @@
 // Tells you that a session needs you or is finished while you look at something else: a number in the tab's title, and a
-// message from the browser if you switched that on. It only points at a session. The answer is always given in the session itself.
+// message from the browser if you switched that on. It only points at a session. You never answer in the alert itself.
 const KEY = 'agent-office.alerts',
   LONG = 60e3; // a short turn ends while you're still looking
 export class Alerts {
@@ -58,7 +58,7 @@ export class Alerts {
       if (a.state !== old?.state) this.close(a.id);
       if (!this.was || a.state === old?.state) continue;
       const name = boss ? `${boss.name}, ${a.name}` : a.name;
-      if (a.state === 'need') this.tell(a.id, `${name} needs you`, 'Answer it in that session.');
+      if (a.state === 'need') this.tell(a.id, `${name} needs you`, 'Click to see who.');
       else if (a.parent || !old) continue;
       else if (a.state === 'failed') this.tell(a.id, `${name} was stopped by an error`, 'Look at that session.');
       else if (a.state === 'idle' && !busy && !/^Stopped/.test(a.text) && old.start && Date.now() - old.start > LONG)

@@ -40,6 +40,7 @@ export const SAYS = {
   bench: 'Building a little gadget',
   desk: 'Something of their own at the desk',
   meeting: 'In the meeting room',
+  you: 'Talking with you',
 };
 // what somebody does for fun at a desk: the words for it, how much hand work it is, and how long one stays at it
 const PC = {
@@ -906,6 +907,46 @@ export class Fun {
     if (what === 'cheer') this.sound.fx('clap', p.pos, 0.3);
     a.says = { wave: 'Waving at you', cheer: 'Cheering', dance: 'Dancing for you', clap: 'Clapping' }[what];
     yield* S.wait(what === 'dance' ? 11 : what === 'cheer' ? 5 : p.C.wave.dur * 0.95);
+  }
+
+  /** A chat with you, while you walk around (you.js). */
+  *do_you(a) {
+    const S = this.sim,
+      p = a.p;
+    p.play('idle2', { fade: 0.4 });
+    let t = 0,
+      left = 0,
+      clip = 0;
+    while (S.you && t < (a.there ? 26 : 20)) {
+      const dt = yield;
+      if (!S.you) break;
+      const q = S.you.p,
+        here = S.you.with === a && S.you.spd < 0.1 && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 1.8;
+      if (here && !a.there) {
+        a.there = true;
+        t = 0;
+        a.talks = true;
+        left = U(3, 5);
+      }
+      t += dt;
+      q.B.Head.getWorldPosition(p.look);
+      p.lookT = 0.7;
+      const yaw = Math.atan2(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
+      if (Math.abs(wrap(yaw - p.yaw)) > 0.6 && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 3) yield* S.face(a, yaw);
+      if (a.there && !here) break; // you walked away
+      if (!here) continue;
+      if ((left -= dt) < 0) {
+        a.talks = !a.talks;
+        left = U(3, 6);
+        clip = 0;
+      }
+      if ((clip -= dt) < 0) {
+        p.play(pick(a.talks ? ['talkFun', 'talk', 'talk2'] : ['listen', 'nod', 'listenFun', R() < 0.4 ? 'laugh' : 'listen']), { fade: 0.5, at: R() * 0.4 });
+        clip = U(4, 7);
+      }
+      p.talking = a.talks;
+    }
+    a.talks = false;
   }
 
   // ---- what you can set off

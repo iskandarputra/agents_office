@@ -265,8 +265,16 @@ export class FunUI {
           [this.sound.on ? 'Sound off' : 'Sound on', () => this.setSound(!this.sound.on)],
         ],
       }[id];
-    $('thingt').textContent = this.label(id);
+    this.card(this.label(id), line, (this.page.you()?.on && this.page.you().acts(id)) || acts, x, y);
+  }
+  /** A small card with a name, a line and some buttons where you clicked. */
+  card(name, line, acts, x = innerWidth / 2, y = innerHeight / 2) {
+    const e = $('thing');
+    e.hidden = false;
+    $('thingt').textContent = name;
     $('thingl').textContent = line;
+    $('thingl').hidden = !line;
+    $('thingb').hidden = !acts.length;
     $('thingb').replaceChildren(
       ...acts.map(([n, fn]) => {
         const b = el('button', '', n);

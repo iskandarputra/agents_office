@@ -18,6 +18,8 @@ import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
 import { startWork } from './work.js';
 import { Alerts } from './alerts.js';
+import { Control } from './control.js';
+import { You } from './you.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
@@ -152,6 +154,7 @@ const mir = new THREE.WebGLRenderTarget(8, 8, {
   minFilter: THREE.LinearMipmapLinearFilter,
 });
 U.tMir.value = mir.texture;
+let you = null; // your own character, see you.js
 function size() {
   if (air) air.h.value = innerHeight * Q.res * (T.dpr ?? Math.min(devicePixelRatio || 1, [0, 0.8, 1.25, 2][Q.level]));
   const w = innerWidth,
@@ -163,7 +166,7 @@ function size() {
   composer.setPixelRatio(pr);
   composer.setSize(w, h);
   camera.aspect = w / h;
-  camera.fov = w < h ? 68 : 50;
+  camera.fov = you?.first ? (w < h ? 78 : 66) : w < h ? 68 : 50;
   camera.updateProjectionMatrix();
   grade.uniforms.asp.value = w / h;
   const s = Math.min(1, 1100 / (w * pr)) * (Q.level > 2 ? 1 : 0.6);
@@ -248,7 +251,9 @@ canvas.addEventListener('pointermove', (e) => {
     pan(dx / 2, dy / 2);
     return;
   }
-  if (drag.pan) pan(dx, dy);
+  if (you.on && you.first) you.turn(dx, dy);
+  else if (you.on && drag.pan) return;
+  else if (drag.pan) pan(dx, dy);
   else {
     goal.az -= dx * 0.0052;
     goal.po = THREE.MathUtils.clamp(goal.po - dy * 0.0045, 0.18, 1.72);
@@ -279,9 +284,14 @@ canvas.addEventListener(
   { passive: false },
 );
 const zoom = (f) => {
+  if (you.on) {
+    you.zoom(f);
+    if (you.first) return;
+  }
   goal.d = THREE.MathUtils.clamp(goal.d * f, 0.9, 24);
 };
 const pan = (dx, dy) => {
+  if (you.on) return;
   follow = null;
   const s = goal.d * 0.0014,
     a = goal.az;
@@ -295,10 +305,14 @@ const bound = () => {
   goal.t.y = THREE.MathUtils.clamp(goal.t.y, 0, 2.6);
 };
 addEventListener('keydown', (e) => {
-  if (/INPUT|BUTTON|SUMMARY|SELECT/.test(e.target.tagName) && !/^Escape$/.test(e.key)) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== 'Escape') return;
+  if (/BUTTON|SUMMARY/.test(e.target.tagName) && e.key !== 'Escape' && !(you.on && /^([a-z]|Arrow.*|Shift)$/i.test(e.key))) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
+  if (you.on && !e.repeat && /^[ev]$/i.test(e.key)) e.key.toLowerCase() === 'e' ? you.use() : you.see(!you.first);
   if (e.key === 'Escape') {
+    if (you.on && !sel && $('thing').hidden && $('fun').hidden) return you.leave();
     if (!$('fun').hidden) ui.open(false);
     ui.thing(null);
     select(null);
@@ -331,8 +345,9 @@ function moveCamera(dt) {
     camera.updateMatrixWorld();
     return;
   }
-  const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0),
-    r = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  if (you.on && you.camera(dt)) return;
+  const f = you.on ? 0 : (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0),
+    r = you.on ? 0 : (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   if (f || r) {
     if (ui.follow) ui.setFollow(false);
     follow = null;
@@ -572,6 +587,7 @@ function hit(x, y) {
 let tapped = 0;
 function pickAt(x, y) {
   const a = hit(x, y);
+  if (you.on) return you.click(a, hover.thing, ray.ray, x, y);
   if (a) return select(a);
   if (hover.thing) return ui.thing(hover.thing, x, y);
   // two quick clicks on the floor call the robot there
@@ -592,15 +608,22 @@ function select(a) {
     ui.open(false);
   }
   sel = a;
-  follow = a;
+  follow = you.on ? null : a;
   ring.visible = !!a;
   document.body.classList.toggle('open', !!a);
   $('panel').hidden = !a;
   if (!a) {
+    control.show(null);
     followed();
     return;
   }
   tour = 0;
+  if (you.on) {
+    // you're walking: the camera stays with you
+    panel(true);
+    if (innerWidth < 760) document.body.classList.remove('roster');
+    return;
+  }
   mark('');
   cam.k = 2.6;
   const seated = !!a.seat,
@@ -669,6 +692,7 @@ function panel(force) {
   $('pdoing').textContent = a.doing[0].toUpperCase() + a.doing.slice(1);
   $('ask').hidden = !a.q;
   if (a.q) {
+    $('askq').hidden = $('askb').hidden = false;
     $('askq').textContent = a.q.q;
     const [y, n] = $('askb').children;
     y.textContent = a.q.yes;
@@ -867,7 +891,7 @@ async function start() {
   gone = (a) => {
     if (sel === a) {
       select(null);
-      view('desks'); // don't leave the camera staring at the door
+      if (!you.on) view('desks'); // don't leave the camera staring at the door
     }
     if (hover.a === a) hover.a = null;
     a.cap.removeFromParent();
@@ -910,6 +934,7 @@ async function start() {
           offset = Date.now() - d.now;
           alerts.take(d.agents);
           take(d);
+          control.take(d.control);
           ok();
         },
       });
@@ -934,6 +959,8 @@ async function start() {
     gear,
     who,
     alerts,
+    control,
+    you,
     cast,
     take,
     openDay,
@@ -1003,6 +1030,7 @@ function open(kind) {
     if (sel === a) panel(true);
   };
   sim.onLook = (a) => {
+    if (a.you) return who.show();
     if (a.off) a.name = a.person = sim.fun.nameOf(a);
     else if (a.person) a.person = sim.fun.nameOf(a);
     a.btn.children[0].style.backgroundImage = `url(${face(a.av)})`;
@@ -1041,6 +1069,8 @@ async function openDay(kind) {
   select(null);
   ui.setFollow(false);
   held = null;
+  const walking = you.on;
+  you.leave();
   sim.fun?.setParty(false);
   pretend?.stop();
   sim.clear();
@@ -1056,6 +1086,7 @@ async function openDay(kind) {
   } else view('desks');
   light(tod);
   header();
+  if (walking) you.enter();
 }
 /** The newest picture of the agents, real or pretended. */
 function take(d) {
@@ -1074,7 +1105,7 @@ let live = false,
   link = 'lost',
   offset = 0,
   stopFeed = null;
-const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex' };
+const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 const sound = new Sound();
 let pretend = null;
 function header() {
@@ -1146,11 +1177,8 @@ function livePanel(a) {
     $('pbar').style.width = v * 100 + '%';
     $('ppc').textContent = `${d.done} of ${d.tasks}`;
   }
-  $('ask').hidden = !d.need;
-  if (d.need) {
-    $('askq').textContent = 'Answer it where this session is running. The office only watches.';
-    $('askb').hidden = true;
-  }
+  control.show(live ? d : null);
+  if (!live) $('ask').hidden = true;
   const f = [
     ['Role', roleName(d.job)],
     ['Folder', d.project],
@@ -1224,6 +1252,7 @@ function frame(ms, first, dry) {
   const dt = ms / 1000;
   fc++;
   renderer.info.reset();
+  you.update(dt);
   sim.update(first ? 1 / 60 : dt, camera.position);
   ui.update(dt);
   if (sim.fun) sound.update(camera.position, HIFI);
@@ -1279,10 +1308,12 @@ function frame(ms, first, dry) {
       hover.a = hit(hover.x, hover.y);
       if (sim.fun?.my) hover.a = hover.thing = null;
       canvas.style.cursor = hover.a || hover.thing ? 'pointer' : 'grab';
-      const h = $('hint');
-      h.hidden = !hover.thing || !$('thing').hidden;
+      const h = $('hint'),
+        o = you.on && !hover.a && !hover.thing && !sim.fun?.my ? you.hover(ray.ray) : null;
+      if (you.on && !hover.a && !hover.thing) canvas.style.cursor = o ? 'pointer' : 'default';
+      h.hidden = (!hover.thing && !o?.name) || !$('thing').hidden;
       if (!h.hidden) {
-        h.textContent = ui.label(hover.thing);
+        h.textContent = hover.thing ? ui.label(hover.thing) : o.name;
         h.style.transform = `translate(${hover.x + 14}px,${hover.y + 16}px)`;
       }
     }
@@ -1290,9 +1321,10 @@ function frame(ms, first, dry) {
 }
 const ui = new FunUI(
   {
-    look,
-    cut,
+    look: (...a) => you?.on || look(...a),
+    cut: (...a) => you?.on || cut(...a),
     snap,
+    you: () => you,
     select: (a) => select(a),
     calm,
     coarse: matchMedia('(pointer: coarse)').matches,
@@ -1301,7 +1333,7 @@ const ui = new FunUI(
       $('tod').value = Math.round(v * 100);
       light(v);
     },
-    view: (n) => view(n),
+    view: (n) => you?.on || view(n),
     followRobot: () => {
       select(null);
       follow = sim.coffee.as;
@@ -1405,6 +1437,12 @@ function picture(fresh) {
   size();
 }
 const who = new Who(() => sim);
+you = new You({ sim: () => sim, cam, goal, camera, keys, ui, select, who, calm, coarse: matchMedia('(pointer: coarse)').matches, size });
+who.yours = () => you.set.look;
+who.onYou = (id) => {
+  you.set.look = id;
+  you.save();
+};
 cast.onChange = () => sim && who.show();
 const picked = (fresh) => {
   picture(fresh);
@@ -1424,6 +1462,8 @@ $('pico').onchange = (e) => {
   picked();
 };
 picture(true);
+const control = new Control({ say: (t) => ui.say(t) });
+control.onChange = () => sel && panel(true);
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),

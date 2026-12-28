@@ -62,6 +62,8 @@ cut -c1-200 /tmp/office-try/events.jsonl
 
 You should see it arrive, work, ask, finish and leave. None of your words should be in the file. Then open Usage: the number of requests in `usage.jsonl` should match what you did, and limits should show after the first answer on a subscription.
 
+To check answering from the page, use `connect --control` there and open the link with `#key=`. In Claude Code's normal permission mode, try: allow, refuse with a note, a question with choices, an answer in the terminal while the page shows it too, a message after a turn. `claude -p` must finish as fast as without it, and no `office-answer.mjs` may be left after you close the terminal.
+
 ## After updating three.js
 
 Change the version in `tools/package.json` and `pipeline/people/package.json`, run `npm install` in `tools/`, then `node tools/vendor.mjs`. `patch()` in `core.js` replaces pieces of three.js' own shader text. If a piece was renamed, nothing fails, but the light looks wrong. Compare pictures from before.

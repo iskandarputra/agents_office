@@ -9,7 +9,7 @@ npm test                              # unit tests, no browser, about 2 s
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -22,7 +22,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/sources/*.mjs` turn one tool's messages into events. `server/events.mjs` is the event format. `server/state.mjs` turns events into agents. `server/server.mjs` serves both.
 - `server/usage.mjs` counts tokens and holds plan limits. `hook/office-status.mjs` is the status line that brings the limits. `site/js/usage.js` shows them.
 - `server/work.mjs` keeps how long agents worked and waited per project, `site/js/work.js` shows it, `site/js/alerts.js` tells you when a session needs you. What all this is for: `docs/USE-CASES.md`.
-- `hook/office-hook.mjs` runs inside Claude Code and Codex. `server/connect.mjs` installs it.
+- `hook/office-hook.mjs` runs inside Claude Code, Codex and Antigravity. `server/connect.mjs` installs it.
+- `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
+- `site/js/you.js` is the user's own character (Walk).
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
 - `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
@@ -33,9 +35,10 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 ## Rules
 
-- The office only watches. Never add anything that controls, approves or answers a session.
-- The hook must never print, block or fail. Claude Code reads what a hook prints.
-- Messages, code, answers and command arguments must not leave the hook unless `--detail` is on. A new source needs a test for that.
+- The office only watches, unless the user chose `connect --control`. Then a session gets exactly what the user clicked or wrote, and nothing else: no answer by default, by timer or from an alert, no "always allow". The whole request is shown before it can be allowed.
+- What is asked and answered stays in memory: never in a file, the log, `/api/state` or `/api/stream`. The page's key is made at each start and never written to a file, because agents can read files. The token in `config.json` must not be enough to answer.
+- `hook/office-hook.mjs` must never print, block or fail. Claude Code reads what a hook prints. The one exception: for Antigravity it prints `{}`, which means "no opinion". `hook/office-answer.mjs` may wait and print, but only the user's answer, and it leaves at once for `claude -p` and when anything is wrong.
+- Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen.
 - Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key.
@@ -43,6 +46,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
 - Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, usage or desk of their own (`a.home`). They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
+- The user's character is `sim.you`, never in `sim.agents`. Use `sim.all` only for bodies: drawing, looks, walking around each other. It never moves a session's person, and gives up its seat when a session needs it.
 - Robots only serve people. They never read or delay a session. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
 - A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
 - Characters are looks and nothing more. A choice stays in the browser under a name that's on the page anyway (project, kind of helper), never a folder path or an id. It must not touch or delay a session.

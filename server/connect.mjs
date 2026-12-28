@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { accountOf } from './paths.mjs';
 import { HOOKS } from './sources/claude-code.mjs';
 import { CODEX_HOOKS } from './sources/codex.mjs';
+import { AGY_HOOKS } from './sources/antigravity.mjs';
 export const TOOLS = {
   claude: {
     name: 'Claude Code',
@@ -23,9 +24,16 @@ export const TOOLS = {
     events: CODEX_HOOKS,
     sync: ['SessionEnd', 'Interrupt'],
   },
+  agy: {
+    name: 'Antigravity',
+    home: path.join('.gemini', 'config'),
+    file: 'hooks.json',
+    group: 'agent-office', // agy keeps hooks in named groups
+  },
 };
 export const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hook', 'office-hook.mjs'),
-  MARK = 'office-hook.mjs';
+  ANSWER = path.join(path.dirname(HOOK), 'office-answer.mjs'),
+  MARKS = ['office-hook.mjs', 'office-answer.mjs'];
 export const STATUS = path.join(path.dirname(HOOK), 'office-status.mjs');
 const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
 export const command = (o) =>
@@ -37,8 +45,42 @@ export const command = (o) =>
     ...(o.data ? ['--data', q(o.data)] : []),
     ...(o.detail ? ['--detail'] : []),
   ].join(' ');
+// Answering and writing from the page, only with --control. The question waits next to the one in the terminal, a message wakes the session.
+const ASK = 3600,
+  WAIT = 86400;
+const answer = (what, secs, o, x) => ({
+  hooks: [
+    {
+      type: 'command',
+      command: [q(process.execPath), q(ANSWER), what, '--for', secs, ...(o.data ? ['--data', q(o.data)] : [])].join(' '),
+      ...x,
+      timeout: secs,
+    },
+  ],
+});
+export const controls = (o) => ({
+  PermissionRequest: [answer('ask', ASK, o)],
+  SessionStart: [answer('wait', WAIT, o, { asyncRewake: true })],
+  Stop: [answer('wait', WAIT, o, { asyncRewake: true })],
+});
 // Everything runs in the background, except the goodbye: the tool would close before a background goodbye is sent.
-export const hooks = (o) =>
+export const hooks = (o) => {
+  const h = watch(o);
+  if (o.control && (o.tool || 'claude') === 'claude') for (const [e, g] of Object.entries(controls(o))) h[e] = [...h[e], ...g];
+  return h;
+};
+// agy waits for its hooks, so this one ends as soon as the office has the news
+const watchAgy = (o) => {
+  const h = { type: 'command', command: command(o), timeout: 5 };
+  return Object.fromEntries(
+    Object.entries(AGY_HOOKS)
+      .filter(([e]) => e !== 'PreToolUse' || o.steps)
+      .map(([e, tools]) => [e, [tools ? { matcher: '', hooks: [h] } : h]]),
+  );
+};
+/** What goes into the file, for printing. */
+export const settings = (o) => (TOOLS[o.tool || 'claude'].group ? { [TOOLS[o.tool].group]: watchAgy(o) } : { hooks: hooks(o) });
+const watch = (o) =>
   Object.fromEntries(
     TOOLS[o.tool || 'claude'].events.map((e) => [
       e,
@@ -55,7 +97,7 @@ export const hooks = (o) =>
       ],
     ]),
   );
-export const defaultDir = (t = 'claude') => process.env[TOOLS[t].env] || path.join(os.homedir(), TOOLS[t].home);
+export const defaultDir = (t = 'claude') => (TOOLS[t].env && process.env[TOOLS[t].env]) || path.join(os.homedir(), TOOLS[t].home);
 export const file = (dir, t = 'claude') => path.join(path.resolve(dir.replace(/^~(?=$|[\\/])/, os.homedir())), TOOLS[t].file);
 function read(f) {
   if (!fs.existsSync(f)) return {};
@@ -123,7 +165,7 @@ function stripUsage(o) {
   }
   return o;
 }
-const mine = (h) => typeof h?.command === 'string' && h.command.includes(MARK);
+const mine = (h) => typeof h?.command === 'string' && MARKS.some((m) => h.command.includes(m));
 function strip(s) {
   const o = stripUsage({ ...s });
   if (!s.hooks) return o;
@@ -155,17 +197,27 @@ function write(f, s) {
   return bak;
 }
 export const connected = (dir, t) => {
-  const s = read(file(dir, t));
+  const s = read(file(dir, t)),
+    g = TOOLS[t || 'claude'].group;
+  if (g) return JSON.stringify(s[g] || '').includes(MARKS[0]);
   return Object.values(s.hooks || {})
     .flat()
     .some((g) => g?.hooks?.some?.(mine));
 };
+/** Whether this settings file lets you answer from the page. */
+export const controlled = (dir, t) =>
+  Object.values(read(file(dir, t)).hooks || {})
+    .flat()
+    .some((g) => g?.hooks?.some?.((h) => typeof h?.command === 'string' && h.command.includes('office-answer.mjs')));
 export function connect(dir, o = {}) {
-  const f = file(dir, o.tool);
+  const f = file(dir, o.tool),
+    g = TOOLS[o.tool || 'claude'].group;
+  if (g && fs.existsSync(path.dirname(path.dirname(f)))) fs.mkdirSync(path.dirname(f), { recursive: true }); // agy makes it only when needed
   if (!fs.existsSync(path.dirname(f)))
     throw new Error(
       `There's no folder at ${path.dirname(f)}. Is that where ${TOOLS[o.tool || 'claude'].name} keeps its settings?`,
     );
+  if (g) return { file: f, backup: write(f, { ...read(f), [g]: watchAgy(o) }), skipped: [] };
   const s = strip(read(f));
   s.hooks = { ...s.hooks };
   for (const [e, g] of Object.entries(hooks(o))) s.hooks[e] = [...(s.hooks[e] || []), ...g];
@@ -175,5 +227,10 @@ export function connect(dir, o = {}) {
 export function disconnect(dir, t) {
   const f = file(dir, t);
   if (!fs.existsSync(f) || !connected(dir, t)) return { file: f, changed: false };
+  const g = TOOLS[t || 'claude'].group;
+  if (g) {
+    const { [g]: ours, ...rest } = read(f);
+    return { file: f, changed: true, backup: write(f, rest) };
+  }
   return { file: f, changed: true, backup: write(f, strip(read(f))) };
 }

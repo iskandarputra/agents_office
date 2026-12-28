@@ -8,6 +8,7 @@ import { clean } from './events.mjs';
 import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
+import { Control, LIMIT } from './control.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
 import { readCodexAccount } from './sources/codex-account.mjs';
@@ -71,7 +72,7 @@ export function createOffice({
     state.tick();
   }
   const msg = () =>
-    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, agents: state.snapshot() })}\n\n`;
+    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, control: control.rev, agents: state.snapshot() })}\n\n`;
   const push = () => {
     if (timer) return;
     timer = setTimeout(() => {
@@ -90,6 +91,16 @@ export function createOffice({
       fs.rename(log, log + '.1', () => {});
     }
   };
+  // answering from the page, for sessions connected with --control. See control.mjs
+  const tell = (agent, type, x) => {
+    const a = state.agents.get(agent);
+    if (a) take([{ type, agent, parent: a.parent || undefined, source: a.source, account: a.account, ts: Date.now(), ...x }]);
+  };
+  const control = new Control({
+    cleared: (agent) => tell(agent, 'input.cleared'),
+    told: (session) => tell(session, 'turn.start'),
+    changed: () => push(),
+  });
   const count_ = (e) => {
     const session = e.parent || e.agent;
     if (e.billing || e.via) usage.session(session, { ...e, name: undefined });
@@ -128,6 +139,7 @@ export function createOffice({
       count_(e);
       if (state.feed(e)) push();
       work.feed(e, state);
+      if (e.type === 'agent.leave' && !e.parent) control.end(e.agent);
     }
     return { accepted: n, rejected: bad };
   };
@@ -178,10 +190,48 @@ export function createOffice({
     r.end(typeof body === 'string' ? body : JSON.stringify(body));
   };
 
+  const controls = (q, r, what) => {
+    const hook = ['/ask', '/wait'].includes(what),
+      page = ['', '/answer', '/say'].includes(what);
+    if (!hook && !page) return send(r, 404, { error: 'Not found' });
+    if (hook ? !ok(q.headers.authorization) : !control.ok(q.headers['x-office-key'])) {
+      q.resume();
+      return send(r, 401, { error: hook ? 'Wrong or missing token' : 'Open the link that the office printed when it started.' });
+    }
+    if (what === '') return q.method === 'GET' ? send(r, 200, control.view()) : send(r, 405, { error: 'Read only' });
+    if (q.method !== 'POST') return send(r, 405, { error: 'Post only' });
+    const parts = [];
+    let n = 0;
+    q.on('data', (d) => {
+      n += d.length;
+      if (n <= LIMIT.ask) parts.push(d);
+    });
+    q.on('end', () => {
+      if (n > LIMIT.ask) return send(r, 413, { error: 'Too large' });
+      let j;
+      try {
+        j = JSON.parse(Buffer.concat(parts).toString('utf8')) || {};
+      } catch {
+        return send(r, 400, { error: 'Not JSON' });
+      }
+      if (page) {
+        const bad = what === '/answer' ? control.answer(j) : control.say(j);
+        return send(r, bad ? 409 : 200, bad ? { error: bad } : {});
+      }
+      // stays open until you answer, or until the hook goes away
+      const at = Date.now(),
+        reply = (x) => send(r, 200, what === '/ask' ? { decision: x } : x === null ? { done: true } : { text: x }),
+        left = what === '/ask' ? control.ask(j, reply) : control.wait(j.session, reply);
+      if (!left) return send(r, 400, { error: 'Not a question I know' });
+      r.on('close', () => left(Date.now() - at > 3580e3));
+    });
+  };
+
   const server = http.createServer((q, r) => {
     r.setHeader('x-content-type-options', 'nosniff');
     r.setHeader('referrer-policy', 'no-referrer');
     r.setHeader('cross-origin-resource-policy', 'same-origin');
+    r.setHeader('x-frame-options', 'SAMEORIGIN'); // nobody else's page may put the office under your mouse
     // only pages opened from this computer's own address may talk to the office, so a website you visit can't read it
     const h = String(q.headers.host || '').replace(/:\d+$/, '');
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(h)) return send(r, 403, { error: 'Open the office at http://127.0.0.1' });
@@ -231,6 +281,7 @@ export function createOffice({
       });
       return;
     }
+    if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
     if (url.pathname === '/api/state')
       return send(r, 200, { now: Date.now(), events: count, lastEvent, pages: clients.size, agents: state.snapshot() });
@@ -287,6 +338,7 @@ export function createOffice({
     state,
     usage,
     work,
+    control,
     take,
     listen: (port) =>
       new Promise((a, b) => {

@@ -36,6 +36,7 @@ office.fun.tennis.score
 | How often there's a match, film or party | `this.bag` in `plan()` |
 | How hard your opponent is | `k` in `shoot()` in `tennis.js` |
 | How fast Bean Drop gets | `level`, and `v` in `update()` in `arcade.js` |
+| What you can do yourself while walking | `GO`, `acts()` and `near()` in `site/js/you.js` |
 | A new tune | an entry in `TUNES`, and an option in `#tune` in `index.html` |
 | The party colours | `MOOD` in `core.js`, and the same numbers in `moodAt()` |
 
@@ -44,7 +45,7 @@ Keep lights slow. Never add flashes: they can harm people with epilepsy.
 ## Check
 
 ```bash
-node tools/ui.mjs offduty && node tools/ui.mjs calm
+node tools/ui.mjs offduty && node tools/ui.mjs calm && node tools/ui.mjs you
 node tools/soak.mjs --off && node tools/soak.mjs --live --mode quiet
 ```
 

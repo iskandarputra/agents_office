@@ -5,16 +5,18 @@
 | Command | Options |
 |---|---|
 | `start` | `--port 4400` (remembered) |
-| `connect [claude\|codex]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage` |
-| `disconnect [claude\|codex]` | `--dir FOLDER`. Without options it disconnects everything |
+| `connect [claude\|codex\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
+| `disconnect [claude\|codex\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
 | `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
-| `settings [claude\|codex]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
+| `settings [claude\|codex\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
 | `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source`, `--job` |
 
-Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, and `CODEX_HOME` or `~/.codex`.
+Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, and `~/.gemini/config` for `agy`.
 
 `--detail` also shows your messages and task names. They stay on this computer, and they are written to the activity log.
+
+`--control` lets you answer and write to sessions on the page. Open the link with `#key=` that `start` prints; the key stays in that tab until the office closes. Running `connect` again without it takes it away.
 
 ## Environment
 
@@ -35,6 +37,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, and `CODEX_H
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
 | Who is in the office: anyone, or the people you choose | People | yes |
 | The character of a session's project, a kind of helper, or a person in the demo | Click them, then Change character | yes |
+| How you look when you walk around, and through whose eyes | Walk | yes |
 | Coffee service on or off | Off duty, or click the coffee robot | yes |
 | Which record plays, volume | Off duty | yes |
 | Your best Bean Drop score | Off duty | yes |

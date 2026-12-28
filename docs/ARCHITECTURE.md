@@ -24,6 +24,9 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/connect.mjs` | Adds and removes hook entries in `settings.json` or `hooks.json`, with a backup |
 | `server/sources/claude-code.mjs` | Claude Code message to events; also names providers |
 | `server/sources/codex.mjs` | The same for Codex, with its own tool names |
+| `server/sources/antigravity.mjs` | The same for the Antigravity CLI |
+| `server/control.mjs` | Open questions and messages from the page, in memory only |
+| `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
 | `server/roles.mjs` | The role you chose for a folder. Runs in the hook, see `docs/ROBOTS.md` |
 | `server/events.mjs` | The event format. Unknown fields are dropped here |
 | `server/state.mjs` | Events to agents. `RULES` holds the time limits |
@@ -34,6 +37,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 **Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. Everything else is a file from `site/`.
 
 **Protection.** The server listens on 127.0.0.1 only. It refuses other host names (so a website can't reach it through a trick address), and refuses `/api/` requests that a browser marks as coming from another site. Events need the token from `config.json`, which only your user account can read.
+
+**Answering.** Only with `connect --control`. `office-answer.mjs ask` is a `PermissionRequest` hook. It posts the question to `/api/control/ask`, which stays open until you answer; if you answer in the terminal first, Claude Code ends the hook and the question goes from the page. `office-answer.mjs wait` starts in the background after each turn (`asyncRewake`) and holds `/api/control/wait` open; a message ends it with exit code 2, which wakes the session. Both use the token. The page reads `GET /api/control` and posts to `/answer` and `/say` with the header `x-office-key`. The stream carries only a string that changes when there is something new to fetch. If the office is closed, both hooks try again every 2 seconds.
 
 **States.** `need` (waiting for you), `quiet` (silent for too long, so unknown), `work` (a tool is running), `think` (in a turn, no tool), `failed`, `idle` (turn over). When several apply, `settle()` picks the first in this order.
 
@@ -51,6 +56,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `usage.js` | Limits in the corner, and the Usage view |
 | `work.js` | The Work view: time per project, summary, CSV |
 | `alerts.js` | The tab's title and the browser's alerts |
+| `control.js` | Answering and writing in the panel |
+| `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |
 | `room.js` | Loads the room, glass, view outside, sunlight |
 | `core.js` | Reads the packed files, and the shared material code (light maps, probes, skin) |

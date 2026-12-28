@@ -254,9 +254,13 @@ export class Office {
     }
     this.blob.removeFromParent();
   }
+  /** Everybody with a body: the people, and you if you walk around (you.js). Nothing that counts agents may use this. */
+  get all() {
+    return this.you ? [...this.agents, this.you] : this.agents;
+  }
   /** Looks that somebody has, or is about to get. */
   looks(but = null) {
-    return new Set(this.agents.filter((a) => a !== but).map((a) => a.want || a.av));
+    return new Set(this.all.filter((a) => a !== but).map((a) => a.want || a.av));
   }
   /** Gives somebody another look. It changes as soon as it's loaded and nothing is in the way. */
   look(a, id) {
@@ -282,6 +286,7 @@ export class Office {
       m.material.dispose();
       m.skeleton?.dispose();
     }
+    if (a.you) return;
     this.agents.splice(this.agents.indexOf(a), 1);
     this.onLeave?.(a);
   }
@@ -482,7 +487,7 @@ export class Office {
       while (p.mv) yield;
       s.slideT = 1;
     }
-    s.who = null;
+    if (s.who === a) s.who = null; // a session may have taken it in the meantime
     a.seat = null;
     if (a.state === 'walk') a.set('think', 'planning the next step');
     p.play('idle', { fade: 0.25 });
@@ -583,7 +588,7 @@ export class Office {
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(c),
-      n = 27 * 3 + this.seats.length;
+      n = 28 * 3 + this.seats.length;
     this.blob = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
@@ -606,17 +611,17 @@ export class Office {
     dt *= this.speed;
     this.clock += dt;
     // everybody who takes up room on the floor
-    this.bodies = [...this.agents];
+    this.bodies = [...this.all];
     for (const r of [this.tray, this.coffee]) if (r && !r.away) this.bodies.push(r.as);
     if (dt > 0) {
       this.tray?.update(dt);
       this.coffee?.update(dt);
       step(this, 'meeting', dt);
-      for (const a of [...this.agents]) {
+      for (const a of [...this.all]) {
         step(a, a.over ? 'over' : 'run', dt);
       }
     }
-    for (const a of this.agents) if (a.want) this.change(a);
+    for (const a of this.all) if (a.want) this.change(a);
     const M = new THREE.Matrix4(),
       v = new THREE.Vector3();
     let n = 0;
@@ -633,7 +638,7 @@ export class Office {
       }
       this.blob.setMatrixAt(n++, M.makeScale(0.72, 1, 0.72).setPosition(s.chair.position.x, 0.0165, s.chair.position.z));
     }
-    for (const a of this.agents) {
+    for (const a of this.all) {
       const p = a.p,
         near = p.pos.distanceTo(cam) < 9;
       p.update(dt);

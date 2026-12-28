@@ -2,7 +2,7 @@
 
 Ideas, bug reports and changes are welcome. For something large, open an issue first, so that nobody works on it in vain.
 
-1. Read [CLAUDE.md](CLAUDE.md). Its rules are for people too. The three that matter most: the office only watches, nothing private leaves the computer, and nothing is made up about a real session.
+1. Read [CLAUDE.md](CLAUDE.md). Its rules are for people too. The three that matter most: the office does nothing to a session that the user didn't click or write, nothing private leaves the computer, and nothing is made up about a real session.
 2. Run `npm test`. For the page, also run `node tools/ui.mjs`. For anything you can see, look at pictures from `node tools/shots.mjs`.
 3. Say in the pull request what you changed and what you couldn't test.
 

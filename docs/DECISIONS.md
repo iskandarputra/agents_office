@@ -14,7 +14,12 @@ What was chosen, why, and what would be a reason to change it.
 
 ## Behaviour
 
-- **The office only watches.** Approving something from a 3D scene, without seeing the full command, would be easy to get wrong.
+- **It only watches until you say otherwise.** Up to 1.6 it could do nothing else, because approving something in a 3D scene without seeing the full command is easy to get wrong. Since 1.7 you can switch answering on. The panel then shows the full command, and the button works only after a moment, so a click meant for something else can't allow it.
+- **Answers go through Claude Code's own hooks**, not through a remote-controlled terminal. The question in the terminal stays open, so nothing is lost when the office is closed.
+- **Two keys.** The hook's token is in a file that agents can read. If it were enough to answer, an agent could allow its own commands. So the page has a key of its own, which exists only in the running office and in the link it prints.
+- **No "always allow", no answers from alerts.** Lasting permissions belong in Claude Code's settings, and an alert has no room for a whole command.
+- **A page message isn't disguised as typing.** Claude Code marks it as a hook's notice. The office doesn't try to get around that.
+- **You are a visitor.** Your character is in no count and no list. If you could be mistaken for a session, the room would stop telling the truth.
 - **What an agent does comes only from the feed.** Once a scene may invent activity, nothing in it can be trusted. Decoration (code on monitors) is named as decoration in the About window.
 - **Silence means unknown, not failed.** A long test run and a crashed session look the same from outside.
 - **People leave their desks only when they are idle.** Then a glance at the desks tells you who is working.

@@ -203,7 +203,8 @@ await part('live', { test, live: true }, async (p, office) => {
     await step(p, 3);
     assert.equal(await text(p, '#pname'), 'website');
     assert.match(await text(p, '#panel'), /Needs permission: running git/);
-    assert.ok(!(await shown(p, '#askb')), 'the office only watches, so there are no answer buttons');
+    assert.ok(!(await shown(p, '#askb')) && !(await shown(p, '#askc')) && !(await shown(p, '#say')), 'nothing to answer with unless it was switched on');
+    assert.match(await text(p, '#askq'), /--control/);
     await shot(p, 'needs-you');
   });
   await check('live: another provider is named', async () => {
@@ -298,6 +299,48 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.deepEqual(await ask('input.needed'), [], 'not while you look at the office');
     await ask('input.cleared');
     await p.click('#alert');
+  });
+  await check('live: with --control and the link, you answer and write on the page', async () => {
+    await p.evaluate(() => office.select(office.sim.real.find((a) => a.name === 'website')));
+    await step(p, 1);
+    const id = await p.evaluate(() => office.sel.d.id),
+      got = [];
+    office.control.ask({ session: id, tool: 'Bash', input: { command: 'git push', description: '<b>Send it</b>', timeout: 5 } }, (d) => got.push(d));
+    await p.waitForFunction(() => office.control.there);
+    await step(p, 0.5);
+    assert.match(await text(p, '#askq'), /open the link/, 'without the key there is still nothing to click');
+    assert.ok(!(await shown(p, '#askc')));
+    await p.evaluate((k) => {
+      office.control.key = k;
+      return office.control.load();
+    }, office.control.key);
+    await step(p, 0.5);
+    assert.deepEqual(await p.locator('#askc pre').allTextContents(), ['git push', '<b>Send it</b>', '5'], 'all of it, as text');
+    assert.ok(await p.isDisabled('#askc .btn.main'), 'not at once, so no click by accident');
+    await p.fill('#askc input', 'not yet');
+    await step(p, 1);
+    assert.equal(await p.inputValue('#askc input'), 'not yet', 'what you type stays');
+    await shot(p, 'answer');
+    await p.click('#askc .btn:not(.main)');
+    await p.waitForFunction(() => document.getElementById('askc').hidden);
+    assert.deepEqual(got.pop(), { behavior: 'deny', message: 'not yet' });
+    const input = { questions: [{ question: 'Which?', options: [{ label: 'One' }, { label: 'Two' }], multiSelect: true }] };
+    office.control.ask({ session: id, tool: 'AskUserQuestion', input }, (d) => got.push(d));
+    await p.waitForFunction(() => document.querySelector('#askc fieldset') || (office.frame(16), false));
+    await p.click('#askc label:nth-of-type(1)');
+    await p.click('#askc label:nth-of-type(2)');
+    await p.fill('#askc input[type=text]', 'Three');
+    await p.click('#askc .btn.main');
+    await p.waitForFunction(() => document.getElementById('askc').hidden);
+    assert.equal(got.pop().updatedInput.answers['Which?'], 'One, Two, Three');
+    assert.ok(await p.isDisabled('#saygo'), 'nobody waits for a message yet');
+    office.control.wait(id, (x) => got.push(x));
+    await p.waitForFunction(() => !document.getElementById('saygo').disabled || (office.frame(16), false));
+    await p.fill('#sayt', 'wasd e v');
+    await p.press('#sayt', 'Enter');
+    await p.waitForFunction(() => !document.getElementById('sayt').value);
+    assert.equal(got.pop(), 'wasd e v');
+    assert.equal(await p.evaluate(() => office.you.on), false, 'typing does not walk');
   });
   await check('live: agents leave', async () => {
     office.take(gone());
@@ -432,10 +475,140 @@ await part('robots', { test }, async (p) => {
     assert.equal(await p.evaluate(() => office.sim.coffee.on), true);
   });
 });
+const till = async (p, f, secs = 40) => {
+    for (let i = 0; i < secs && !(await p.evaluate(f)); i++) await step(p, 1);
+    const y = () => (({ a, to }) => JSON.stringify([a.p.pos, a.p.cur, !!a.seat, !!a.p.mv, to, document.getElementById('toast').textContent]))(office.you);
+    assert.ok(await p.evaluate(f), `not within ${secs} s: ${f} ${await p.evaluate(y)}`);
+  },
+  pose = (p) => p.evaluate(() => (({ x, z }) => ({ x, z, yaw: office.you.a.p.yaw, seat: !!office.you.a.seat }))(office.you.a.p.pos)),
+  walkIn = async (p) => {
+    await p.click('#youb');
+    await p.waitForFunction(() => office.you.on);
+    await step(p, 1);
+  };
+await part('you', { test, day: 'off' }, async (p) => {
+  await check('you: Walk puts you in the office, and you count as nobody', async () => {
+    const n = await p.evaluate(() => [office.agents.length, office.sim.real.length]);
+    await walkIn(p);
+    assert.deepEqual(await p.evaluate(() => [office.agents.length, office.sim.real.length]), n);
+    assert.ok((await shown(p, '#youbar')) && !(await shown(p, '#views')));
+    assert.doesNotMatch(await p.evaluate(() => JSON.stringify(office.sim.stats)), /"You"/);
+    assert.equal(await p.evaluate(() => office.agents.some((a) => a.av === office.you.a.av)), false, 'a look of your own');
+  });
+  await check('you: the keys walk, and walls and furniture stop you', async () => {
+    await p.evaluate(() => office.you.run(office.you.walkTo(9.4, -4.9)));
+    await till(p, () => !office.you.to && Math.hypot(office.you.a.p.pos.x - 9.4, office.you.a.p.pos.z + 4.9) < 0.1);
+    for (const k of ['w', 'd', 's', 'a']) {
+      await p.keyboard.down(k);
+      await step(p, 5);
+      await p.keyboard.up(k);
+      const q = await p.evaluate(async () => (await import('./js/nav.js')).free(office.you.a.p.pos.x, office.you.a.p.pos.z));
+      assert.ok(q, `on free floor after ${k}`);
+    }
+    const b = await pose(p);
+    await step(p, 1);
+    const c = await pose(p);
+    assert.ok(Math.hypot(b.x - c.x, b.z - c.z) < 0.3, 'you stop when you let go');
+  });
+  await check('you: sit, stand up with E, solder nothing twice, coffee in the hand', async () => {
+    await p.evaluate(() => office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who))));
+    await till(p, () => office.you.a.seat && !office.you.a.p.mv);
+    await p.keyboard.press('e');
+    await till(p, () => !office.you.a.seat && !office.you.a.p.mv, 8);
+    await p.evaluate(() => office.you.run(office.you.visit('kitchen', office.you.coffee())));
+    await till(p, () => !!office.you.a.prop);
+  });
+  await check('you: through your eyes, and back', async () => {
+    await p.keyboard.press('v');
+    await step(p, 1);
+    const s = await p.evaluate(() => [office.camera.position.y, office.you.a.p.root.visible]);
+    assert.ok(s[0] > 1.4 && s[0] < 1.85, `eyes at ${s[0]}`);
+    assert.equal(s[1], false);
+    const y = await p.evaluate(() => office.you.yaw);
+    await p.mouse.move(700, 300);
+    await p.mouse.down();
+    await p.mouse.move(800, 300, { steps: 3 });
+    await p.mouse.up();
+    assert.notEqual(await p.evaluate(() => office.you.yaw), y);
+    await shot(p, 'your-eyes');
+    await p.keyboard.press('v');
+    await step(p, 1);
+    assert.equal(await p.evaluate(() => office.you.a.p.root.visible), true);
+  });
+  await check('you: somebody off duty talks with you, and goes on afterwards', async () => {
+    await p.evaluate(() => {
+      window.o = office.fun.off().find((a) => !['tennis', 'photo', 'walk', 'arcade', 'meeting'].includes(a.kind));
+      office.you.person(o, 600, 300);
+    });
+    await p.click('#thingb button');
+    await till(p, () => o.kind === 'you' && o.there);
+    await step(p, 3);
+    await shot(p, 'talking');
+    await p.keyboard.down('s');
+    await step(p, 1.5);
+    await p.keyboard.up('s');
+    await step(p, 4);
+    assert.notEqual(await p.evaluate(() => o.kind), 'you');
+  });
+  await check('you: a session that needs your chair gets it', async () => {
+    await p.evaluate(() => {
+      const y = office.you;
+      window.s = office.sim.seats.find((s) => s.kind === 'desk' && !s.who && !y.taken(s));
+      y.run(y.sit(s));
+    });
+    await till(p, () => office.you.a.seat === s && !office.you.a.p.mv);
+    await p.evaluate(() => {
+      for (let i = 0; i < 9; i++) document.getElementById('pstart').click();
+    });
+    await step(p, 25);
+    const r = await p.evaluate(() => {
+      const o = office.sim.real.find((a) => a.home === s);
+      return { real: office.sim.real.length, taken: !!o, me: office.you.a.seat === s, who: !o || s.who === o || !o.seat };
+    });
+    assert.ok(r.real >= 5, JSON.stringify(r));
+    assert.ok(!(r.taken && r.me) && r.who, JSON.stringify(r));
+  });
+  await check('you: change your look, leave with Escape, and the page remembers', async () => {
+    await p.click('#youlook');
+    await p.locator('#whol button').nth(6).click();
+    const id = await p.evaluate(() => office.you.set.look);
+    assert.ok(id);
+    await p.click('#whox');
+    await p.waitForFunction(() => office.you.a.av === office.you.set.look || (office.frame(16), false), null, { timeout: 20000 });
+    await p.keyboard.press('Escape');
+    if (await p.evaluate(() => office.you.on)) await p.keyboard.press('Escape');
+    await step(p, 1);
+    assert.deepEqual(await p.evaluate(() => [office.you.on, office.sim.all.length === office.agents.length, office.sim.seats.some((s) => s.who?.you)]), [
+      false,
+      true,
+      false,
+    ]);
+    assert.ok(await shown(p, '#views'));
+    assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('agent-office.you'))).look, id);
+  });
+});
 await part('phone', { test, width: 390, height: 780, dark: true }, async (p) => {
   await check('phone: nothing sticks out sideways', async () =>
     assert.ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390),
   );
+  await check('phone: Walk fits, and tapping the floor walks', async () => {
+    await p.click('#youb');
+    await p.waitForFunction(() => office.you.on);
+    await step(p, 1);
+    const b = await p.locator('#youbar').boundingBox();
+    assert.ok(b.x >= 0 && b.x + b.width <= 390, JSON.stringify(b));
+    const a = await p.evaluate(() => ({ ...office.you.a.p.pos }));
+    await p.mouse.click(150, 560);
+    await step(p, 4);
+    const c = await p.evaluate(() => ({ ...office.you.a.p.pos, card: !document.getElementById('thing').hidden }));
+    assert.ok(c.card || Math.hypot(a.x - c.x, a.z - c.z) > 0.2, JSON.stringify([a, c]));
+    await shot(p, 'phone-you');
+    await p.evaluate(() => {
+      office.you.leave();
+      office.select(null); // the tap may have hit somebody
+    });
+    await step(p, 1);
+  });
   await check('phone: the list opens and closes when you choose', async () => {
     await p.click('#rosterb');
     await step(p, 0.3);

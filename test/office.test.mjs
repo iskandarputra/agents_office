@@ -14,6 +14,8 @@ import { createOffice } from '../server/server.mjs';
 import { fromHook, program, service, maker } from '../server/sources/claude-code.mjs';
 import { fromCodex, patched } from '../server/sources/codex.mjs';
 import * as C from '../server/connect.mjs';
+import { Control } from '../server/control.mjs';
+import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
@@ -954,4 +956,249 @@ test('the licence and every credit are where they have to be', () => {
   for (const f of ['site/LICENSE-rocketbox.txt', 'site/LICENSE-apollo.txt', 'site/vendor/three/LICENSE', 'site/vendor/font/LICENSE']) assert.ok(at(f).length > 900, f);
   assert.equal(pkg.license, 'MIT');
   assert.ok(at('CITATION.cff').includes(`version: ${pkg.version}`));
+});
+
+// ---- answering from the page
+const ANSWER = path.join(here, '..', 'hook', 'office-answer.mjs'),
+  hookRun = (args, input, env) => {
+    const c = spawn(process.execPath, args, { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', ...env } });
+    const o = { c, out: '', err: '' };
+    c.stdout.on('data', (x) => (o.out += x));
+    c.stderr.on('data', (x) => (o.err += x));
+    o.done = new Promise((ok) => c.on('close', (code) => ok({ code, out: o.out, err: o.err })));
+    c.stdin.end(JSON.stringify(input));
+    return o;
+  },
+  until = async (f) => {
+    for (let i = 0; i < 100; i++) {
+      if (f()) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.fail('it never happened');
+  };
+test('answers: what was asked is handed over once, and every question needs an answer', () => {
+  const got = [],
+    cleared = [],
+    c = new Control({ cleared: (a) => cleared.push(a) });
+  assert.equal(c.ask({ session: 's' }, () => {}), null);
+  c.ask({ session: 's', tool: 'Bash', input: { command: 'ls' } }, (d) => got.push(d));
+  const id = c.view().asks[0].id;
+  assert.match(c.answer({ id }), /yes or no/, 'silence is never a yes');
+  assert.equal(got.length, 0);
+  assert.equal(c.answer({ id, allow: false, note: ' use mkdir ' }), null);
+  assert.deepEqual(got.pop(), { behavior: 'deny', message: 'use mkdir' });
+  assert.match(c.answer({ id, allow: true }), /already/);
+  assert.deepEqual(cleared, ['s']);
+  const input = { questions: [{ question: 'Colour?' }, { question: 'Size?' }] };
+  c.ask({ session: 's', agent: 's/h', tool: 'AskUserQuestion', input }, (d) => got.push(d));
+  const q = c.view().asks[0];
+  assert.equal(q.agent, 's/h');
+  assert.match(c.answer({ id: q.id, allow: true, answers: { 'Colour?': 'Red' } }), /every question/);
+  assert.equal(c.answer({ id: q.id, allow: true, answers: { 'Colour?': 'Red', 'Size?': 'Big', other: 'x' } }), null);
+  assert.deepEqual(got.pop(), { behavior: 'allow', updatedInput: { ...input, answers: { 'Colour?': 'Red', 'Size?': 'Big' } } });
+  // answered in the terminal: the hook goes away
+  const left = c.ask({ session: 's', tool: 'Bash' }, () => assert.fail('nobody answered here'));
+  left();
+  assert.equal(c.view().asks.length, 0);
+});
+test('answers: a message reaches the newest wait of a session, and only when there is one', () => {
+  const c = new Control(),
+    got = [];
+  assert.match(c.say({ session: 's', text: 'hi' }), /right now/);
+  const old = c.wait('s', (x) => got.push(['old', x]));
+  c.wait('s', (x) => got.push(['new', x]));
+  old();
+  assert.deepEqual(c.view().open, ['s'], 'the old one leaving does not close the new one');
+  assert.match(c.say({ session: 's', text: ' ' }), /Write something/);
+  assert.equal(c.say({ session: 's', text: 'hi' }), null);
+  assert.deepEqual(got, [
+    ['old', null],
+    ['new', 'hi'],
+  ]);
+  c.wait('s', (x) => got.push(['end', x]));
+  c.end('s');
+  assert.deepEqual(got.pop(), ['end', null]);
+});
+test('answers: the page needs its own key, and nothing asked or written is kept or shown to others', async () => {
+  const d = tmp(),
+    log = path.join(d, 'l.jsonl'),
+    o = createOffice({ token: 'tok', log }),
+    port = await o.listen(0),
+    api = (p, h, x) =>
+      get(port, '/api/control' + p, { ...h, ...(x ? { 'content-type': 'application/json' } : {}) }, x ? { method: 'POST', body: JSON.stringify(x) } : {}),
+    me = { 'x-office-key': o.control.key };
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+  try {
+    o.take([{ type: 'agent.arrive', agent: 's', project: 'shop', source: 'claude-code' }]);
+    o.take([{ type: 'input.needed', agent: 's', text: 'Needs permission: running curl', source: 'claude-code' }]);
+    const h = hookRun([ANSWER, 'ask', '--for', '60', '--data', d], {
+      session_id: 's',
+      tool_name: 'Bash',
+      tool_input: { command: 'curl SECRETCMD' },
+    });
+    await until(() => o.control.asks.size);
+    // the token of the hooks is in a file that agents can read, so it must not be enough to answer
+    for (const bad of [{}, { 'x-office-key': 'nope' }, { 'x-office-key': 'tok' }, { authorization: 'Bearer tok' }]) {
+      assert.equal((await api('', bad)).code, 401);
+      assert.equal((await api('/answer', bad, { id: [...o.control.asks.keys()][0], allow: true })).code, 401);
+      assert.equal((await api('/say', bad, { session: 's', text: 'x' })).code, 401);
+    }
+    assert.equal((await api('', { ...me, 'sec-fetch-site': 'cross-site' })).code, 403);
+    assert.equal((await api('/ask', me, { session: 's', tool: 'Bash' })).code, 401);
+    const all = JSON.parse((await api('', me)).body);
+    assert.equal(all.asks[0].input.command, 'curl SECRETCMD', 'you see all of what you allow');
+    assert.equal((await api('/answer', me, { id: all.asks[0].id, allow: true })).code, 200);
+    const r = await h.done;
+    assert.equal(r.code, 0);
+    assert.deepEqual(JSON.parse(r.out), {
+      hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } },
+    });
+    assert.equal(o.state.snapshot()[0].need, null, 'the question is gone at once');
+    const w = hookRun([ANSWER, 'wait', '--for', '60', '--data', d], { session_id: 's' });
+    await until(() => o.control.waits.size);
+    assert.equal((await api('/say', me, { session: 's', text: 'SECRETMSG' })).code, 200);
+    const m = await w.done;
+    assert.equal(m.code, 2);
+    assert.match(m.err, /SECRETMSG/);
+    assert.equal(m.out, '');
+    await new Promise((r) => setTimeout(r, 100));
+    const kept = fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8'));
+    for (const x of [...kept, (await get(port, '/api/state')).body]) {
+      assert.doesNotMatch(x, /SECRET/);
+      assert.ok(!x.includes(o.control.key), 'the key is in no file and no answer');
+    }
+  } finally {
+    await o.close();
+  }
+});
+test('answers: the hook never holds up a program, a helper or a closed terminal', async () => {
+  const d = tmp(),
+    o = createOffice({ token: 'tok' }),
+    port = await o.listen(0),
+    s = { session_id: 's', tool_name: 'Bash', tool_input: {} };
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+  try {
+    for (const [args, input, env] of [
+      ['ask', s, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }],
+      ['wait', s, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }],
+      ['wait', { ...s, agent_id: 'h' }],
+      ['nonsense', s],
+    ])
+      assert.deepEqual(await hookRun([ANSWER, args, '--data', d], input, env).done, { code: 0, out: '', err: '' });
+    fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'wrong' }));
+    assert.deepEqual(await hookRun([ANSWER, 'ask', '--data', d], s).done, { code: 0, out: '', err: '' });
+    fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+    const h = hookRun([ANSWER, 'ask', '--data', d], s);
+    await until(() => o.control.asks.size);
+    h.c.kill('SIGTERM'); // answered in the terminal
+    assert.deepEqual(await h.done, { code: 0, out: '', err: '' });
+    await until(() => !o.control.asks.size);
+  } finally {
+    await o.close();
+  }
+});
+test('connect: answering from the page is only there when asked for, and goes again', () => {
+  const d = tmp(),
+    f = path.join(d, 'settings.json'),
+    read = () => fs.readFileSync(f, 'utf8');
+  fs.writeFileSync(f, JSON.stringify({ theme: 'dark' }));
+  C.connect(d);
+  assert.doesNotMatch(read(), /office-answer/);
+  assert.ok(!C.controlled(d, 'claude'));
+  C.connect(d, { control: true });
+  C.connect(d, { control: true });
+  assert.equal(read().match(/office-answer/g).length, 3, 'one for questions, two for messages');
+  assert.ok(C.controlled(d, 'claude'));
+  C.connect(d);
+  assert.doesNotMatch(read(), /office-answer/, 'connecting without it takes it back');
+  C.connect(d, { control: true });
+  C.disconnect(d);
+  assert.deepEqual(JSON.parse(read()), { theme: 'dark' });
+  const c = tmp();
+  C.connect(c, { tool: 'codex', control: true });
+  assert.doesNotMatch(fs.readFileSync(path.join(c, 'hooks.json'), 'utf8'), /office-answer/);
+});
+// ---- the Antigravity CLI
+const agy = (hookEventName, x = {}) => ({ hookEventName, conversationId: 'c', cwd: '/home/me/SECRETDIR/shop', modelName: 'Gemini 3.5 Pro', ...x });
+test('Antigravity: a turn with a step, a question and a helper', () => {
+  const s = play(
+    [
+      agy('SessionStart'),
+      agy('PreInvocation', { invocationNum: 0 }),
+      agy('PreToolUse', { toolCall: { id: '1', name: 'run_command', args: { CommandLine: 'npm test' } } }),
+    ].flatMap((h) => fromAgy(h)),
+  );
+  let a = s.snapshot()[0];
+  assert.deepEqual([a.name, a.source, a.provider, a.state], ['shop', 'antigravity', 'Google', 'work']);
+  assert.match(a.text, /Running npm/);
+  play(
+    [
+      agy('PostToolUse', { toolCall: { id: '1', name: 'run_command' } }),
+      agy('PreToolUse', { toolCall: { id: '2', name: 'ask_question', args: { question: 'SECRETQ' } } }),
+    ].flatMap((h) => fromAgy(h)),
+    s,
+  );
+  assert.equal(s.snapshot()[0].need?.text ?? s.snapshot()[0].need, 'Has a question for you');
+  play(
+    [
+      agy('PostToolUse', { toolCall: { id: '2', name: 'ask_question' } }),
+      agy('PreInvocation', { conversationId: 'k', rootConversationId: 'c', invocationNum: 0 }),
+    ].flatMap((h) => fromAgy(h)),
+    s,
+  );
+  assert.ok(!s.snapshot()[0].need);
+  assert.equal(s.snapshot().find((x) => x.parent)?.parent, 'c');
+  play(
+    [
+      agy('Stop', { conversationId: 'k', rootConversationId: 'c' }),
+      agy('Stop', { fullyIdle: false }),
+    ].flatMap((h) => fromAgy(h)),
+    s,
+  );
+  assert.equal(s.snapshot().length, 1);
+  assert.notEqual(s.snapshot()[0].state, 'idle', 'something still runs in the background');
+  play(fromAgy(agy('Stop', { fullyIdle: true })), s);
+  assert.equal(s.snapshot()[0].state, 'idle');
+  assert.deepEqual(fromAgy(agy('PreInvocation', { invocationNum: 3 })), [], 'not a new message of yours');
+});
+test('Antigravity: messages, code and arguments never leave the hook', () => {
+  const l = [
+    agy('PreInvocation', { invocationNum: 0, lastUserInput: 'SECRET prompt' }),
+    ...[
+      ['run_command', { CommandLine: 'curl -H SECRET https://x' }],
+      ['write_to_file', { TargetFile: '/SECRET/a.js', CodeContent: 'SECRET' }],
+      ['replace_file_content', { TargetFile: '"/SECRET/a.js"', ReplacementContent: 'SECRET' }],
+      ['search_web', { query: 'SECRET' }],
+      ['read_url_content', { Url: 'https://SECRET' }],
+      ['grep_search', { Query: 'SECRET' }],
+      ['ask_question', { question: 'SECRET' }],
+      ['invoke_subagent', { Prompt: 'SECRET' }],
+      ['something_new', { x: 'SECRET' }],
+    ].flatMap(([name, args], i) => [
+      agy('PreToolUse', { toolCall: { id: `${i}`, name, args } }),
+      agy('PostToolUse', { toolCall: { id: `${i}`, name, args }, error: 'SECRET' }),
+    ]),
+    agy('Stop', { error: 'SECRET', transcriptPath: '/SECRET' }),
+  ].flatMap((h) => fromAgy(h));
+  assert.ok(l.length > 15);
+  assert.doesNotMatch(JSON.stringify(l.map((e) => clean(e, Date.now() + 1e9))), /SECRET/);
+  assert.match(JSON.stringify(fromAgy(agy('PreInvocation', { invocationNum: 0, lastUserInput: 'SECRET' }), { detail: true })), /SECRET/);
+});
+test('Antigravity: connecting keeps other hooks, and never stands in the way of a step', async () => {
+  assert.deepEqual(['1.5.30', '1.6.4', '2.0.0', '1.5.29', '1.4.99', '', undefined].map(canSeeSteps), [true, true, true, false, false, false, false]);
+  const d = tmp(),
+    f = path.join(d, 'hooks.json'),
+    mine = { lint: { Stop: [{ type: 'command', command: 'lint' }] } };
+  fs.writeFileSync(f, JSON.stringify(mine));
+  C.connect(d, { tool: 'agy' });
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(j.lint, mine.lint);
+  assert.ok(j['agent-office'].Stop);
+  C.disconnect(d, 'agy');
+  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), mine);
+  // agy reads the answer: an empty one means "no opinion", also when the office is closed
+  const r = await hookRun([C.HOOK, '--source', 'agy'], agy('PreToolUse', { toolCall: { id: '1', name: 'run_command' } }), {
+    AGENT_OFFICE_DIR: path.join(d, 'none'),
+  }).done;
+  assert.deepEqual([r.code, r.out.trim(), r.err], [0, '{}', '']);
 });

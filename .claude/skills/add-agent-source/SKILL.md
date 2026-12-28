@@ -16,7 +16,7 @@ Read `docs/EVENTS.md` first. Then pick the smallest of these that works:
 
 1. **Record real messages.** Point the tool's hooks at a script that appends its input to a file, and run a short session with a file edit, a command, a failure, a question and a helper. Don't write the code from documentation alone; fields differ.
 2. **Clean the recording** of names, paths and text, and save it as `test/fixtures/hooks-NAME.json`.
-3. **Translate.** Create `server/sources/NAME.mjs`. If the messages look like Claude Code's, wrap `fromHook()` and only translate tool names, as `codex.mjs` does. Otherwise return a list of events yourself.
+3. **Translate.** Create `server/sources/NAME.mjs`. If the messages look like Claude Code's, wrap `fromHook()` and only translate tool names, as `codex.mjs` does. `antigravity.mjs` is an example of a format of its own. Otherwise return a list of events yourself.
 4. **Use it in the hook.** In `hook/office-hook.mjs`, choose your function for `--source NAME`, and set `dir` and `home` to the tool's own settings folder, or its accounts get the wrong name.
 5. **Install it.** Add an entry to `TOOLS` in `server/connect.mjs`: folder, settings file, events, and which ones must not run in the background. `command()` then adds `--source NAME` by itself. Add the name to the help text in `bin/office.mjs`. If the settings file isn't JSON with a `hooks` object, `connect()` and `disconnect()` need their own branch.
 6. **Name it on the page.** Add it to `TOOLS` in `site/js/main.js`.
@@ -29,7 +29,7 @@ Read `docs/USAGE.md`. If the tool reports tokens per request, send `tokens.used`
 ## Rules
 
 - Keep only: tool names, file names without folders, website names, the first word of a command.
-- The hook prints nothing and always ends with success.
+- The hook prints nothing and always ends with success. If a tool needs an answer, print the one that means "no opinion", as for Antigravity, and check since which version it means that.
 - `text` is what people read. Start with a verb: "Reading uart.c".
 - Use a `call` id for each step, or overlapping steps will end each other.
 

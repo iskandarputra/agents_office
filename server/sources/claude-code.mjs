@@ -124,6 +124,8 @@ export function fromHook(
       return ev(h.is_interrupt ? 'turn.stopped' : 'tool.error', { tool: h.tool_name, call: h.tool_use_id });
     case 'PermissionRequest': {
       const [, text] = tell(h.tool_name, h.tool_input);
+      if (h.tool_name === 'AskUserQuestion') return ev('input.needed', { text: 'Has a question for you', tool: h.tool_name });
+      if (h.tool_name === 'ExitPlanMode') return ev('input.needed', { text: 'Has a plan for you to approve', tool: h.tool_name });
       return ev('input.needed', { text: `Needs permission: ${text[0].toLowerCase()}${text.slice(1)}`, tool: h.tool_name });
     }
     case 'PermissionDenied':

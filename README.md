@@ -4,7 +4,7 @@
 
 ![The office with people working at their desks, a list of agents on the left and the views at the bottom](docs/office.jpg)
 
-A realistic 3D office where every person is one of your AI coding sessions (Claude Code, Codex or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs on your own computer and only watches. It can't approve, stop or change anything in a session.
+A realistic 3D office where every person is one of your AI coding sessions (Claude Code, Codex, Antigravity or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs on your own computer. By itself it only watches; if you switch it on, you can also [answer Claude Code and write to it](#answer-from-the-page) right on the page.
 
 ## What it's for
 
@@ -87,6 +87,26 @@ Click **Off duty** at the bottom of the page to:
 
 You can also click a person, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot there. Sound is off until you turn it on.
 
+## Answer from the page
+
+Off until you switch it on, and for Claude Code only:
+
+```bash
+node bin/office.mjs connect --control   # once, then restart the office and your open sessions
+node bin/office.mjs start               # prints a second link, ending in #key=…
+```
+
+Open that link. When somebody waves, click them: you see the whole command, file change, plan or question, and answer it there. Under it you can write to a session that has finished its turn. The question in the terminal stays open as well, and the first answer counts.
+
+- **Whoever has the link can let your agents run commands.** Don't share it. It changes at every start.
+- A message from the page reaches Claude marked as a notice from a hook, not as something you typed. Claude can act on it, but may not take it as your permission. Type important yeses in the terminal.
+- It can't type into a session while it works, stop it, or allow something for good.
+- Run `connect` without `--control` to take it back.
+
+## Walk around
+
+Click **Walk** and you're in the office yourself. Click the floor or use W A S D (Shift is faster), and click people, chairs and things, or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
+
 ## Coffee robot
 
 A humanoid robot makes coffee in the kitchen, brings it to people and collects the empty cups. Click a person and choose **Bring coffee**, or click the robot to see its job and battery. People with nothing to do also order by themselves. The **Robots** view shows both robots on the big screen. They are simulated and never touch a session.
@@ -130,6 +150,7 @@ Limits appear after the first answer in a session on a Claude subscription. Toke
 | **More than one Claude Code account** | `node bin/office.mjs connect --dir ~/.claude-work --account work` |
 | **DeepSeek or another service through Claude Code** | Nothing extra. The panel shows the service and model. |
 | **Codex** | `node bin/office.mjs connect codex`, then type `/hooks` in Codex and trust the entries that end in `office-hook.mjs` |
+| **Antigravity CLI (`agy`)** | `node bin/office.mjs connect agy`, then restart `agy`. Version 1.5.30 or newer shows each step; older ones only show turns. Not yet tried with the real program, see [known gaps](docs/KNOWN-GAPS.md) |
 | **Your own script with an API key** | Use `clients/agent_office.py`. `examples/api_agent.py` is a complete example. |
 | **Anything that can run a command** | `node bin/office.mjs send tool.start --name "Backup" --text "Copying files" --kind run` |
 
@@ -138,6 +159,8 @@ Your API keys stay where they are now. The office never asks for one.
 ## What it can see
 
 The office gets tool names, file names, website names and the first word of commands. Your messages, code, command arguments and the AI's answers are removed before anything is sent, and it is only sent to this computer. Token counts hold only numbers and model names. Add `--detail` to `connect` if you want your messages and task names to show as well.
+
+With `--control`, open questions and your messages also pass through the office program, because you couldn't judge a command you can't see. They stay in its memory, are written to no file, and are only given to the page with the key.
 
 ## Stop or remove
 

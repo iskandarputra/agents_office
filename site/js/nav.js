@@ -110,6 +110,12 @@ function near(i, j) {
   }
   return [i, j];
 }
+/** The free floor next to a place, or the place itself when there's none within 1.4 m. */
+export const nearest = (x, z) => {
+  if (free(x, z)) return [x, z];
+  const [i, j] = near(...cell(x, z));
+  return [(i + 0.5) * S, -(j + 0.5) * S];
+};
 function clear(a, b) {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) || 1;
   for (let k = 0; k <= n; k++)
