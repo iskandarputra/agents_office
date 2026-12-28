@@ -645,6 +645,7 @@ export class Office {
       p.post(dt, near);
       p.light();
       if (a.glow) p.ac[5].add(GLOW); // the light of a screen in front of the face
+      else if (a.seat?.kind === 'desk' && !a.off && a.state !== 'rest') p.ac[5].addScaledVector(GLOW, 0.42);
       const lum = 1;
       for (const f of ['L_Foot', 'R_Foot']) {
         p.B[f].getWorldPosition(v);
@@ -738,7 +739,12 @@ export class Sim extends Office {
           const dt = yield;
           e += dt;
           a.prog = Math.min(1, a.prog + dt * 0.006);
-          if (R() < dt * 0.25) p.look.copy(s.screen).add(new THREE.Vector3(U(-0.3, 0.3), U(-0.12, 0.1), 0));
+          if (R() < dt * 0.25) {
+            const dual = [0, 3, 5, 6].includes(s.id),
+              side = dual ? pick([-0.32, -0.26, 0.26, 0.32]) : U(-0.28, 0.28);
+            p.look.copy(s.screen).addScaledVector(s.keys.right, side);
+            p.look.y += U(-0.08, 0.08);
+          }
           if (R() < dt * 0.12) p.mouse = !p.mouse;
         }
         left -= t;

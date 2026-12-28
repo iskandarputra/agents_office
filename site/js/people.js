@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { getJSON, unb64, tex, patch, cube6 } from './core.js';
+import { getJSON, unb64, tex, patch, cube6, U } from './core.js';
 
 const V = THREE.Vector3,
   Q = THREE.Quaternion;
@@ -181,6 +181,8 @@ export class Person {
     this.blink = Math.random() * 4;
     this.seed = Math.random() * 100;
     this.t = this.seed;
+    this.burst = 1;
+    this._bQ = null;
     this.dress(id);
   }
   /** Whether the look can change now without a jump: not on the way into a chair, and nothing holds the hands or feet. */
@@ -220,6 +222,7 @@ export class Person {
     this.B = {};
     this.meshes = [];
     this._f = null;
+    this._bQ = null;
     mdl.traverse((o) => {
       if (o.isBone) this.B[o.name.replace('Bip01_', '')] = o;
       if (o.isSkinnedMesh) {
@@ -318,6 +321,12 @@ export class Person {
   }
   update(dt) {
     this.t += dt;
+    if (this._bQ && this.B.Spine1) {
+      this.B.Spine1.quaternion.multiply(this._bQ.invert());
+      this._bQ = null;
+    }
+    const w = Math.sin(this.t * 1.15 + this.seed) + 0.55 * Math.sin(this.t * 2.7 + this.seed * 1.7);
+    this.burst = this.typing ? (w > -0.35 ? 1 : 0.08) : 0;
     this.mixer.update(dt);
     if (this.mv) {
       const c = this.C[this.mv.n],
@@ -355,6 +364,11 @@ export class Person {
         this.B.MJaw.quaternion
           .copy(this.rest.MJaw)
           .multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), 0.09 * Math.max(0, Math.sin(this.t * 13) * Math.sin(this.t * 4.1 + 1))));
+    }
+    if (!this.mv && !this.hook && this.B.Spine1) {
+      const br = Math.sin(this.t * 1.55 + this.seed) * 0.011;
+      this._bQ = new Q().setFromAxisAngle(v1.set(0, 0, 1), br);
+      this.B.Spine1.quaternion.multiply(this._bQ);
     }
     this.root.updateMatrixWorld(true);
     this.hook?.(dt); // a game or another activity may place hands and feet (see fun/moves.js)
@@ -398,15 +412,17 @@ export class Person {
       k = this.keys,
       tt = this.t,
       sg = L ? 1 : -1,
-      busy = this.typing ? 1 : 0;
+      busy = this.typing ? this.burst : 0;
     // target on the keyboard, drifting along the rows, with small taps while typing
     const slow = Math.sin(tt * 0.9 + (L ? 0 : 2)) * 0.028 * busy,
       tap = Math.max(0, Math.sin(tt * (L ? 11.3 : 12.7) + this.seed)) * 0.006 * busy;
-    let along = (L ? -0.085 : 0.085) + slow;
-    if (!L && this.mouse) along = 0.3;
-    v4.copy(k.p)
-      .addScaledVector(k.right, along)
-      .addScaledVector(k.fwd, -0.115 + Math.sin(tt * 1.7 + sg) * 0.008 * busy);
+    let along = (L ? -0.085 : 0.085) + slow,
+      depth = -0.115 + Math.sin(tt * 1.7 + sg) * 0.008 * busy;
+    if (!L && this.mouse) {
+      along = 0.295 + Math.sin(tt * 0.85 + this.seed) * 0.022;
+      depth = -0.11 + Math.cos(tt * 0.62 + this.seed) * 0.015;
+    }
+    v4.copy(k.p).addScaledVector(k.right, along).addScaledVector(k.fwd, depth);
     v4.y += 0.062 + tap;
     const s0 = [U.quaternion.clone(), F.quaternion.clone(), H.quaternion.clone()];
     U.getWorldPosition(v1);
@@ -470,7 +486,13 @@ export class Person {
     return (this._f[s + i] ??= this.fingers[s][i].quaternion.clone());
   }
   light() {
-    const p = this.B.Spine2.getWorldPosition(v1);
-    this.probes.sample(p.x, p.y, p.z, this.ac);
+    const p = this.B.Spine2.getWorldPosition(v1),
+      lk = `${U.uDay.value.toFixed(2)}|${U.uLamp.value.toFixed(2)}|${U.uMood.value.x.toFixed(2)}|${U.uMood.value.x > 0.002 ? Math.floor(U.uMood.value.y * 4) : 0}`;
+    if (!this._acBase || this._lk !== lk || this._lp.distanceToSquared(p) >= 0.0009) {
+      (this._lp ??= new V()).copy(p);
+      this._lk = lk;
+      this.probes.sample(p.x, p.y, p.z, (this._acBase ??= cube6()));
+    }
+    for (let i = 0; i < 6; i++) this.ac[i].copy(this._acBase[i]);
   }
 }

@@ -107,7 +107,9 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #pretend{grid-template-columns:1.7fr 1fr}
 #need{flex:1;margin:0;padding:9px 14px;border-radius:14px;background:none;text-align:left;font-size:13.5px;color:var(--soft);min-height:40px;box-shadow:inset 0 0 0 1px var(--line)}
 #need.on{min-height:46px;background:#ffb14f;color:#2a1600;font-weight:600;box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 6px 18px -8px rgb(214 122 0/.7)}
-#use{display:grid;gap:6px;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);text-align:left;font-size:13px;color:var(--soft);min-height:44px;align-content:center}
+#use{display:grid;gap:5px;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);text-align:left;font-size:13px;color:var(--soft);min-height:44px;align-content:center}
+#use .uh{font-size:11.5px;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+#use .uh:not(:first-child){margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
 #use:hover{background:var(--press)}
 #lists{overflow:auto;min-height:120px;flex:1 1 auto;scrollbar-width:thin;scrollbar-color:var(--press) transparent;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent)}
 #list,#offlist{list-style:none;margin:0;padding:0 8px 8px}
@@ -199,7 +201,6 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #dock .cut{flex:none;width:1px;margin:10px 3px;background:var(--line)}
 #dock #sndq{min-width:46px}
 #sndq[aria-pressed=true] .no,#sndq[aria-pressed=false] .yes{display:none}
-body:not(.hasfun) #sndq{display:none}
 #dock label{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--soft)}
 #dock label svg{width:18px;height:18px}
 
@@ -270,6 +271,10 @@ input[type=range]:disabled{opacity:.4}
 .playing #view{cursor:none}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;z-index:10}
 #flash.on{opacity:.85;transition:none}
+#cctv{position:fixed;right:20px;top:18px;display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:10px;background:rgb(10 14 16/.72);border:1px solid rgb(255 255 255/.18);color:#e8f0ee;font:600 12.5px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;pointer-events:none;z-index:5}
+#cctv i{width:8px;height:8px;border-radius:50%;background:#e04032;box-shadow:0 0 8px #e04032;animation:rec 1.4s infinite}
+@keyframes rec{0%,100%{opacity:1}50%{opacity:.22}}
+#picbrand{width:100%;margin:4px 0 8px;font:inherit;font-size:14px;color:inherit;border:0;border-radius:12px;padding:9px 12px;min-height:42px;background:var(--well)}
 
 /* dialogs */
 dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
@@ -385,7 +390,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body data-bytes="52534814">
+<body data-bytes="52570274">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button">Agents</button>
@@ -432,9 +437,9 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 <div id="hint" hidden></div>
 <div id="youbar" class="card" role="toolbar" aria-label="Your character" hidden><button id="youuse" class="btn main" type="button" hidden><kbd>E</kbd><span></span></button><button class="btn" type="button" data-y="wave">Wave</button><button class="btn" type="button" data-y="cheer">Cheer</button><button class="btn" type="button" data-y="dance">Dance</button><button id="youview" class="btn" type="button" aria-pressed="false">Through your eyes</button><button id="youlook" class="btn" type="button">Your look</button><button id="youx" class="btn" type="button">Stop walking</button></div>
 <div id="hud" class="card" hidden><div id="huds" role="status"></div><div id="hudh"></div><button id="hudx" class="btn" type="button">Stop playing</button></div>
-<div id="toast" role="status"></div><div id="flash"></div>
+<div id="toast" role="status"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-04</span></div>
 <nav id="dock" class="card ui" aria-label="Views">
-  <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button></div>
+  <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button><button type="button" data-v="cctv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 15.5 5l2.5 6.8-12 3.5zM16.8 8.6l3.2-1 1 2.8-3.2 1M7.5 14.5V19h-4"/></svg>CCTV</button></div>
   <span class="cut"></span>
   <button id="funb" type="button" aria-expanded="false" aria-controls="fun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.800 15.200a6 6 0 1 0-5-5L5 14l5 5zM7.500 11.500l5 5M5.500 16.500 3 21"/><circle cx="19" cy="18.500" r="1.800"/></svg>Off duty</button>
   <button id="sndq" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="yes" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="no" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
@@ -482,13 +487,21 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <h2 id="pict">Picture</h2>
   <div id="picq" class="seg" role="group" aria-label="Quality"><button type="button" data-q="auto">Automatic</button><button type="button" data-q="light">Light</button><button type="button" data-q="balanced">Balanced</button><button type="button" data-q="full">Full</button></div>
   <p id="fps"></p>
+  <div id="picw" class="seg" role="group" aria-label="Weather" style="margin-bottom:8px"><button type="button" data-w="clear">Clear</button><button type="button" data-w="overcast">Overcast</button><button type="button" data-w="rain">Rain</button></div>
+  <div id="picf" class="seg" role="group" aria-label="Floor style" style="margin-bottom:8px"><button type="button" data-f="hq">Studio HQ</button><button type="button" data-f="lab">Robotics R&amp;D</button><button type="button" data-f="noc">Operations NOC</button></div>
   <div id="pico">
     <label class="opt"><input type="checkbox" name="shafts">Light shafts<small>Sunlight you can see in the air</small></label>
     <label class="opt"><input type="checkbox" name="mirrors">Reflections on tables<small>The floor always reflects, except with Light</small></label>
     <label class="opt"><input type="checkbox" name="soft">Soft shadows<small>Softer the further away the thing is</small></label>
     <label class="opt"><input type="checkbox" name="motion">Motion blur<small>Only while the camera moves</small></label>
     <label class="opt"><input type="checkbox" name="air">Steam, smoke and dust<small>Over coffee, in the lab, in the sun</small></label>
+    <label class="opt"><input type="checkbox" name="tags">Floating names<small>Off: names show only on hover or when someone needs you (H)</small></label>
+    <label class="opt"><input type="checkbox" name="ambience">Office sounds<small>Typing, coffee machine, rain and lift when sound is on</small></label>
+    <label class="opt"><input type="checkbox" name="realtime">Match local time<small>Sunlight and indoor lamps follow your real clock</small></label>
+    <label class="opt"><input type="checkbox" name="director">Smart director<small>Gently switches between active agents and anyone needing you</small></label>
   </div>
+  <label for="picbrand" class="soft" style="display:block;margin-top:8px">Office name (lobby wall &amp; board)</label>
+  <input id="picbrand" type="text" maxlength="28" placeholder="Agent office">
   <p class="soft">These effects need Full. Automatic starts with Full and steps down if your computer is slow.</p>
   <button id="picx" type="button">Close</button>
 </dialog>

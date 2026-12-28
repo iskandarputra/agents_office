@@ -80,6 +80,9 @@ try {
       codex: linked()
         .filter((x) => x.tool === 'codex' && x.usage !== false)
         .map((x) => x.dir),
+      agy:
+        linked().some((x) => x.tool === 'agy' && x.usage !== false) ||
+        (!linked().some((x) => x.tool === 'agy' && x.usage === false) && !!agyVersion()),
     });
     try {
       await o.listen(port);

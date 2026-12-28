@@ -32,7 +32,9 @@ export const RECT = [
   [1.28, 5.48, 3.02, 5.94], // table tennis, arcade machine, record player
   [5.46, 7.42, 5.96, 8.88],
   [5.46, 9.28, 5.68, 9.82],
-  // fleet screen, charger of the coffee robot (robot/gear.js)
+  [17.32, 9.02, 18.0, 9.78],
+  [0.0, 4.02, 0.68, 4.68],
+  // fleet screen, charger of the coffee robot, server rack, printer station (robot/gear.js)
   [17.95, 0, 18.05, 1.9],
   [17.95, 2.94, 18.1, 11],
   [18, 4.72, 22.9, 11], // the lab: glass with the door, north wall

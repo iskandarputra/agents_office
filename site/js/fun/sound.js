@@ -64,6 +64,7 @@ export const TUNES = {
 export class Sound {
   constructor() {
     this.on = false;
+    this.ambienceOn = true;
     this.volume = 0.7;
     this.quiet = 1; // lower while people work
     this.near = 1; // how close the camera is to the speakers
@@ -101,6 +102,53 @@ export class Sound {
       const wet = x.createGain();
       wet.gain.value = 0.16;
       this.room.connect(wet).connect(this.out);
+      // subtle continuous office room tone (quiet ventilation air)
+      const airBuf = x.createBuffer(1, x.sampleRate * 3, x.sampleRate),
+        ad = airBuf.getChannelData(0);
+      let b0 = 0,
+        b1 = 0,
+        b2 = 0;
+      for (let i = 0; i < ad.length; i++) {
+        const w = rnd() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.95 * b2 + w * 0.048;
+        ad[i] = (b0 + b1 + b2) * 0.6;
+      }
+      const air = x.createBufferSource();
+      air.buffer = airBuf;
+      air.loop = true;
+      const af = x.createBiquadFilter();
+      af.type = 'lowpass';
+      af.frequency.value = 230;
+      this.roomTone = x.createGain();
+      this.roomTone.gain.value = 0;
+      air.connect(af).connect(this.roomTone).connect(this.out);
+      air.start();
+      // espresso machine pour / steam hiss in the kitchen
+      const brew = x.createBufferSource();
+      brew.buffer = n;
+      brew.loop = true;
+      const bf = x.createBiquadFilter();
+      bf.type = 'bandpass';
+      bf.frequency.value = 2400;
+      bf.Q.value = 0.7;
+      this.brewGain = x.createGain();
+      this.brewGain.gain.value = 0;
+      brew.connect(bf).connect(this.brewGain).connect(this.out);
+      brew.start();
+      // soft muffled rain on the glass facade
+      const rain = x.createBufferSource();
+      rain.buffer = n;
+      rain.loop = true;
+      const rf = x.createBiquadFilter();
+      rf.type = 'bandpass';
+      rf.frequency.value = 920;
+      rf.Q.value = 0.45;
+      this.rainGain = x.createGain();
+      this.rainGain.gain.value = 0;
+      rain.connect(rf).connect(this.rainGain).connect(this.out);
+      rain.start();
     }
     if (!this.x) return false;
     if (on) this.x.resume?.();
@@ -218,6 +266,57 @@ export class Sound {
     s.connect(f).connect(g).connect(to);
     s.start(t, rnd() * 0.8, len + 0.05);
   }
+  /** Spatial real-office sounds: quiet room air, typing at desks, mouse clicks, coffee pour. */
+  office(dt, ear, sim) {
+    this.ear = ear;
+    if (!this.on || !this.x || this.x.state !== 'running') return;
+    const t = this.x.currentTime,
+      amb = this.ambienceOn;
+    this.roomTone?.gain.setTargetAtTime(amb ? 0.05 : 0, t, 0.4);
+    const pour = amb && sim.gear?.stream?.visible;
+    if (this.brewGain) {
+      const d = Math.hypot(ear.x - 7.11, ear.z + 10.49),
+        g = pour ? 0.085 / (1 + (d / 3.2) ** 2) : 0;
+      this.brewGain.gain.setTargetAtTime(g, t, 0.18);
+    }
+    if (this.rainGain) {
+      const winD = Math.max(0, -ear.z),
+        rg = amb && this.rainLevel ? (0.042 + 0.065 / (1 + (winD / 4.2) ** 2)) * this.rainLevel : 0;
+      this.rainGain.gain.setTargetAtTime(rg, t, 0.35);
+    }
+    if (!amb) return;
+    for (const a of sim.agents) {
+      const p = a.p;
+      if (p.typing && p.ik > 0.5 && (p.burst ?? 1) > 0.22) {
+        a._keyT = (a._keyT ?? rnd() * 0.15) - dt;
+        if (a._keyT <= 0) {
+          a._keyT = 0.075 + rnd() * 0.105 + (rnd() < 0.12 ? 0.08 : 0);
+          this.key(p.pos, a.i, false);
+        }
+      } else if (p.mouse && p.ik > 0.5) {
+        a._mouseT = (a._mouseT ?? 1.5 + rnd() * 3) - dt;
+        if (a._mouseT <= 0) {
+          a._mouseT = 2.4 + rnd() * 4.5;
+          this.key(p.pos, a.i, true);
+        }
+      }
+    }
+  }
+  key(p, id, mouse) {
+    const d = Math.hypot(this.ear.x - p.x, this.ear.z - p.z);
+    if (d > 11) return;
+    const t = this.x.currentTime,
+      att = 1 / (1 + (d / 2.6) ** 2),
+      g = this.x.createGain();
+    g.gain.value = (mouse ? 0.42 : 0.65) * att;
+    g.connect(this.out);
+    g.connect(this.room);
+    setTimeout(() => g.disconnect(), 300);
+    // crisp switch click + subtle desk thock
+    const pitch = ((id * 73) % 400) - 200;
+    this.hiss(t, mouse ? 0.007 : 0.011, (mouse ? 4200 : 2800) + pitch + rnd() * 500, mouse ? 0.12 : 0.14, g, mouse ? 2.4 : 1.5);
+    if (!mouse) this.thump(t, 0.075, g, 260 + (id % 5) * 18 + rnd() * 35);
+  }
   /** A place in the room as an output: quieter when far away, with a little echo. */
   at(p, v = 1) {
     const g = this.x.createGain(),
@@ -247,5 +346,12 @@ export class Sound {
     else if (name === 'clap')
       for (let i = 0; i < 26 * k; i++) this.hiss(t + rnd() * 1.6, 0.018, 1100 + rnd() * 900, 0.22 * rnd() + 0.05, o, 1.6);
     else if (name === 'hop') (N(72, 0, 0.06, 0.12, 'triangle'), N(79, 0.05, 0.1, 0.12, 'triangle'));
+    else if (name === 'lift') (this.note(t, 76, 0.45, 0.12, 'sine', o, 4000, true), this.note(t + 0.18, 72, 0.65, 0.11, 'sine', o, 4000, true));
+    else if (name === 'need') (this.note(t, 74, 0.28, 0.085, 'sine', o, 3200, true), this.note(t + 0.14, 79, 0.42, 0.095, 'sine', o, 3600, true));
+    else if (name === 'step') {
+      // soft realistic footstep: k < 0.6 = muffled carpet, >= 0.6 = oak plank tap
+      this.thump(t, 0.14 * k, o, k < 0.6 ? 88 : 135);
+      this.hiss(t, 0.022, k < 0.6 ? 680 : 1650, 0.08 * k, o, 1.2);
+    }
   }
 }

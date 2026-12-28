@@ -2,6 +2,7 @@
 
 import bpy
 import math
+import os
 from mathutils import Matrix, Vector
 
 D = bpy.data
@@ -86,6 +87,45 @@ def setup(lay, sky=1, sun=1, lamps=1):
             o.location = q["p"]
             if "spot" in q:
                 o.rotation_euler = (q["spot"], 0, 0)
+        # subtle monitor screen bounce & warm desk-lamp pools baked into lamp lightmaps (0 runtime GPU cost)
+        seats = lay.get("seats", [])
+        for s in lay.get("screens", []):
+            if "desk" not in s or s["desk"] >= len(seats):
+                continue
+            seat = seats[s["desk"]]
+            if "origin" not in seat:
+                continue
+            ox, oy = seat["origin"]
+            rz = seat.get("rz", 0.0)
+            c, sn = math.cos(rz), math.sin(rz)
+            lx, ly, lz = s["loc"]
+            wx = ox + lx * c - ly * sn
+            wy = oy + lx * sn + ly * c
+            a = D.lights.new("a_mon", "AREA")
+            a.shape = "RECTANGLE"
+            a.size, a.size_y = s["s"][0] * 0.85, s["s"][1] * 0.85
+            a.energy = 1.8
+            a.color = (0.76, 0.88, 1.0)
+            o = D.objects.new(a.name, a)
+            C.collection.objects.link(o)
+            o.location = (wx, wy, lz)
+            o.rotation_euler = (math.pi / 2, 0, rz + s.get("rz", 0.0))
+        for seat in seats:
+            if seat.get("kind") != "desk" or seat["id"] not in (1, 3, 7) or "origin" not in seat:
+                continue
+            ox, oy = seat["origin"]
+            rz = seat.get("rz", 0.0)
+            c, sn = math.cos(rz), math.sin(rz)
+            lx, ly = 0.50, 0.44
+            l = D.lights.new("a_dlamp", "SPOT")
+            l.energy = 8.5
+            l.spot_size = 1.45
+            l.spot_blend = 0.75
+            l.shadow_soft_size = 0.06
+            l.color = (1.0, 0.82, 0.58)
+            o = D.objects.new(l.name, l)
+            C.collection.objects.link(o)
+            o.location = (ox + lx * c - ly * sn, oy + lx * sn + ly * c, 1.16)
     for o in D.objects:
         if (
             o.type == "MESH"
@@ -96,13 +136,13 @@ def setup(lay, sky=1, sun=1, lamps=1):
             o.visible_shadow = False
 
 
-def cycles(spp, threads=4):
+def cycles(spp, threads=None):
     sc = C.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.cycles.samples = spp
     sc.render.threads_mode = "FIXED"
-    sc.render.threads = threads
+    sc.render.threads = threads or min(16, os.cpu_count() or 4)
     sc.cycles.max_bounces = 7
     sc.cycles.diffuse_bounces = 6
     sc.cycles.glossy_bounces = 2

@@ -212,6 +212,7 @@ export class Live extends Office {
     a.p.pos.set(...this.inLift(a));
     a.p.setYaw(0);
     a.p.play('idle', { fade: 0, at: R() });
+    this.sound?.fx('lift', { x: HALL[0], z: -8.0 });
     yield* this.go(a, ...OUT);
     yield* this.go(a, ...IN);
   }
@@ -314,6 +315,7 @@ export class Live extends Office {
   // ---- bodies
   *life(a, walkIn) {
     if (walkIn) {
+      this.sound?.fx('lift', { x: HALL[0], z: -8.0 });
       yield* this.wait(U(0, 0.5));
       yield* this.go(a, ...OUT);
       yield* this.go(a, ...IN);
@@ -467,7 +469,12 @@ export class Live extends Office {
         p.play('sit', { fade: 0.8 });
         clip = 9;
       }
-      if (R() < dt * 0.22) p.look.copy(s.screen).add(new THREE.Vector3(U(-0.25, 0.25), U(-0.1, 0.08), 0));
+      if (!a.guest && R() < dt * 0.24) {
+        const dual = s.kind === 'desk' && [0, 3, 5, 6].includes(s.id),
+          side = dual ? pick([-0.32, -0.24, 0.24, 0.32]) : U(-0.24, 0.24);
+        p.look.copy(s.screen).addScaledVector(s.right, side);
+        p.look.y += U(-0.08, 0.08);
+      }
       if (pose === 'idle' && !d.helpers) {
         if (this.fun?.mode === 'always' && a.idleFor > (a.playAt ??= U(20, 45))) {
           a.playAt = U(30, 70);
@@ -588,14 +595,23 @@ export class Live extends Office {
         if (a.leaving) {
           p.play('talk', { fade: 0.4, at: R() * 0.4 });
           p.talking = true;
+          const prevLook = boss.p.lookT;
           let t = 0;
-          while (t < 4.2) {
+          while (t < 4.5) {
             t += yield;
             boss.p.B.Head.getWorldPosition(p.look);
-            p.lookT = 0.7;
+            p.lookT = 0.75;
+            if (!boss.leaving && boss.seat === s) {
+              p.B.Head.getWorldPosition(boss.p.look);
+              boss.p.lookT = 0.72;
+            }
           }
           p.talking = false;
           p.lookT = 0;
+          if (!boss.leaving && boss.seat === s) {
+            boss.p.look.copy(s.screen);
+            boss.p.lookT = prevLook;
+          }
         }
         boss.guest = null;
       }
@@ -628,6 +644,7 @@ export class Live extends Office {
       for (const a of this.agents)
         if (!a.seat && Math.hypot(a.p.pos.x - 18.1, a.p.pos.z - DOOR.z) < 1.55 && Math.abs(a.p.pos.z - DOOR.z) < 1.5) near = true;
       d.k = damp(d.k || 0, near ? 1 : 0, near ? 5 : 2.2, dt);
+      d.badge?.(d.k);
       d.leaf.rotation.y = d.k * 1.45;
       // the lift opens for whoever walks out of it or up to it
       const ride = this.agents.some((a) => a.p.pos.x > 18.1 && a.p.pos.z < -6.6 && a.spd > 0.05);

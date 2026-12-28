@@ -76,11 +76,11 @@ ao.updateGtaoMaterial({
   distanceExponent: 1.4,
   thickness: 0.6,
   scale: 1.15,
-  samples: 12,
+  samples: 14,
   distanceFallOff: 0.6,
   screenSpaceRadius: false,
 });
-ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.4, rings: 2, samples: 12 });
+ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.4, rings: 2, samples: 14 });
 ao.blendIntensity = 0.72;
 ao.enabled = false;
 composer.addPass(ao);
@@ -101,6 +101,7 @@ composer.addPass(ao);
     caps.forEach(hide);
     room.thin.forEach(hide);
     air.all.forEach(hide);
+    gear?.micro?.forEach(hide);
     for (const a of sim.agents) for (const m of a.p.meshes) if (m.material.alphaTest) hide(m);
     draw(...x);
     off.forEach((o) => {
@@ -142,7 +143,21 @@ composer.addPass(grade);
 // ---------------------------------------------------------------- quality: starts high, steps down only if frames are slow
 const Q = { level: T.q ?? 3, auto: T.q === undefined, res: 1, mirror: true, fx: true };
 /** What the person chose under Picture. Everything is on until somebody turns it off. */
-const LOOK = { quality: 'auto', shafts: true, mirrors: true, motion: true, air: true, soft: true };
+const LOOK = {
+  quality: 'auto',
+  shafts: true,
+  mirrors: true,
+  motion: true,
+  air: true,
+  soft: true,
+  tags: true,
+  ambience: true,
+  weather: 'clear',
+  theme: 'hq',
+  realtime: false,
+  director: false,
+  brand: '',
+};
 try {
   Object.assign(LOOK, JSON.parse(localStorage.getItem('agent-office.picture')));
 } catch {
@@ -156,11 +171,17 @@ const mir = new THREE.WebGLRenderTarget(8, 8, {
 U.tMir.value = mir.texture;
 let you = null; // your own character, see you.js
 function size() {
-  if (air) air.h.value = innerHeight * Q.res * (T.dpr ?? Math.min(devicePixelRatio || 1, [0, 0.8, 1.25, 2][Q.level]));
+  const cap = [0, 1.0, 1.5, 2.0][Q.level];
+  if (air) air.h.value = innerHeight * Q.res * (T.dpr ?? Math.min(devicePixelRatio || 1, cap));
   const w = innerWidth,
-    h = innerHeight,
-    cap = [0, 0.8, 1.25, 2][Q.level];
-  const pr = (T.dpr ?? Math.min(devicePixelRatio || 1, cap)) * Q.res;
+    h = innerHeight;
+  const pr = (T.dpr ?? Math.min(devicePixelRatio || 1, cap)) * Q.res,
+    wantS = T.samples ?? [0, 0, 2, 4][Q.level];
+  if (composer.renderTarget1.samples !== wantS) {
+    composer.renderTarget1.samples = composer.renderTarget2.samples = wantS;
+    composer.renderTarget1.dispose();
+    composer.renderTarget2.dispose();
+  }
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   composer.setPixelRatio(pr);
@@ -169,11 +190,13 @@ function size() {
   camera.fov = you?.first ? (w < h ? 78 : 66) : w < h ? 68 : 50;
   camera.updateProjectionMatrix();
   grade.uniforms.asp.value = w / h;
-  const s = Math.min(1, 1100 / (w * pr)) * (Q.level > 2 ? 1 : 0.6);
-  mir.setSize(Math.round(w * pr * s), Math.round(h * pr * s));
+  const maxMir = Q.level > 2 ? 1024 : 768,
+    s = Math.min(1, maxMir / Math.max(1, w * pr));
+  mir.setSize(Math.max(4, Math.round(w * pr * s)), Math.max(4, Math.round(h * pr * s)));
   Q.mirror = Q.level > 1;
+  bloom.enabled = Q.level > 1;
   U.uSoft.value = Q.level > 2 && LOOK.soft ? 1 : 0;
-  U.uMirLod.value = 5.2 + Math.log2(Math.max(0.4, mir.width / 1100));
+  U.uMirLod.value = 5.0 + Math.log2(Math.max(0.4, mir.width / 1024));
 }
 addEventListener('resize', size);
 
@@ -197,6 +220,7 @@ const VIEWS = {
   probe: { e: [18.7, 1.62, 0.6], t: [20.15, 1.05, 1.75] },
   hood: { e: [20.55, 1.7, 2.75], t: [22.2, 1.42, 4.4] },
   fleet: { e: [7.35, 1.5, 8.15], t: [5.7, 1.45, 8.15] },
+  cctv: { e: [17.45, 3.05, 10.45], t: [9.0, 0.92, 3.3] },
 };
 function look(e, t, k = 2.4) {
   const d = new THREE.Vector3(e[0] - t[0], e[1] - t[1], -(e[2] - t[2]));
@@ -216,7 +240,10 @@ function view(n) {
   look(e, v.t);
   mark(n);
 }
-const mark = (n) => document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === n));
+const mark = (n) => {
+  document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === n));
+  $('cctv').hidden = n !== 'cctv';
+};
 const keys = {},
   drag = { on: 0, moved: 0 },
   ptr = new Map();
@@ -311,6 +338,11 @@ addEventListener('keydown', (e) => {
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
   if (you.on && !e.repeat && /^[ev]$/i.test(e.key)) e.key.toLowerCase() === 'e' ? you.use() : you.see(!you.first);
+  if (!e.repeat && e.key.toLowerCase() === 'h') {
+    LOOK.tags = !LOOK.tags;
+    picked();
+    ui.say(LOOK.tags ? 'Floating names on' : 'Floating names hidden');
+  }
   if (e.key === 'Escape') {
     if (you.on && !sel && $('thing').hidden && $('fun').hidden) return you.leave();
     if (!$('fun').hidden) ui.open(false);
@@ -423,7 +455,7 @@ function snap(e, t) {
   camera.updateProjectionMatrix();
   camera.lookAt(cam.t);
   camera.updateMatrixWorld();
-  reflect();
+  reflect(true);
   ring.visible = false;
   composer.render(0);
   const w = canvas.width,
@@ -457,14 +489,16 @@ const vc = new THREE.PerspectiveCamera(),
   cp = new THREE.Vector4(),
   qv = new THREE.Vector4(),
   bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-function reflect() {
+function reflect(force = false) {
   const on = Q.mirror && camera.position.y > 0.1 && camera.position.y < 3.4;
   U.uMirOn.value = on ? 1 : 0;
   if (!on) return;
+  const step = Q.level > 2 ? 2 : 3;
+  if (!force && reflect.ready && fc % step !== 0) return;
+  reflect.ready = true;
   const p = camera.position,
     tg = cam.t;
   vc.position.set(p.x, -p.y, p.z);
-  vc.up.set(0, -1, 0).multiplyScalar(-1);
   vc.up.set(0, 1, 0);
   const f = new THREE.Vector3(tg.x - p.x, -(tg.y - p.y), tg.z - p.z).add(vc.position);
   vc.lookAt(f);
@@ -481,18 +515,26 @@ function reflect() {
   e[6] = cp.y;
   e[10] = cp.z + 1;
   e[14] = cp.w;
-  room.room.userData.floor.visible = false;
-  sim.blob.visible = false;
-  for (const g of room.panes) g.visible = false;
-  ring.visible = false;
+  const off = [];
+  const hide = (o) => {
+    if (o?.visible) {
+      o.visible = false;
+      off.push(o);
+    }
+  };
+  hide(room.room.userData.floor);
+  hide(sim.blob);
+  for (const g of room.panes) hide(g);
+  hide(ring);
+  air.all.forEach(hide);
+  gear?.micro?.forEach(hide);
   renderer.setRenderTarget(mir);
   renderer.clear();
   renderer.render(scene, vc);
   renderer.setRenderTarget(null);
-  room.room.userData.floor.visible = true;
-  sim.blob.visible = true;
-  for (const g of room.panes) g.visible = true;
-  ring.visible = !!sel;
+  off.forEach((o) => {
+    o.visible = true;
+  });
 }
 
 // ---------------------------------------------------------------- time of day and reflections of the room
@@ -512,22 +554,45 @@ const ring = new THREE.Mesh(
 ring.renderOrder = 2;
 ring.visible = false;
 scene.add(ring);
+const clockTod = () => {
+  const d = new Date(),
+    h = d.getHours() + d.getMinutes() / 60;
+  // smooth daylight curve: dark before 5:30 / after 20:30, full brightness 9:30–16:30
+  if (h <= 5.5 || h >= 20.5) return 0;
+  if (h < 9.5) return (h - 5.5) / 4;
+  if (h <= 16.5) return 1;
+  return (20.5 - h) / 4;
+};
 function light(v) {
   // v: 1 = mid-morning, 0 = after dark
   tod = v;
-  const d = Math.pow(v, 1.7);
-  U.uDay.value = 0.012 + d * 0.988;
+  const w = LOOK.weather || 'clear',
+    th = LOOK.theme || 'hq',
+    cloud = w === 'rain' ? 0.95 : w === 'overcast' ? 0.65 : 0,
+    d = Math.pow(v, 1.7),
+    dayMul = th === 'noc' ? 0.42 : th === 'lab' ? 0.94 : 1;
+  U.uDay.value = (0.012 + d * 0.988) * (1 - cloud * 0.36) * dayMul;
   U.uDayCol.value.setRGB(1, 1, 1).lerp(new THREE.Color(0.62, 0.78, 1.25), 1 - v);
-  if (v > 0.25 && v < 0.8) U.uDayCol.value.multiply(new THREE.Color(1.08, 0.97, 0.86));
-  U.uLamp.value = 1.12 - 0.3 * v;
+  if (v > 0.25 && v < 0.8 && cloud < 0.5 && th === 'hq') U.uDayCol.value.multiply(new THREE.Color(1.08, 0.97, 0.86));
+  if (cloud > 0) U.uDayCol.value.lerp(new THREE.Color(0.84, 0.91, 1.02), cloud * 0.65);
+  if (th === 'noc') U.uDayCol.value.multiply(new THREE.Color(0.76, 0.88, 1.14));
+  else if (th === 'lab') U.uDayCol.value.multiply(new THREE.Color(0.93, 1.01, 1.06));
+  U.uLamp.value = (1.12 - 0.3 * v + cloud * 0.24) * (th === 'noc' ? 1.18 : th === 'lab' ? 1.08 : 1);
   const s = Math.max(0, (v - 0.22) / 0.78);
-  room.sun.intensity = 8.5 * s * s;
+  room.sun.intensity = 8.5 * s * s * (w === 'rain' ? 0.14 : w === 'overcast' ? 0.32 : 1) * (th === 'noc' ? 0.22 : th === 'lab' ? 0.82 : 1);
   room.sun.color.setRGB(1, 0.72 + 0.17 * s, 0.44 + 0.3 * s);
+  if (th === 'lab') room.sun.color.lerp(new THREE.Color(0.94, 0.98, 1.04), 0.35);
+  else if (th === 'noc') room.sun.color.lerp(new THREE.Color(0.75, 0.86, 1.02), 0.45);
   room.view.material.uniforms.day.value = d;
-  grade.uniforms.day.value = v;
-  grade.uniforms.toneMappingExposure.value = 1.14 + (1 - v) * 0.2;
-  for (const m of room.glow) m.emissiveIntensity = m.userData.e * (m.userData.e < 1 ? 1.4 - 0.6 * v : 1);
-  scr.dm.emissiveIntensity = 0.72 + 0.5 * v;
+  room.view.material.uniforms.cloud.value = cloud;
+  if (room.facade) room.facade.uniforms.rain.value = w === 'rain' ? 1 : 0;
+  sound.rainLevel = w === 'rain' ? 1 : 0;
+  grade.uniforms.day.value = v * (1 - cloud * 0.35) * (th === 'noc' ? 0.35 : 1);
+  grade.uniforms.toneMappingExposure.value = 1.14 + (1 - v) * 0.2 + cloud * 0.08 + (th === 'noc' ? 0.08 : 0);
+  for (const m of room.glow) m.emissiveIntensity = m.userData.e * (m.userData.e < 1 ? 1.4 - 0.6 * v : 1) * (th === 'noc' ? 0.85 : 1);
+  scr.dm.emissiveIntensity = (0.72 + 0.5 * v) * (th === 'noc' ? 1.38 : th === 'lab' ? 1.16 : 1);
+  scr.board.m.material.emissiveIntensity = th === 'noc' ? 1.32 : th === 'lab' ? 1.12 : 1.0;
+  scr.meet.m.material.emissiveIntensity = th === 'noc' ? 1.28 : th === 'lab' ? 1.12 : 1.0;
   envDirty = 1;
   scr.light(room.probes);
   room.door?.light(v);
@@ -554,6 +619,7 @@ function captureEnv() {
   scene.environment = env.texture;
   old?.dispose();
   room.glass.uniforms.env.value = cube.texture;
+  if (room.facade) room.facade.uniforms.env.value = cube.texture;
   U.uMirOn.value = mo;
   if (c) showCeil(false);
   room.view.material.uniforms.disc.value = 1;
@@ -726,6 +792,8 @@ function roster() {
   $('offs').hidden = !offs.length;
   $('offh').textContent = `Off duty (${offs.length})`;
   const need = sim.agents.filter(asks).length + (sim.waiting || []).filter((x) => x.state === 'need').length;
+  if (need > (roster.wasNeed ?? need) && sound.ambienceOn) sound.fx('need', null, 0.7);
+  roster.wasNeed = need;
   $('need').textContent = need ? (need > 1 ? `${need} agents need you` : '1 agent needs you') : 'Nobody is waiting on you';
   $('need').classList.toggle('on', !!need);
   $('rosterb').classList.toggle('on', !!need);
@@ -784,13 +852,15 @@ function tags() {
       ? 0
       : big
         ? 1
-        : a.off && d > (working ? 4.2 : 6.5)
+        : !LOOK.tags
           ? 0
-          : d < 7
-            ? 1
-            : d > 13 && camera.position.y < 3.4
-              ? 0.0
-              : 0.85;
+          : a.off && d > (working ? 4.2 : 6.5)
+            ? 0
+            : d < 7
+              ? 1
+              : d > 13 && camera.position.y < 3.4
+                ? 0.0
+                : 0.85;
     const X = ((tv.x + 1) / 2) * innerWidth,
       Y = ((1 - tv.y) / 2) * innerHeight,
       w = (a.tw || 90) / 2 + 2,
@@ -902,7 +972,9 @@ async function start() {
   ray.layers.set(3);
   open(day);
   size();
-  light(1);
+  const initTod = LOOK.realtime ? clockTod() : 1;
+  $('tod').value = Math.round(initTod * 100);
+  light(initTod);
   sim.update(1 / 60, camera.position);
   renderer.shadowMap.needsUpdate = true;
   captureEnv();
@@ -1040,6 +1112,7 @@ function open(kind) {
   };
   sim.agents.forEach(join);
   sim.gear = gear;
+  sim.sound = sound;
   sim.tray = new Tray(sim, things, sound);
   sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
   sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
@@ -1221,8 +1294,9 @@ function loop(now) {
   frame(r);
 }
 function tune(ms) {
+  if (fc < 60) return; // let initial shader & texture uploads settle before judging speed
   ft.push(ms);
-  if (ft.length < 50 && !(ft.length > 5 && ft.reduce((a, b) => a + b) > 2500)) return;
+  if (ft.length < 40 && !(ft.length > 8 && ft.reduce((a, b) => a + b) > 2200)) return;
   const s = [...ft].sort((a, b) => a - b),
     med = s[s.length >> 1];
   stats.ms = med;
@@ -1230,19 +1304,20 @@ function tune(ms) {
   ft = [];
   $('fps').textContent = `${Math.round(stats.fps)} frames a second, ${['', 'light', 'balanced', 'full'][Q.level]} quality`;
   if (!Q.auto || ++fn < 2) return;
-  if (med > 21) {
-    // fewer people at play first, then a lighter picture
-    if (sim.fun && sim.fun.cap > 7) sim.fun.cap = 7;
-    else if (Q.fx && Q.level > 2 && med < 48) Q.fx = false;
-    else if (Q.level > 1) Q.level -= med > 48 ? Q.level - 1 : 1;
-    else if (Q.res > 0.6) Q.res = Math.max(0.6, Q.res - (med > 48 ? 0.4 : 0.15));
+  if (med > 26) {
+    // step down gently one notch at a time so crisp Balanced look is preserved whenever possible
+    if (Q.fx && Q.level > 2) Q.fx = false;
+    else if (Q.level > 2) Q.level = 2;
+    else if (sim.fun && sim.fun.cap > 7) sim.fun.cap = 7;
+    else if (Q.level > 1 && med > 52) Q.level = 1;
+    else if (Q.res > 0.75 && med > 52) Q.res = Math.max(0.75, Q.res - 0.15);
     else {
       $('slow').hidden = med < 90;
       return;
     }
     fn = 0;
     size();
-    document.body.classList.toggle('plain', Q.level < 2); // blurred glass is only for computers that manage the rest
+    document.body.classList.toggle('plain', Q.level < 2);
   }
 }
 let acc = 0,
@@ -1255,8 +1330,10 @@ function frame(ms, first, dry) {
   you.update(dt);
   sim.update(first ? 1 / 60 : dt, camera.position);
   ui.update(dt);
+  sound.office(dt, camera.position, sim);
   if (sim.fun) sound.update(camera.position, HIFI);
   moveCamera(dt);
+  gear.theme = LOOK.theme || 'hq';
   gear.update(dt, sim, camera);
   air.puffs.parent.visible = LOOK.air;
   if (LOOK.air) air.update(dt, camera.position, gear.air(sim));
@@ -1268,6 +1345,40 @@ function frame(ms, first, dry) {
     lib.trim(used);
   }
   room.view.material.uniforms.t.value = calm ? 0 : air.clock = (air.clock || 0) + dt;
+  if (room.facade) room.facade.uniforms.time.value = calm ? 0 : air.clock;
+  room.setBlinds?.(LOOK.theme === 'noc' ? 1 : LOOK.weather === 'clear' && tod > 0.75 ? 0.22 : 0, dt);
+  if (!$('cctv').hidden && fc % 15 === 0) {
+    const now = new Date();
+    $('cctvt').textContent = `CAM-01 · FL-04 · ${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 8)}`;
+  }
+  if (LOOK.director && !you.on && !sel && !drag.on && !sim.fun?.my) {
+    frame.dirT = (frame.dirT || 0) - dt;
+    const urgent = sim.agents.find(asks);
+    if (urgent && frame.dirWho !== urgent) {
+      frame.dirWho = urgent;
+      frame.dirT = 14;
+      look([urgent.p.pos.x + 2.4, 1.72, -urgent.p.pos.z + 2.2], [urgent.p.pos.x, 1.15, -urgent.p.pos.z], 1.8);
+      mark('');
+    } else if (frame.dirT <= 0) {
+      frame.dirT = 16;
+      const pool = sim.agents.filter((a) => !a.off && (a.state === 'work' || a.state === 'think' || a.state === 'meet'));
+      const pickA = pool[(frame.dirN = ((frame.dirN || 0) + 1) % Math.max(1, pool.length))];
+      if (pickA) {
+        frame.dirWho = pickA;
+        const side = pickA.i % 2 ? 2.5 : -2.5;
+        look([THREE.MathUtils.clamp(pickA.p.pos.x + side, 1.2, 17.2), 1.75, THREE.MathUtils.clamp(-pickA.p.pos.z + 2.4, 1.2, 9.8)], [pickA.p.pos.x, 1.05, -pickA.p.pos.z], 1.3);
+        mark('');
+      }
+    }
+  }
+  if (LOOK.realtime && fc % 120 === 0) {
+    const ct = clockTod();
+    if (Math.abs(ct - tod) > 0.01) {
+      $('tod').value = Math.round(ct * 100);
+      light(ct);
+    }
+  }
+  scr.theme = LOOK.theme || 'hq';
   scr.update(first ? 1 : dt, sim);
   const hi = camera.position.y > 3.3 || camera.position.z > -0.3;
   if (hi !== ceilHidden) showCeil(!hi);
@@ -1280,7 +1391,9 @@ function frame(ms, first, dry) {
     ring.position.set(sel.p.pos.x, 0.022, sel.p.pos.z);
     ring.material.color.set(asks(sel) ? 0xf09020 : 0x35c7a5);
   }
-  if (Q.level > 1 || fc % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  const sunOn = room.sun.intensity > 0.05,
+    shEvery = Q.level > 2 ? 2 : Q.level > 1 ? 3 : 4;
+  if (first || (sunOn && fc % shEvery === 0)) renderer.shadowMap.needsUpdate = true;
   if (envDirty && performance.now() - (captureEnv.t || 0) > 140) {
     captureEnv.t = performance.now();
     captureEnv();
@@ -1294,7 +1407,7 @@ function frame(ms, first, dry) {
     fx.time = calm ? 0 : air.clock;
     fx.enabled = ao.enabled && fine && (LOOK.shafts || LOOK.mirrors);
     motion.check(dt, ao.enabled && fine && LOOK.motion && !calm);
-    reflect();
+    reflect(first);
     grade.uniforms.time.value = calm ? 0 : (performance.now() / 1000) % 10;
     composer.render(dt);
   }
@@ -1411,7 +1524,13 @@ $('need').onclick = () => {
   if (b) select(b);
 };
 $('rosterb').onclick = () => document.body.classList.toggle('roster');
-$('tod').oninput = (e) => light(+e.target.value / 100);
+$('tod').oninput = (e) => {
+  if (LOOK.realtime) {
+    LOOK.realtime = false;
+    picked();
+  }
+  light(+e.target.value / 100);
+};
 $('about').onclick = () => $('info').showModal();
 $('pic').onclick = () => {
   picture(); // Automatic may have stepped down since
@@ -1429,15 +1548,31 @@ function picture(fresh) {
     fn = 0;
   }
   for (const b of $('picq').children) b.setAttribute('aria-pressed', b.dataset.q === LOOK.quality);
+  for (const b of $('picw').children) b.setAttribute('aria-pressed', b.dataset.w === (LOOK.weather || 'clear'));
+  for (const b of $('picf').children) b.setAttribute('aria-pressed', b.dataset.f === (LOOK.theme || 'hq'));
   for (const b of $('pico').querySelectorAll('input')) {
     b.checked = LOOK[b.name];
-    b.disabled = Q.level < 3 && b.name !== 'air';
+    b.disabled = Q.level < 3 && !['air', 'tags', 'ambience', 'realtime', 'director'].includes(b.name);
+  }
+  if ($('picbrand').value !== (LOOK.brand || '')) $('picbrand').value = LOOK.brand || '';
+  const brand = (LOOK.brand || '').trim() || 'Agent office';
+  document.querySelector('#side header h2').textContent = brand;
+  sound.ambienceOn = LOOK.ambience !== false;
+  if (room && sim) {
+    const v = LOOK.realtime ? clockTod() : tod;
+    if (LOOK.realtime) $('tod').value = Math.round(v * 100);
+    light(v);
+    room.door?.setBrand?.(brand);
+    scr.brand = brand;
+    scr.theme = gear.theme = LOOK.theme || 'hq';
+    scr.redrawAll(sim);
+    gear.drawWorldClocks?.();
   }
   document.body.classList.toggle('plain', Q.level < 2);
   size();
 }
 const who = new Who(() => sim);
-you = new You({ sim: () => sim, cam, goal, camera, keys, ui, select, who, calm, coarse: matchMedia('(pointer: coarse)').matches, size });
+you = new You({ sim: () => sim, cam, goal, camera, keys, ui, select, who, calm, coarse: matchMedia('(pointer: coarse)').matches, size, sound });
 who.yours = () => you.set.look;
 who.onYou = (id) => {
   you.set.look = id;
@@ -1456,6 +1591,20 @@ $('picq').onclick = (e) => {
   if (!e.target.dataset.q) return;
   LOOK.quality = e.target.dataset.q;
   picked(true);
+};
+$('picw').onclick = (e) => {
+  if (!e.target.dataset.w) return;
+  LOOK.weather = e.target.dataset.w;
+  picked();
+};
+$('picf').onclick = (e) => {
+  if (!e.target.dataset.f) return;
+  LOOK.theme = e.target.dataset.f;
+  picked();
+};
+$('picbrand').oninput = (e) => {
+  LOOK.brand = e.target.value;
+  picked();
 };
 $('pico').onchange = (e) => {
   LOOK[e.target.name] = e.target.checked;

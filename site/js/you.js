@@ -217,7 +217,21 @@ export class You {
     this.eye.x = damp(this.eye.x, h.x, 20, dt);
     this.eye.z = damp(this.eye.z, h.z, 20, dt);
     this.eye.y = damp(this.eye.y, h.y, k, dt);
-    camera.position.copy(this.eye);
+    // subtle natural stride head-bob & soft footsteps on carpet vs oak when walking
+    let bob = 0;
+    if (a.spd > 0.2 && !a.seat) {
+      this._step = (this._step || 0) + dt * a.spd * 2.15;
+      if (!calm) bob = Math.sin(this._step * Math.PI * 2) * 0.015;
+      const stride = Math.floor(this._step);
+      if (stride !== this._lastStep) {
+        this._lastStep = stride;
+        const x = p.pos.x,
+          y = -p.pos.z,
+          carpet = (x > 5.9 && x < 15.9 && y > 0.9 && y < 5.7) || (x < 5.4 && y > 6.0);
+        this.page.sound?.fx('step', p.pos, carpet ? 0.48 : 0.85);
+      }
+    }
+    camera.position.set(this.eye.x, this.eye.y + bob, this.eye.z);
     const c = Math.cos(this.pitch);
     cam.t.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c).add(this.eye);
     camera.lookAt(cam.t);

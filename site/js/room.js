@@ -145,7 +145,7 @@ export async function loadRoom(scene, onBytes, base = '') {
     m.name = e.name;
     m.matrixAutoUpdate = false;
     if (e.grp === 'arch' && e.mat === 'felt') m.material.color.multiplyScalar(0.3);
-    m.castShadow = !M[e.mat]?.emit && e.mat !== 'floor';
+    m.castShadow = !M[e.mat]?.emit && e.mat !== 'floor' && e.name !== 'v__furn__paint' && e.name !== 'v__furn__gloss';
     m.receiveShadow = true;
     if (e.grp === 'ceil') ceil.push(m);
     if (e.mat === 'floor') room.userData.floor = m;
@@ -171,7 +171,8 @@ export async function loadRoom(scene, onBytes, base = '') {
     g.userData.ac = ac;
     for (const [k, ge] of cg) {
       const m = new THREE.Mesh(ge, chairMat(k, ac, tint));
-      m.castShadow = m.receiveShadow = true;
+      m.castShadow = k !== 'steel';
+      m.receiveShadow = true;
       g.add(m);
     }
     scene.add(g);
@@ -185,48 +186,65 @@ export async function loadRoom(scene, onBytes, base = '') {
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       // the buildings are a picture. The sky is calculated, with its real range of brightness and clouds that drift
-      uniforms: { a: { value: cityD }, b: { value: cityN }, m: { value: citySky }, day: { value: 1 }, t: { value: 0 }, disc: { value: 1 }, S: { value: SUN.clone().negate() } },
+      uniforms: { a: { value: cityD }, b: { value: cityN }, m: { value: citySky }, day: { value: 1 }, cloud: { value: 0 }, t: { value: 0 }, disc: { value: 1 }, S: { value: SUN.clone().negate() } },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform sampler2D a,b,m; uniform float day,t,disc; uniform vec3 S;
+      fragmentShader: `varying vec3 d; uniform sampler2D a,b,m; uniform float day,cloud,t,disc; uniform vec3 S;
       float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
       vec3 sky(vec3 n, vec3 dusk){ float e=max(n.y,0.), c=max(dot(n,S),0.);
         vec3 k=mix(vec3(1.55,1.95,2.3),vec3(.2,.56,1.65),pow(min(e*1.25,1.),.52));
-        k+=vec3(1.,.86,.66)*(pow(c,7.)*.6+pow(c,48.)*2.2+pow(c,420.)*7.)+vec3(1.,.9,.75)*smoothstep(.99972,.99986,c)*42.*disc;
+        float sunVis=disc*(1.-smoothstep(.15,.75,cloud));
+        k+=vec3(1.,.86,.66)*(pow(c,7.)*.6+pow(c,48.)*2.2+pow(c,420.)*7.)*(1.-cloud*.75)+vec3(1.,.9,.75)*smoothstep(.99972,.99986,c)*42.*sunVis;
         vec3 w=mix(dusk,k,day);
-        vec2 p=n.xz/(e+.16)*1.15+vec2(t*.0042,t*.0011); float f=fb(p+.35*fb(p*1.9)), v=smoothstep(.47,.74,f)*smoothstep(.015,.16,e), th=smoothstep(.5,.95,fb(p+S.xz*.16));
-        vec3 lit=mix(vec3(3.7,3.65,3.55),vec3(1.5,1.7,2.05),th)+vec3(1.,.85,.62)*pow(c,9.)*(1.-th)*4.5;
-        return mix(w,mix(dusk*1.05+vec3(.05,.035,.04),lit,day),v*mix(.55,.93,day)); }
+        vec2 p=n.xz/(e+.16)*1.15+vec2(t*(.0042+.004*cloud),t*.0011); float f=fb(p+.35*fb(p*1.9));
+        float v=clamp(smoothstep(.47-cloud*.35,.74-cloud*.22,f)+cloud*.45,0.,1.)*smoothstep(.015,.16,e), th=smoothstep(.5,.95,fb(p+S.xz*.16));
+        vec3 lit=mix(vec3(3.7,3.65,3.55),vec3(1.5,1.7,2.05),th)+vec3(1.,.85,.62)*pow(c,9.)*(1.-th)*4.5*(1.-cloud*.85);
+        lit=mix(lit,vec3(1.15,1.22,1.32),cloud*.72);
+        return mix(w,mix(dusk*1.05+vec3(.05,.035,.04),lit,day),v*mix(.55,.95,day)); }
       void main(){ vec3 n=normalize(d);
       vec2 uv=vec2(.5-atan(n.x,n.z)/3.14159265, asin(n.y)/1.57079633+.5);
-      vec3 c=mix(texture2D(b,uv).rgb*1.15, texture2D(a,uv).rgb*3.2, day); float q=smoothstep(.01,.4,texture2D(m,uv).r); if(q>.004) c=mix(c,sky(n,texture2D(b,uv).rgb*1.15),q); gl_FragColor=vec4(c,1.); }`,
+      vec3 c=mix(texture2D(b,uv).rgb*1.15, texture2D(a,uv).rgb*mix(3.2,1.65,cloud), day);
+      c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(.92,.96,1.03),cloud*.45);
+      float q=smoothstep(.01,.4,texture2D(m,uv).r); if(q>.004) c=mix(c,sky(n,texture2D(b,uv).rgb*1.15),q); gl_FragColor=vec4(c,1.); }`,
     }),
   );
   view.position.set(9, 1.7, 1);
   view.frustumCulled = false;
   scene.add(view);
 
-  // glass partitions: reflection only, stronger at a grazing angle, with a faint manifestation band
+  // glass partitions: reflection only, stronger at a grazing angle, with a faint manifestation band and optional window rain
   const gm = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { env: { value: null }, band: { value: 1 }, uEnvPos: U.uEnvPos, uBoxMin: U.uBoxMin, uBoxMax: U.uBoxMax },
+    uniforms: { env: { value: null }, band: { value: 1 }, rain: { value: 0 }, time: { value: 0 }, uEnvPos: U.uEnvPos, uBoxMin: U.uBoxMin, uBoxMax: U.uBoxMax },
     vertexShader:
       'varying vec3 w,n; varying vec2 u; void main(){ u=uv; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; n=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: `varying vec3 w,n; varying vec2 u; uniform samplerCube env; uniform float band; uniform vec3 uEnvPos,uBoxMin,uBoxMax;
+    fragmentShader: `varying vec3 w,n; varying vec2 u; uniform samplerCube env; uniform float band,rain,time; uniform vec3 uEnvPos,uBoxMin,uBoxMax;
+      float rh(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+34.5); return fract(p.x*p.y); }
+      float drops(vec2 p, float t){
+        vec2 g=vec2(115.,16.), q=p*g; float id=floor(q.x), s=rh(vec2(id,7.3));
+        float y=q.y+t*(1.4+s*1.6)+s*19., cy=floor(y), f=fract(y);
+        float x=(fract(q.x)-.5)+sin(y*1.7+s*6.28)*.16;
+        float drop=smoothstep(.19,.03,length(vec2(x,(f-.22)*3.8)));
+        float trail=smoothstep(.09,.01,abs(x))*smoothstep(.22,.82,f)*smoothstep(.98,.55,f)*.45;
+        return (drop+trail)*step(.38,rh(vec2(id,cy)));
+      }
       void main(){ vec3 v=normalize(w-cameraPosition), N=normalize(n); float c=abs(dot(v,N)); vec3 r=reflect(v,N);
         vec3 s=mix(vec3(1e-4),r,step(1e-4,abs(r))), f=max((uBoxMax-w)/s,(uBoxMin-w)/s); vec3 b=w+r*min(min(f.x,f.y),f.z)-uEnvPos;
         float F=.05+.95*pow(1.-c,5.); vec3 e=textureCube(env,b).rgb;
         float bd=band*smoothstep(.0,.004,u.y-.345)*smoothstep(.0,.004,.40-u.y)*step(.35,fract(u.x*60.));
-        float al=clamp(F+.025+bd*.32,0.,1.); gl_FragColor=vec4((e*F+vec3(.75)*bd*.2)/max(al,.001),al); }`,
+        float rn=rain>0.01?rain*(drops(u,time)+drops(u*1.7+vec2(.37,.19),time*.75)*.65):0.;
+        float al=clamp(F+.025+bd*.32+rn*.22,0.,1.); gl_FragColor=vec4((e*F+vec3(.75)*bd*.2+vec3(.88,.93,1.)*rn*.26)/max(al,.001),al); }`,
   });
   const clear = gm.clone();
-  clear.uniforms = { ...gm.uniforms, band: { value: 0 } };
+  clear.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 } };
+  const facade = gm.clone();
+  facade.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 }, time: { value: 0 } };
   const panes = [];
-  const pane = (p, s, rz, band) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s[0], s[1]), band ? gm : clear);
+  const pane = (p, s, rz, band, mat) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s[0], s[1]), mat || (band ? gm : clear));
     m.position.set(p[0], p[2], -p[1]);
     m.rotation.y = rz;
     m.renderOrder = 3;
@@ -234,7 +252,42 @@ export async function loadRoom(scene, onBytes, base = '') {
     panes.push(m);
   };
   json.layout.glass.forEach((g) => pane(g.p, g.s, g.rz, g.band));
-  pane([11.45, 0.01, 1.8], [22.9, 3.4], 0);
+  pane([11.45, 0.01, 1.8], [22.9, 3.4], 0, 0, facade);
+
+  // motorized glare-control solar roller blinds along the 12 south window bays (1 single draw call)
+  const blindMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4044,
+      roughness: 0.92,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+    }),
+    bPos = [],
+    bNrm = [],
+    bIdx = [];
+  for (let i = 0; i < 12; i++) {
+    const x0 = (i + 0.5) * 1.5 - 0.71,
+      x1 = x0 + 1.42,
+      b = i * 4;
+    bPos.push(x0, -2.05, 0, x1, -2.05, 0, x1, 0, 0, x0, 0, 0);
+    bNrm.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+    bIdx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+  bg.setAttribute('normal', new THREE.Float32BufferAttribute(bNrm, 3));
+  bg.setIndex(bIdx);
+  const blinds = new THREE.Mesh(bg, blindMat);
+  blinds.position.set(0, 3.48, -0.118);
+  blinds.scale.y = 0.001;
+  blinds.visible = false;
+  scene.add(blinds);
+  let blindK = 0;
+  const setBlinds = (target, dt) => {
+    blindK += (target - blindK) * (1 - Math.exp(-2.8 * (dt || 0.016)));
+    blinds.visible = blindK > 0.015;
+    if (blinds.visible) blinds.scale.y = Math.max(0.001, blindK);
+  };
 
   // sunlight: real time, so people and chairs cast true shadows through the window frames
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.89, 0.74), 8.5);
@@ -276,5 +329,5 @@ export async function loadRoom(scene, onBytes, base = '') {
   scene.traverse((o) => {
     if (o.isMesh && (o.material.transparent || o.material.alphaTest || o.material.colorWrite === false)) thin.push(o);
   });
-  return { door, thin, json, layout: json.layout, probes, room, ceil, glow, makeChair, sun, view, glass: gm, panes, tex: T };
+  return { door, thin, json, layout: json.layout, probes, room, ceil, glow, makeChair, sun, view, glass: gm, facade, panes, setBlinds, tex: T };
 }

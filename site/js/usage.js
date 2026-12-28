@@ -15,7 +15,7 @@ export const short = (n) =>
         ? `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0)}K`
         : String(Math.round(n));
 const usd = (n) => (n > 0 && n < 0.01 ? 'less than $0.01' : `$${n.toFixed(2)}`),
-  TOOL = { 'claude-code': 'Claude Code', codex: 'Codex' };
+  TOOL = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 const when = (s) => {
   const d = new Date(s * 1000),
     soon = s * 1000 - Date.now() < 20 * 3600e3;
@@ -43,12 +43,18 @@ let now = null,
   period = 'today',
   demo = false;
 
-/** The limits to show in the corner and on the meeting screen: the account closest to its limit. */
-export const nearest = () =>
+const activeLimits = () =>
   (now?.limits || [])
     .map((l) => ({ ...l, windows: l.windows.filter((w) => !w.over) }))
     .filter((l) => l.windows.length)
-    .sort((a, b) => Math.max(...b.windows.map((w) => w.used)) - Math.max(...a.windows.map((w) => w.used)))[0];
+    .sort((a, b) => Math.max(...b.windows.map((w) => w.used)) - Math.max(...a.windows.map((w) => w.used)));
+/** The limit closest to its cap, for the meeting room screen. */
+export const nearest = () => activeLimits()[0];
+/** One summary per connected tool (Claude Code, Antigravity, Codex) for the sidebar corner. */
+const perTool = () => {
+  const seen = new Set();
+  return activeLimits().filter((l) => !seen.has(l.source) && seen.add(l.source));
+};
 export const tokensOf = (id) => now?.agents?.[id];
 const bar = (w) => {
   const i = el('i');
@@ -58,17 +64,23 @@ const bar = (w) => {
 const whose = (l) => (TOOL[l.source] || l.source) + (l.account && l.account !== 'default' ? `, ${l.account}` : '');
 
 function corner() {
-  const l = nearest(),
+  const list = perTool(),
     b = $('use'),
-    all = Object.values(now?.groups || {}).reduce((n, g) => n + g.total.today.in + g.total.today.out + g.total.today.write, 0);
+    all = Object.values(now?.groups || {}).reduce((n, g) => n + g.total.today.in + g.total.today.out + g.total.today.write, 0),
+    showHead = list.length > 1 || (list[0] && list[0].source !== 'claude-code');
   b.replaceChildren(
-    ...(l
-      ? l.windows.slice(0, 2).map((w) => el('span', 'uw', el('b', '', w.name), bar(w), el('em', '', `${Math.round(w.used)}%`)))
+    ...(list.length
+      ? list.flatMap((l) => [
+          ...(showHead ? [el('small', 'uh', whose(l))] : []),
+          ...l.windows.slice(0, 2).map((w) => el('span', 'uw', el('b', '', w.name), bar(w), el('em', '', `${Math.round(w.used)}%`))),
+        ])
       : [el('span', '', all ? `Usage: ${short(all)} tokens today` : 'Usage')]),
   );
   b.setAttribute(
     'aria-label',
-    l ? `Usage. ${l.windows.map((w) => `${w.name}: ${Math.round(w.used)}% used`).join(', ')}` : 'Usage',
+    list.length
+      ? list.map((l) => `${whose(l)}: ${l.windows.map((w) => `${w.name} ${Math.round(w.used)}%`).join(', ')}`).join('. ')
+      : 'Usage',
   );
 }
 const table = (title, rows) =>
@@ -156,15 +168,16 @@ function limits() {
         ),
       ),
     );
-  if (!now.limits.some((l) => l.source === 'claude-code'))
+  if (!now.limits.length)
     s.append(
       el(
         'p',
         'soft',
-        "Claude Code limits aren't available yet. Claude Code gives them after the first answer in a session, and only on a Claude subscription.",
+        "Plan limits aren't available yet. Claude Code gives them after the first answer on a Claude subscription; Antigravity gives them when signed in with agy.",
       ),
     );
   for (const c of [].concat(now.codex || [])) if (c.state === 'error') s.append(el('p', 'soft', `Codex: ${c.message}`));
+  if (now.agy?.state === 'error') s.append(el('p', 'soft', `Antigravity: ${now.agy.message}`));
   return s;
 }
 function lite() {
@@ -257,6 +270,7 @@ export function startUsage(live) {
   };
   if (live) {
     read();
+    setTimeout(read, 2500);
     setInterval(read, 15e3);
   } else now = sample();
   $('use').onclick = () => {

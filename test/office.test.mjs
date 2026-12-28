@@ -16,6 +16,7 @@ import { fromCodex, patched } from '../server/sources/codex.mjs';
 import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
 import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
+import { fromAgyUsage } from '../server/sources/antigravity-account.mjs';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
@@ -1201,4 +1202,38 @@ test('Antigravity: connecting keeps other hooks, and never stands in the way of 
     AGENT_OFFICE_DIR: path.join(d, 'none'),
   }).done;
   assert.deepEqual([r.code, r.out.trim(), r.err], [0, '{}', '']);
+});
+test('Antigravity: quota limits parsed from agy usage --json', async () => {
+  const sample = {
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.82, reset_time: '2026-12-30T13:54:01Z' },
+              { id: 'gemini-5h', window: '5h', remaining_fraction: 0.77, reset_time: '2026-12-28T11:45:12Z' },
+            ],
+          },
+          {
+            name: 'Claude and GPT models',
+            buckets: [
+              { id: '3p-weekly', window: 'weekly', remaining_fraction: 1 },
+              { id: '3p-5h', window: '5h', remaining_fraction: 1 },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const r = fromAgyUsage(sample, 1000);
+  assert.equal(r.state, 'ok');
+  assert.equal(r.groups.length, 2);
+  assert.equal(r.groups[0].group, 'Gemini Models');
+  assert.equal(r.groups[0].windows.five_hour.used, 23);
+  assert.equal(r.groups[0].windows.seven_day.used, 18);
+  assert.equal(r.groups[0].windows.seven_day.resets, Math.floor(Date.parse('2026-12-30T13:54:01Z') / 1000));
+  assert.equal(r.groups[1].windows.five_hour.used, 0);
+  assert.equal(fromAgyUsage({}).state, 'error');
 });

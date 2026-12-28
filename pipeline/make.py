@@ -23,29 +23,31 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEPS = {
-    "textures": lambda q: [["textures.py"]],
-    "model": lambda q: [["model.py"]],
-    "bake": lambda q: [["bake.py", "8" if q else "96"]],
-    "split": lambda q: [["split.py", "8" if q else "128"]],
-    "light": lambda q: [["lightmaps.py", *(["1024", "2"] if q else ["3072", "16"])]],
-    "denoise": lambda q: [["denoise.py"]],
-    "room": lambda q: [["export.py"]],
-    "chair": lambda q: [["chair.py"]],
-    "street": lambda q: [
+    "textures": lambda q, hq, hi: [["textures.py"]],
+    "model": lambda q, hq, hi: [["model.py"]],
+    "bake": lambda q, hq, hi: [["bake.py", "8" if q else ("128" if hq else "96")]],
+    "split": lambda q, hq, hi: [["split.py", "8" if q else ("192" if hq else "128")]],
+    "light": lambda q, hq, hi: [["lightmaps.py", *(["1024", "2"] if q else ["4096" if hi else "3072", "64" if hq else "16"])]],
+    "denoise": lambda q, hq, hi: [["denoise.py"]],
+    "room": lambda q, hq, hi: [["export.py"]],
+    "chair": lambda q, hq, hi: [["chair.py"]],
+    "street": lambda q, hq, hi: [
         ["street.py", "day", "640" if q else "2560"],
         ["street.py", "dusk", "640" if q else "2560"],
         ["street.py", "sky", "640" if q else "2560"],
         ["street_tex.py"],
     ],
-    "people": lambda q: [["people/people.mjs"], ["people/clips.mjs"], ["people/textures.py"]],
+    "people": lambda q, hq, hi: [["people/people.mjs"], ["people/clips.mjs"], ["people/textures.py"]],
 }
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("steps", nargs="+", choices=[*STEPS, "all"], help='steps to run, or "all" for everything except people')
 ap.add_argument("--quick", action="store_true", help="rough light and a small street, to check a change in a few minutes")
+ap.add_argument("--hq", action="store_true", help="high-quality 64-sample light maps for cleaner shadows")
+ap.add_argument("--4k", dest="hi", action="store_true", help="4096x4096 light maps (uses more GPU memory)")
 a = ap.parse_args()
 todo = [s for s in STEPS if s in a.steps or ("all" in a.steps and s != "people")]
 for s in todo:
-    for c in STEPS[s](a.quick):
+    for c in STEPS[s](a.quick, a.hq, a.hi):
         t = time.time()
         print(f'== {s}: {" ".join(c)}', flush=True)
         r = subprocess.run([sys.executable if c[0].endswith(".py") else "node", os.path.join(HERE, c[0]), *c[1:]], cwd=HERE)

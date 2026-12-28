@@ -1,5 +1,5 @@
 // Live pictures: monitors, the task board, the meeting display, the whiteboard and the prints.
-import { nearest } from './usage.js';
+import { nearest, tokensOf, short } from './usage.js';
 import * as THREE from 'three';
 import { patch, cube6 } from './core.js';
 import { STATE } from './sim.js';
@@ -441,19 +441,215 @@ const fit = (c, s, w) => {
   while (s.length > 1 && c.measureText(s + '…').width > w) s = s.slice(0, -1);
   return s + '…';
 };
-function bar(c, text, col) {
-  c.fillStyle = '#12201f';
-  c.fillRect(0, 0, TW, 32);
+const clockStr = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+function bar(c, text, col, right = '') {
+  c.fillStyle = '#11191d';
+  c.fillRect(0, 0, TW, 30);
+  c.fillStyle = '#1e2c31';
+  c.fillRect(0, 29, TW, 1);
   c.fillStyle = col;
   c.beginPath();
-  c.arc(18, 16, 6, 0, 7);
+  c.arc(16, 15, 5.5, 0, 7);
   c.fill();
-  F(c, 17, 600);
+  const rw = right ? Math.min(160, c.measureText(right).width + 18) : 0;
+  F(c, 15, 600);
   c.fillStyle = '#eef4f2';
-  c.fillText(fit(c, text, TW - 50), 34, 22);
+  c.fillText(fit(c, text, TW - 44 - rw), 30, 20);
+  if (right) {
+    mono(c, 11);
+    c.fillStyle = '#8aa3a0';
+    c.textAlign = 'right';
+    c.fillText(fit(c, right, 150), TW - 12, 19);
+    c.textAlign = 'left';
+  }
 }
-function real(c, t, k, a, second, own) {
+function foot(c, left, mid = '', right = '', err = false) {
+  c.fillStyle = '#0e1619';
+  c.fillRect(0, TH - 24, TW, 24);
+  c.fillStyle = '#1e2c31';
+  c.fillRect(0, TH - 24, TW, 1);
+  mono(c, 11);
+  c.fillStyle = '#89a39f';
+  c.fillText(fit(c, left, 210), 12, TH - 8);
+  if (mid) {
+    c.fillStyle = err ? '#e57b68' : '#7ac9a6';
+    c.fillText(fit(c, mid, 160), 232, TH - 8);
+  }
+  if (right) {
+    c.fillStyle = '#9bb0ad';
+    c.textAlign = 'right';
+    c.fillText(fit(c, right, 130), TW - 12, TH - 8);
+    c.textAlign = 'left';
+  }
+}
+function telemetry(c, a) {
+  const d = a.d,
+    used = tokensOf(d.id),
+    col = STATE[a.state][1];
+  c.fillStyle = '#0f1619';
+  c.fillRect(0, 0, TW, TH);
+  bar(c, d.project || d.name, col, d.model || '');
+  // KPI strip from real feed numbers
+  const cards = [
+    ['STEPS', String(d.tools || 0), '#eef4f2'],
+    ['ERRORS', String(d.errors || 0), d.errors ? '#e57b68' : '#85cba8'],
+    ['TOKENS', used ? `${short(used.in + used.write + used.out)}` : '—', '#8ec5e8'],
+  ];
+  cards.forEach(([lbl, val, vc], i) => {
+    const x = 14 + i * 164;
+    c.fillStyle = '#162126';
+    c.beginPath();
+    c.roundRect(x, 40, 154, 52, 6);
+    c.fill();
+    mono(c, 10);
+    c.fillStyle = '#758b8e';
+    c.fillText(lbl, x + 10, 56);
+    F(c, 20, 600);
+    c.fillStyle = vc;
+    c.fillText(val, x + 10, 81);
+  });
+  // recent real activity log
+  mono(c, 10);
+  c.fillStyle = '#6f8588';
+  c.fillText('ACTIVITY LOG', 16, 112);
+  c.fillStyle = '#1d2b30';
+  c.fillRect(14, 118, TW - 28, 1);
+  const logs = (d.log || []).slice(0, 7);
+  mono(c, 11.5);
+  logs.forEach((l, i) => {
+    const y = 136 + i * 21;
+    c.fillStyle = i ? '#51676a' : col;
+    c.beginPath();
+    c.arc(20, y - 4, 3, 0, 7);
+    c.fill();
+    c.fillStyle = i ? '#a5b7b9' : '#eef4f2';
+    c.fillText(fit(c, l.text, TW - 46), 30, y);
+  });
+  foot(c, d.name, d.tasks ? `${d.done}/${d.tasks} tasks` : STATE[a.state][0], clockStr(), !!d.errors);
+}
+function demoTelemetry(c, a) {
+  const col = STATE[a.state][1];
+  c.fillStyle = '#0f1619';
+  c.fillRect(0, 0, TW, TH);
+  bar(c, `${a.name} · ${a.role}`, col, `${Math.round(a.prog * 100)}%`);
+  c.fillStyle = '#162126';
+  c.beginPath();
+  c.roundRect(14, 40, TW - 28, 56, 6);
+  c.fill();
+  mono(c, 10);
+  c.fillStyle = '#758b8e';
+  c.fillText('ACTIVE TASK', 24, 56);
+  F(c, 15, 600);
+  c.fillStyle = '#eef4f2';
+  c.fillText(fit(c, a.task, TW - 52), 24, 76);
+  c.fillStyle = '#24353a';
+  c.fillRect(24, 84, TW - 52, 4);
+  c.fillStyle = col;
+  c.fillRect(24, 84, (TW - 52) * Math.min(1, a.prog), 4);
+  mono(c, 10);
+  c.fillStyle = '#6f8588';
+  c.fillText('RECENT EVENTS', 16, 115);
+  c.fillStyle = '#1d2b30';
+  c.fillRect(14, 121, TW - 28, 1);
+  mono(c, 11.5);
+  (a.log || []).slice(0, 7).forEach((l, i) => {
+    const y = 139 + i * 21;
+    c.fillStyle = i ? '#51676a' : col;
+    c.beginPath();
+    c.arc(20, y - 4, 3, 0, 7);
+    c.fill();
+    c.fillStyle = i ? '#a5b7b9' : '#eef4f2';
+    c.fillText(fit(c, l.text, TW - 46), 30, y);
+  });
+  foot(c, a.doing, STATE[a.state][0], clockStr());
+}
+function nocDash(c, t, k, title = 'CLUSTER TELEMETRY') {
+  c.fillStyle = '#080e13';
+  c.fillRect(0, 0, TW, TH);
+  c.fillStyle = '#0f1922';
+  c.fillRect(0, 0, TW, 30);
+  mono(c, 11);
+  c.fillStyle = '#56c7e8';
+  c.fillText(fit(c, title, 280), 14, 19);
+  c.fillStyle = '#38c98e';
+  c.textAlign = 'right';
+  c.fillText('NOMINAL · 99.98%', TW - 14, 19);
+  c.textAlign = 'left';
+  // live metric grid
+  c.strokeStyle = 'rgba(72,140,175,.16)';
+  c.beginPath();
+  for (let y = 52; y <= 172; y += 30) (c.moveTo(14, y), c.lineTo(TW - 14, y));
+  for (let x = 14; x < TW - 14; x += 48) (c.moveTo(x, 44), c.lineTo(x, 180));
+  c.stroke();
+  [['#38d49a', 1.4, 0], ['#55b8f0', 0.9, 2.2]].forEach(([col, spd, ph]) => {
+    c.strokeStyle = col;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const x = 14 + (i * (TW - 28)) / 60,
+        y = 120 - Math.sin(i * 0.24 + t * spd + k + ph) * 26 - Math.cos(i * 0.11 + t * 0.7 + ph) * 16;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.stroke();
+  });
+  c.lineWidth = 1;
+  // service status tiles
+  const svcs = ['API-GW', 'QUEUE', 'AUTH', 'RUNNER'];
+  svcs.forEach((s, i) => {
+    const x = 14 + i * 122;
+    c.fillStyle = '#0f1a22';
+    c.fillRect(x, 194, 114, 72);
+    c.fillStyle = i === 1 && Math.floor(t + k) % 9 === 0 ? '#f0a63a' : '#2fd48c';
+    c.fillRect(x, 194, 114, 3);
+    mono(c, 11);
+    c.fillStyle = '#7e99a8';
+    c.fillText(s, x + 10, 214);
+    F(c, 18, 600);
+    c.fillStyle = '#e6f0f5';
+    c.fillText(`${Math.round(18 + ((i * 19 + k * 7) % 65) + Math.sin(t + i) * 4)} ms`, x + 10, 248);
+  });
+}
+function labDash(c, t, k) {
+  c.fillStyle = '#0b1518';
+  c.fillRect(0, 0, TW, TH);
+  c.fillStyle = '#122227';
+  c.fillRect(0, 0, TW, 30);
+  mono(c, 11);
+  c.fillStyle = '#63d2c2';
+  c.fillText('BENCH TELEMETRY · 20 kHz', 14, 19);
+  c.fillStyle = '#9db7ba';
+  c.textAlign = 'right';
+  c.fillText('24.1 V · 1.8 A', TW - 14, 19);
+  c.textAlign = 'left';
+  c.strokeStyle = 'rgba(99,210,194,.14)';
+  c.beginPath();
+  for (let y = 50; y <= 210; y += 40) (c.moveTo(14, y), c.lineTo(TW - 14, y));
+  c.stroke();
+  [['#63d2c2', 1.9, 0], ['#f0c445', 3.1, 1.4]].forEach(([col, f, ph]) => {
+    c.strokeStyle = col;
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const x = 14 + (i * (TW - 28)) / 80,
+        y = 130 - Math.sin(i * 0.32 * f + t * 2.5 + k + ph) * 44 * (0.6 + 0.4 * Math.sin(i * 0.08 + ph));
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.stroke();
+  });
+  c.lineWidth = 1;
+  mono(c, 12);
+  c.fillStyle = '#8eb0b3';
+  c.fillText(`TEMP ${(38.2 + Math.sin(t * 0.4 + k) * 0.8).toFixed(1)} °C   PWM 64%   CAN0 OK`, 16, 252);
+}
+function real(c, t, k, a, second, own, th = 'hq') {
   if (!a) {
+    if (th === 'noc') {
+      nocDash(c, t * 0.5, k, 'STANDBY NODE');
+      return;
+    }
     c.fillStyle = '#050606';
     c.fillRect(0, 0, TW, TH);
     return;
@@ -461,28 +657,62 @@ function real(c, t, k, a, second, own) {
   const d = a.d,
     on = d.state === 'work';
   if (second) {
-    if (on && own) return own(c, t * 0.4, k);
-    on && d.kind === 'edit' ? page(c, t * 0.2, k) : on ? code(c, t * 0.12, k) : calm(c, t, k);
-    return;
+    if (on && own) {
+      own(c, t * 0.4, k);
+      bar(c, d.project || d.name, STATE[a.state][1], d.model || '');
+      return;
+    }
+    if (th === 'noc' && on) return nocDash(c, t, k, d.project || d.name);
+    if (th === 'lab' && on) return labDash(c, t, k);
+    if (on || d.state === 'think' || d.state === 'need' || d.state === 'failed') return telemetry(c, a);
+    return calm(c, t, k);
   }
   if (d.state === 'need') {
-    c.fillStyle = '#3a2308';
+    c.fillStyle = '#1f1508';
     c.fillRect(0, 0, TW, TH);
-    F(c, 44, 600);
+    c.strokeStyle = '#f09a2e';
+    c.lineWidth = 4;
+    c.strokeRect(8, 8, TW - 16, TH - 16);
+    c.lineWidth = 1;
+    bar(c, d.project || d.name, '#ffb45c', d.model || '');
+    F(c, 38, 600);
     c.fillStyle = '#ffb45c';
-    c.fillText('Needs you', 30, 150);
-    F(c, 21, 500);
-    c.fillStyle = '#f3dcc0';
-    c.fillText(fit(c, d.text, TW - 60), 30, 188);
+    c.fillText('Needs your input', 28, 128);
+    F(c, 19, 500);
+    c.fillStyle = '#f5e1c8';
+    c.fillText(fit(c, d.text, TW - 56), 28, 166);
+    if (d.log?.length) {
+      mono(c, 12);
+      c.fillStyle = '#b99974';
+      c.fillText(fit(c, `Last: ${d.log[0].text}`, TW - 56), 28, 214);
+    }
+    foot(c, d.name, `${d.tools || 0} steps`, clockStr(), !!d.errors);
     return;
   }
   if (!on && d.state !== 'think') return calm(c, t, k, d.name, d.text);
-  (({ edit: own, run: shell, read: page, web: page, plan: page, delegate: page, other: shell })[d.kind] || own || code)(
+  const drawFn =
+    th === 'noc'
+      ? d.kind === 'run'
+        ? shell
+        : d.kind === 'edit'
+          ? code
+          : (cc, tt, kk) => nocDash(cc, tt, kk, d.project || d.name)
+      : th === 'lab' && !own
+        ? d.kind === 'run'
+          ? shell
+          : d.kind === 'edit'
+            ? firmware
+            : labDash
+        : ({ edit: own, run: shell, read: page, web: page, plan: page, delegate: page, other: shell })[d.kind] || own || code;
+  drawFn(c, on ? t : t * 0.05, k);
+  bar(c, d.text || d.name, STATE[a.state][1], d.model || d.project || '');
+  foot(
     c,
-    on ? t : t * 0.05,
-    k,
+    d.project || d.name,
+    d.errors ? `${d.tools || 0} steps · ${d.errors} err` : `${d.tools || 0} steps`,
+    d.tasks ? `${d.done}/${d.tasks} done` : clockStr(),
+    !!d.errors,
   );
-  bar(c, d.text, STATE[a.state][1]);
 }
 
 export class Screens {
@@ -656,19 +886,47 @@ export class Screens {
     c.beginPath();
     c.rect(0, 0, TW, TH);
     c.clip();
-    const s = this.live?.seats[d].who;
+    const s = this.live?.seats[d].who,
+      th = this.theme || 'hq';
     if (s?.pc && s.off && s.seat === this.live.seats[d]) funDesk(c, s.pc, this.live.fun.clock - s.pc.t0, m > 0, this.live.fun);
-    else
-    this.live
-      ? real(
-          c,
-          this.t + d * 13,
-          d * 2 + m + 1,
-          this.live.agents.find((a) => a.home === this.live.seats[d] && (a.seat === a.home || a.state !== 'rest')),
-          m > 0,
-          own,
-        )
-      : (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
+    else if (this.live)
+      real(
+        c,
+        this.t + d * 13,
+        d * 2 + m + 1,
+        this.live.agents.find((a) => a.home === this.live.seats[d] && (a.seat === a.home || a.state !== 'rest')),
+        m > 0,
+        own,
+        th,
+      );
+    else {
+      const a = this.sim?.agents.find((x) => x.desk === d);
+      if (th === 'noc') {
+        if (m > 0 && a) demoTelemetry(c, a);
+        else {
+          (d % 2 === 0 ? nocDash : term)(c, this.t + d * 13, d * 2 + m + 1, a ? `${a.role} · ${a.name}` : 'NOC NODE');
+          if (a) {
+            bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
+            foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
+          }
+        }
+      } else if (th === 'lab') {
+        if (own) own(c, this.t + d * 13, d * 2 + m + 1);
+        else if (m > 0 && a) demoTelemetry(c, a);
+        else (d % 2 === 0 ? labDash : firmware)(c, this.t + d * 13, d * 2 + m + 1);
+        if (a && !m) {
+          bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
+          foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
+        }
+      } else if (a && m > 0 && !own) demoTelemetry(c, a);
+      else {
+        (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
+        if (a && !m) {
+          bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
+          foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
+        }
+      }
+    }
     c.restore();
   }
   // every number and name on these two comes from the feed
@@ -681,12 +939,45 @@ export class Screens {
     const c = this.board.c,
       W = 1420,
       H = 800,
-      all = sim.stats.agents;
-    c.fillStyle = '#10201f';
+      all = sim.stats.agents,
+      steps = all.reduce((n, a) => n + (a.tools || 0), 0),
+      errs = all.reduce((n, a) => n + (a.errors || 0), 0),
+      need = all.filter((a) => a.state === 'need').length,
+      th = this.theme || 'hq';
+    c.fillStyle = th === 'noc' ? '#080d11' : th === 'lab' ? '#0d171a' : '#0e1a1c';
     c.fillRect(0, 0, W, H);
-    F(c, 38, 600);
+    c.fillStyle = th === 'noc' ? '#101920' : th === 'lab' ? '#142328' : '#152528';
+    c.fillRect(0, 0, W, 86);
+    c.fillStyle = th === 'noc' && (need || errs) ? '#d98218' : '#22383c';
+    c.fillRect(0, 86, W, 2);
+    if (th === 'noc' && need) {
+      c.strokeStyle = 'rgba(240,154,46,.55)';
+      c.lineWidth = 6;
+      c.strokeRect(3, 3, W - 6, H - 6);
+      c.lineWidth = 1;
+    }
+    F(c, 34, 600);
     c.fillStyle = '#eef4f2';
-    c.fillText('Right now', 44, 66);
+    const bName = this.brand && this.brand !== 'Agent office' ? `${this.brand} · ` : '';
+    c.fillText(
+      bName + (th === 'noc' ? 'Operations NOC' : th === 'lab' ? 'Robotics & R&D' : bName ? 'Board' : 'Operations board'),
+      44,
+      54,
+    );
+    mono(c, 19);
+    c.fillStyle = '#89a5a2';
+    const utc = new Date().toISOString().slice(11, 16);
+    c.fillText(
+      th === 'noc'
+        ? `${all.length} active · ${need} waiting · ${steps} steps · ${errs} err`
+        : `${all.length} active  ·  ${steps} steps  ·  ${errs} errors`,
+      360,
+      52,
+    );
+    c.fillStyle = '#dbe6e3';
+    c.textAlign = 'right';
+    c.fillText(th === 'noc' ? `LOCAL ${clockStr()}  ·  UTC ${utc}` : clockStr(), W - 44, 52);
+    c.textAlign = 'left';
     [
       ['Needs you', (a) => a.state === 'need', '#e07b00'],
       ['Working', (a) => ['work', 'think', 'quiet'].includes(a.state), '#2fa37d'],
@@ -697,32 +988,50 @@ export class Screens {
         max = l.length > 7 ? 6 : 7;
       F(c, 22, 600);
       c.fillStyle = col;
-      c.fillRect(x, 100, 420, 5);
+      c.fillRect(x, 108, 420, 4);
       c.fillStyle = '#dbe6e3';
-      c.fillText(l.length ? `${t} (${l.length})` : t, x, 140);
+      c.fillText(l.length ? `${t} (${l.length})` : t, x, 146);
       l.slice(0, max).forEach((a, j) => {
-        const y = 162 + j * 88;
-        c.fillStyle = '#1b302e';
+        const y = 166 + j * 86;
+        c.fillStyle = '#162629';
         c.beginPath();
-        c.roundRect(x, y, 420, 76, 10);
+        c.roundRect(x, y, 420, 74, 8);
         c.fill();
-        if (a.parent) {
-          c.fillStyle = col;
-          c.fillRect(x, y + 14, 4, 48);
-        }
+        c.fillStyle = col;
+        c.fillRect(x, y + (a.parent ? 14 : 0), 4, a.parent ? 46 : 74);
         F(c, 20, 600);
         c.fillStyle = '#f0f5f3';
-        c.fillText(fit(c, a.name, 380), x + 18, y + 31);
-        F(c, 17, 400);
+        c.fillText(fit(c, a.name, 260), x + 18, y + 30);
+        if (a.model || a.tools) {
+          mono(c, 13);
+          c.fillStyle = '#7f9996';
+          c.textAlign = 'right';
+          c.fillText(fit(c, a.model || `${a.tools} steps`, 125), x + 404, y + 29);
+          c.textAlign = 'left';
+        }
+        F(c, 16, 400);
         c.fillStyle = '#9fb5b1';
-        c.fillText(fit(c, a.text, 384), x + 18, y + 57);
+        c.fillText(fit(c, a.text, 384), x + 18, y + 56);
       });
       if (l.length > max) {
         F(c, 19, 500);
         c.fillStyle = '#9fb5b1';
-        c.fillText(`and ${l.length - max} more`, x + 4, 162 + max * 88 + 34);
+        c.fillText(`and ${l.length - max} more`, x + 4, 166 + max * 86 + 34);
       }
     });
+    // company-wide live event ticker along the bottom edge
+    c.fillStyle = th === 'noc' ? '#0c151c' : '#122124';
+    c.fillRect(0, H - 44, W, 44);
+    c.fillStyle = '#22383c';
+    c.fillRect(0, H - 44, W, 1);
+    const evs = all
+      .filter((a) => a.text)
+      .slice(0, 5)
+      .map((a) => `${a.name}: ${a.text}`)
+      .join('   ·   ');
+    mono(c, 15);
+    c.fillStyle = '#89a9a8';
+    c.fillText(fit(c, evs ? `LIVE FEED  |  ${evs}` : 'LIVE FEED  |  Standing by for sessions', W - 88), 44, H - 17);
     this.board.t.needsUpdate = true;
   }
   liveMeet(sim) {
@@ -738,19 +1047,25 @@ export class Screens {
       this.meet.t.needsUpdate = true;
       return;
     }
-    c.fillStyle = '#f7f7f4';
+    const th = this.theme || 'hq',
+      dark = th !== 'hq';
+    c.fillStyle = th === 'noc' ? '#080e13' : th === 'lab' ? '#0e191c' : '#f7f7f4';
     c.fillRect(0, 0, W, H);
-    c.fillStyle = '#12433e';
+    c.fillStyle = th === 'noc' ? '#2c7fb8' : th === 'lab' ? '#2c9e8d' : '#12433e';
     c.fillRect(0, 0, 26, H);
     F(c, 52, 600);
-    c.fillStyle = '#16211f';
-    c.fillText(all.length ? 'Everyone in the office' : 'Nobody is here yet', 80, 110);
+    c.fillStyle = dark ? '#eef4f6' : '#16211f';
+    c.fillText(
+      all.length ? (th === 'noc' ? 'Live NOC Overview' : th === 'lab' ? 'R&D Floor Status' : 'Everyone in the office') : 'Nobody is here yet',
+      80,
+      110,
+    );
     if (!all.length) {
       this.meet.t.needsUpdate = true;
       return;
     }
     F(c, 25, 500);
-    c.fillStyle = '#5c6a67';
+    c.fillStyle = dark ? '#8ba5b0' : '#5c6a67';
     c.fillText(
       `${sum('tools')} steps taken, ${sum('errors')} failed, by ${all.filter((a) => !a.parent).length} sessions and ${all.filter((a) => a.parent).length} helpers`,
       82,
@@ -761,13 +1076,13 @@ export class Screens {
     near?.windows.slice(0, 2).forEach((w, i) => {
       const y = 566 + i * 62;
       F(c, 24, 500);
-      c.fillStyle = '#5c6a67';
+      c.fillStyle = dark ? '#8ba5b0' : '#5c6a67';
       c.fillText(`${w.name === 'Week' ? 'Weekly' : w.name === '5 hours' ? '5-hour' : 'Spend'} limit`, 82, y);
-      c.fillStyle = '#dfe4e1';
+      c.fillStyle = dark ? '#1a2a32' : '#dfe4e1';
       c.fillRect(260, y - 17, 760, 18);
-      c.fillStyle = w.used >= 90 ? '#c96a00' : '#12433e';
+      c.fillStyle = w.used >= 90 ? '#e08a1d' : th === 'noc' ? '#45b2e6' : '#25a38e';
       c.fillRect(260, y - 17, 7.6 * w.used, 18);
-      c.fillStyle = '#2b3836';
+      c.fillStyle = dark ? '#dce8ec' : '#2b3836';
       c.fillText(`${Math.round(w.used)}% used`, 1044, y);
     });
     for (const a of all) by[a.project || 'No folder'] = (by[a.project || 'No folder'] || 0) + a.tools;
@@ -778,12 +1093,12 @@ export class Screens {
     rows.forEach(([n, v], i) => {
       const y = 238 + i * 92;
       F(c, 28, 500);
-      c.fillStyle = '#2b3836';
+      c.fillStyle = dark ? '#e4eff2' : '#2b3836';
       c.fillText(fit(c, n, 860), 82, y);
       c.fillText(String(v), 1090, y + 32);
-      c.fillStyle = '#dfe4e1';
+      c.fillStyle = dark ? '#1a2a32' : '#dfe4e1';
       c.fillRect(82, y + 14, 980, 20);
-      c.fillStyle = '#1b7f72';
+      c.fillStyle = th === 'noc' ? '#38b5e6' : '#1b9986';
       c.fillRect(82, y + 14, (980 * v) / mx, 20);
     });
     this.meet.t.needsUpdate = true;
@@ -792,15 +1107,33 @@ export class Screens {
     if (this.live) return this.liveBoard(sim);
     const c = this.board.c,
       W = 1420,
-      H = 800;
-    c.fillStyle = '#10201f';
+      H = 800,
+      th = this.theme || 'hq',
+      need = sim.agents.filter((a) => a.state === 'need' || a.q).length;
+    c.fillStyle = th === 'noc' ? '#080d11' : th === 'lab' ? '#0d171a' : '#0e1a1c';
     c.fillRect(0, 0, W, H);
-    F(c, 38, 600);
+    c.fillStyle = th === 'noc' ? '#101920' : th === 'lab' ? '#142328' : '#152528';
+    c.fillRect(0, 0, W, 86);
+    c.fillStyle = th === 'noc' && need ? '#d98218' : '#22383c';
+    c.fillRect(0, 86, W, 2);
+    if (th === 'noc' && need) {
+      c.strokeStyle = 'rgba(240,154,46,.55)';
+      c.lineWidth = 6;
+      c.strokeRect(3, 3, W - 6, H - 6);
+      c.lineWidth = 1;
+    }
+    F(c, 34, 600);
     c.fillStyle = '#eef4f2';
-    c.fillText('Today', 44, 66);
-    F(c, 20, 500);
-    c.fillStyle = '#8fa8a4';
-    c.fillText('Sample data', 170, 64);
+    const bName = this.brand && this.brand !== 'Agent office' ? `${this.brand} · ` : '';
+    c.fillText(bName + (th === 'noc' ? 'Operations NOC' : th === 'lab' ? 'Robotics & R&D' : 'Today'), 44, 54);
+    mono(c, 18);
+    c.fillStyle = '#89a5a2';
+    c.fillText('Sample data', th === 'hq' ? 170 : 340, 52);
+    c.fillStyle = '#dbe6e3';
+    c.textAlign = 'right';
+    const utc = new Date().toISOString().slice(11, 16);
+    c.fillText(th === 'noc' ? `LOCAL ${clockStr()}  ·  UTC ${utc}` : clockStr(), W - 44, 52);
+    c.textAlign = 'left';
     const cols = [
       ['Needs you', (a) => a.state === 'need', '#e07b00'],
       ['Working', (a) => ['work', 'think', 'walk'].includes(a.state), '#2fa37d'],
@@ -810,30 +1143,43 @@ export class Screens {
       const x = 44 + i * 450;
       F(c, 22, 600);
       c.fillStyle = col;
-      c.fillRect(x, 100, 420, 5);
+      c.fillRect(x, 108, 420, 4);
       c.fillStyle = '#dbe6e3';
-      c.fillText(t, x, 140);
+      c.fillText(t, x, 146);
       sim.agents
         .filter(f)
         .slice(0, 7)
         .forEach((a, j) => {
-          const y = 162 + j * 88;
-          c.fillStyle = '#1b302e';
+          const y = 166 + j * 86;
+          c.fillStyle = '#162629';
           c.beginPath();
-          c.roundRect(x, y, 420, 76, 10);
+          c.roundRect(x, y, 420, 74, 8);
           c.fill();
+          c.fillStyle = col;
+          c.fillRect(x, y, 4, 74);
           F(c, 20, 600);
           c.fillStyle = '#f0f5f3';
-          c.fillText(a.name, x + 18, y + 31);
-          F(c, 17, 400);
+          c.fillText(`${a.name} · ${a.role}`, x + 18, y + 30, 240);
+          F(c, 16, 400);
           c.fillStyle = '#9fb5b1';
-          c.fillText(a.task, x + 18, y + 57, 384);
-          c.fillStyle = '#2b4542';
-          c.fillRect(x + 270, y + 22, 130, 6);
+          c.fillText(a.task, x + 18, y + 56, 384);
+          c.fillStyle = '#24383b';
+          c.fillRect(x + 270, y + 21, 130, 6);
           c.fillStyle = col;
-          c.fillRect(x + 270, y + 22, 130 * a.prog, 6);
+          c.fillRect(x + 270, y + 21, 130 * a.prog, 6);
         });
     });
+    c.fillStyle = th === 'noc' ? '#0c151c' : '#122124';
+    c.fillRect(0, H - 44, W, 44);
+    c.fillStyle = '#22383c';
+    c.fillRect(0, H - 44, W, 1);
+    const feed = sim.agents
+      .slice(0, 5)
+      .map((a) => `${a.name} (${a.role}): ${a.doing}`)
+      .join('   ·   ');
+    mono(c, 15);
+    c.fillStyle = '#89a9a8';
+    c.fillText(fit(c, `ACTIVITY  |  ${feed}`, W - 88), 44, H - 17);
     this.board.t.needsUpdate = true;
   }
   drawMeet(sim) {
@@ -841,34 +1187,47 @@ export class Screens {
     const c = this.meet.c,
       t = this.t,
       W = 1280,
-      H = 720;
-    c.fillStyle = '#f7f7f4';
+      H = 720,
+      th = this.theme || 'hq',
+      dark = th !== 'hq';
+    c.fillStyle = th === 'noc' ? '#080e13' : th === 'lab' ? '#0e191c' : '#f7f7f4';
     c.fillRect(0, 0, W, H);
-    c.fillStyle = '#12433e';
+    c.fillStyle = th === 'noc' ? '#2c7fb8' : th === 'lab' ? '#2c9e8d' : '#12433e';
     c.fillRect(0, 0, 26, H);
     F(c, 52, 600);
-    c.fillStyle = '#16211f';
-    c.fillText(sim.topic || 'Release 2.4 plan', 80, 110);
+    c.fillStyle = dark ? '#eef4f6' : '#16211f';
+    c.fillText(th === 'noc' ? '24/7 Operations Telemetry' : th === 'lab' ? 'Robotics & Lab Bench' : sim.topic || 'Release 2.4 plan', 80, 110);
     F(c, 24, 500);
-    c.fillStyle = '#7d8a87';
-    c.fillText('Sample slide', 82, 152);
-    const rows = [
-      ['Queue retries', 0.92],
-      ['Settings screen', 0.64],
-      ['Billing tests', 0.78],
-      ['Docs', 0.41],
-    ];
+    c.fillStyle = dark ? '#8ba5b0' : '#7d8a87';
+    c.fillText(th === 'noc' ? `LOCAL ${clockStr()} · UTC ${new Date().toISOString().slice(11, 16)} · Sample` : 'Sample slide', 82, 152);
+    const fleet = th === 'lab' ? this.gear?.source?.read()?.robots : null;
+    const rows =
+      fleet && fleet.length
+        ? fleet.slice(0, 4).map((r) => [`${r.name} (${r.job || 'ready'})`, r.battery ?? 0.5])
+        : th === 'noc'
+          ? [
+              ['API Gateway SLO', 0.99],
+              ['Worker Queue Health', 0.94],
+              ['Auth Latency Budget', 0.86],
+              ['CI Pipeline Pass Rate', 0.91],
+            ]
+          : [
+              ['Queue retries', 0.92],
+              ['Settings screen', 0.64],
+              ['Billing tests', 0.78],
+              ['Docs', 0.41],
+            ];
     rows.forEach(([n, v], i) => {
       const y = 226 + i * 104;
       F(c, 28, 500);
-      c.fillStyle = '#2b3836';
-      c.fillText(n, 82, y);
-      c.fillStyle = '#dfe4e1';
+      c.fillStyle = dark ? '#e4eff2' : '#2b3836';
+      c.fillText(fit(c, n, 560), 82, y);
+      c.fillStyle = dark ? '#1a2a32' : '#dfe4e1';
       c.fillRect(82, y + 18, 560, 20);
-      c.fillStyle = i === 3 ? '#e07b00' : '#1b7f72';
+      c.fillStyle = i === 3 && th === 'hq' ? '#e07b00' : th === 'noc' ? '#38b5e6' : '#1b9986';
       c.fillRect(82, y + 18, 560 * Math.min(1, v + Math.sin(t * 0.1) * 0.01), 20);
     });
-    c.strokeStyle = '#1b7f72';
+    c.strokeStyle = th === 'noc' ? '#38d49a' : '#1b9986';
     c.lineWidth = 7;
     c.beginPath();
     for (let i = 0; i <= 40; i++) {
@@ -876,9 +1235,107 @@ export class Screens {
       i ? c.lineTo(740 + i * 11.5, y) : c.moveTo(740, y);
     }
     c.stroke();
-    c.fillStyle = '#aeb8b5';
+    c.fillStyle = dark ? '#2a3c44' : '#aeb8b5';
     c.fillRect(736, 600, 470, 3);
     this.meet.t.needsUpdate = true;
+  }
+  drawWhite(sim) {
+    const items = this.live
+        ? (sim.stats?.agents || []).slice(0, 6).map((a) => ({
+            id: a.id,
+            parent: a.parent,
+            title: a.project || a.name,
+            sub: a.text || a.state,
+            state: a.state,
+          }))
+        : sim.agents
+            .filter((a) => !a.off)
+            .slice(0, 6)
+            .map((a) => ({ id: a.name, parent: null, title: `${a.role} · ${a.name}`, sub: a.task, state: a.state })),
+      key = items.map((x) => `${x.id}:${x.title}:${x.sub}:${x.state}`).join('|');
+    if (key === this.whiteKey) return;
+    this.whiteKey = key;
+    if (!items.length) {
+      this.sketch(this.white.c);
+      this.white.t.needsUpdate = true;
+      return;
+    }
+    const c = this.white.c,
+      r = rnd(key.length * 17 + 13);
+    c.fillStyle = '#f2f2ef';
+    c.fillRect(0, 0, 1170, 595);
+    // subtle dry-erase ghost smudges for lived-in realism
+    c.fillStyle = 'rgba(40,60,72,.035)';
+    c.fillRect(62, 56, 360, 120);
+    c.fillRect(680, 340, 320, 130);
+    c.lineCap = 'round';
+    const j = () => (r() - 0.5) * 2.4,
+      line = (p, col, w = 3.5) => {
+        c.strokeStyle = col;
+        c.lineWidth = w;
+        c.beginPath();
+        p.forEach(([x, y], i) => (i ? c.lineTo(x + j(), y + j()) : c.moveTo(x, y)));
+        c.stroke();
+      },
+      box = (x, y, w, h, col) =>
+        line(
+          [
+            [x, y],
+            [x + w, y],
+            [x + w, y + h],
+            [x, y + h],
+            [x, y - 2],
+          ],
+          col,
+        );
+    F(c, 30, 600);
+    c.fillStyle = '#20282c';
+    c.fillText(this.live ? 'Active architecture & sessions' : 'Sprint architecture (sample)', 58, 66);
+    line([[56, 80], [490, 82]], '#1d4f9e', 3);
+    const slots = [
+        [64, 118],
+        [436, 112],
+        [808, 122],
+        [68, 348],
+        [442, 342],
+        [812, 352],
+      ],
+      pos = new Map();
+    items.forEach((it, i) => {
+      const [x, y] = slots[i];
+      pos.set(it.id, [x + 150, y + 72]);
+      const col = it.state === 'need' ? '#b85a14' : it.parent ? '#1d4f9e' : '#22282c';
+      box(x, y, 306, 146, col);
+      F(c, 22, 600);
+      c.fillStyle = col;
+      c.fillText(fit(c, it.title, 272), x + 18, y + 40);
+      line([[x + 18, y + 52], [x + 250, y + 53]], 'rgba(34,40,44,.22)', 2);
+      F(c, 18, 400);
+      c.fillStyle = '#334044';
+      c.fillText(fit(c, it.sub, 272), x + 18, y + 88);
+      mono(c, 15);
+      c.fillStyle = it.state === 'need' ? '#b85a14' : '#1b7248';
+      c.fillText(`• ${it.state}`, x + 18, y + 122);
+    });
+    // hand-drawn dependency arrows (helper -> parent, or sequential pipeline flow)
+    let drew = false;
+    items.forEach((it, i) => {
+      const to = it.parent && pos.get(it.parent);
+      if (to) {
+        const from = pos.get(it.id);
+        line([from, to], '#b8372c', 3.5);
+        drew = true;
+      }
+    });
+    if (!drew && items.length > 1) {
+      for (let i = 0; i < Math.min(2, items.length - 1); i++) {
+        const a = slots[i],
+          b = slots[i + 1];
+        line([[a[0] + 308, a[1] + 72], [b[0] - 8, b[1] + 72]], '#b8372c', 3.2);
+      }
+      if (items.length > 3) line([[slots[1][0] + 150, slots[1][1] + 148], [slots[4][0] + 150, slots[4][1] - 8]], '#1c7a4a', 3.2);
+    }
+    this.white.t.needsUpdate = true;
   }
   sketch(c) {
     c.fillStyle = '#f1f1ee';
@@ -986,6 +1443,14 @@ export class Screens {
     }
     c.putImageData(im, 0, 0);
   }
+  /** Redraws every workstation display, wall board and meeting screen right away (e.g. after switching floor style). */
+  redrawAll(sim) {
+    this.sim = sim;
+    this.tiles.forEach((_, i) => this.tile(i));
+    this.map.needsUpdate = true;
+    this.drawBoard(sim);
+    this.drawMeet(sim);
+  }
   update(dt, sim) {
     this.gear = sim.gear;
     if (this.sim !== sim) {
@@ -1035,9 +1500,10 @@ export class Screens {
     // a game or a video near the camera moves properly
     const near = sim.fun && this.tiles.findIndex(([d, m]) => !m && sim.seats[d].who?.pc && sim.fun.seen(sim.seats[d].x, sim.seats[d].z, 3.6));
     if (near >= 0) this.tile(near), (this.map.needsUpdate = true);
-    if (this.n % 3 === 0) this.map.needsUpdate = true;
-    if (this.n % 9 === 1) this.drawBoard(sim);
-    if (this.n % 22 === 2) this.drawMeet(sim);
+    if (this.n % 5 === 0) this.map.needsUpdate = true;
+    if (this.n % 24 === 1) this.drawBoard(sim);
+    if (this.n % 42 === 2) this.drawMeet(sim);
+    if (this.n % 45 === 3) this.drawWhite(sim);
     const d = new Date(),
       m = d.getMinutes() + d.getSeconds() / 60;
     this.mh.rotation.z = (-m / 60) * 2 * Math.PI;

@@ -102,15 +102,39 @@ export function entrance(scene, probes) {
     c.arc(32, 32, 26, 0, 7);
     c.stroke();
   }, 19.67, 1.14, -7.984, 0);
-  // the name on the slats, seen through the door
-  const name = face(1.7, 0.36, 1360, 288, (c) => {
-    c.fillStyle = '#fff';
-    F(c, 178, 600);
-    c.letterSpacing = '-5px';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('Agent office', 680, 150);
-  }, 21.255, 1.72, -6.35, -Math.PI / 2);
+  // the name on the slats, seen through the door (editable via Picture -> Office name)
+  const nameCv = document.createElement('canvas');
+  nameCv.width = 1360;
+  nameCv.height = 288;
+  const nameCtx = nameCv.getContext('2d'),
+    nameTex = new THREE.CanvasTexture(nameCv);
+  nameTex.colorSpace = THREE.SRGBColorSpace;
+  nameTex.anisotropy = 8;
+  const drawBrand = (txt) => {
+    const s = (txt || '').trim() || 'Agent office';
+    nameCtx.clearRect(0, 0, 1360, 288);
+    nameCtx.fillStyle = '#fff';
+    let sz = 178;
+    F(nameCtx, sz, 600);
+    while (sz > 84 && nameCtx.measureText(s).width > 1240) {
+      sz -= 10;
+      F(nameCtx, sz, 600);
+    }
+    nameCtx.letterSpacing = sz > 130 ? '-4px' : '-2px';
+    nameCtx.textAlign = 'center';
+    nameCtx.textBaseline = 'middle';
+    nameCtx.fillText(s, 680, 150);
+    nameTex.needsUpdate = true;
+  };
+  drawBrand('Agent office');
+  const name = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 0.36),
+    new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, depthWrite: false }),
+  );
+  name.position.set(21.255, 1.72, -6.35);
+  name.rotation.y = -Math.PI / 2;
+  name.renderOrder = 3;
+  g.add(name);
   name.material.color.set(0xf6efe2);
   // over the door, on the office's side
   const way = face(0.3, 0.11, 300, 110, (c) => {
@@ -123,10 +147,28 @@ export function entrance(scene, probes) {
     c.textAlign = 'center';
     c.fillText('Way out', 150, 76);
   }, 17.992, H + 0.17, Z, -Math.PI / 2);
+  // RFID keycard badge readers on both sides of the entrance door
+  const badgeMat = new THREE.MeshStandardMaterial({
+    color: 0x101416,
+    roughness: 0.25,
+    emissive: 0x2288aa,
+    emissiveIntensity: 1.1,
+  });
+  for (const bx of [X - 0.015, X + 0.135]) {
+    box(0.022, 0.115, 0.052, bx, 1.22, z0 - 0.14);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.009, 0.036), badgeMat);
+    led.position.set(bx, 1.262, z0 - 0.14);
+    g.add(led);
+  }
   return {
     leaf,
     k: 0,
     lift: 0,
+    badge(open) {
+      badgeMat.emissive.setHex(open > 0.12 ? 0x26d68a : 0x2288aa);
+      badgeMat.emissiveIntensity = open > 0.12 ? 2.1 : 0.9;
+    },
+    setBrand: drawBrand,
     /** How far the lift is open, 0 to 1. */
     open(k) {
       this.lift = k;

@@ -40,6 +40,25 @@ tube(
     "white",
     seg=14,
 )
+# ergonomic Y-brace lumbar support across lower backrest
+for s in (-1, 1):
+    tube(
+        f"lumb{s}",
+        [(0, -0.312, 0.63), (s * 0.11, -0.295, 0.64), (s * 0.21, -0.268, 0.66)],
+        0.011,
+        "white",
+        seg=12,
+    )
+# sculpted T-armrests with matte soft-touch elbow pads (clear of desk underside at z=0.715)
+for s in (-1, 1):
+    tube(
+        f"arm{s}",
+        [(s * 0.10, -0.02, 0.385), (s * 0.255, -0.02, 0.40), (s * 0.278, -0.01, 0.48), (s * 0.278, 0.01, 0.635)],
+        0.013,
+        "white",
+        seg=12,
+    )
+    pad(f"armp{s}", (s * 0.278, 0.02, 0.648), (0.068, 0.225, 0.022), "blackmatte", r=0.009, n=4)
 box("mech", (0, -0.02, 0.385), (0.20, 0.26, 0.045), "blackmatte", bev=0.012, seg=3)
 tube("lev", [(0.08, 0.03, 0.385), (0.24, 0.05, 0.385)], 0.006, "blackmatte", seg=8)
 cyl("gas", (0, 0, 0.27), 0.014, 0.22, "steel", seg=20)

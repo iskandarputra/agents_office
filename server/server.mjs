@@ -12,6 +12,7 @@ import { Control, LIMIT } from './control.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
 import { readCodexAccount } from './sources/codex-account.mjs';
+import { readAgyAccount } from './sources/antigravity-account.mjs';
 import { accountOf } from './paths.mjs';
 const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const TYPE = {
@@ -33,6 +34,8 @@ export function createOffice({
   litellm = null,
   codex = [],
   codexCommand,
+  agy = false,
+  agyCommand,
   log = null,
   rules,
   keepHours = 12,
@@ -176,6 +179,16 @@ export function createOffice({
             );
             for (const a of all) if (a.state === 'ok') usage.limits({ source: 'codex', account: a.account, windows: a.windows });
             return all;
+          }),
+        ]
+      : []),
+    ...(agy
+      ? [
+          every(300e3, 'agy', async () => {
+            const r = await readAgyAccount(agyCommand);
+            if (r.state === 'ok')
+              for (const g of r.groups) usage.limits({ source: 'antigravity', account: g.group, windows: g.windows, at: r.at });
+            return r;
           }),
         ]
       : []),
