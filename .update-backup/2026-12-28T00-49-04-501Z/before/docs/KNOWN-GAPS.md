@@ -1,0 +1,36 @@
+# Known gaps
+
+## Not tested
+
+- **A real graphics card.** Everything was tested on a computer without one. Run `node tools/speed.mjs --chrome` on yours, or read the frame rate in the About window.
+- **A real subscription login.** Claude Code 2.1.358 and Codex 0.180.0 were run for real, with stand-in model servers. Hooks don't depend on how you sign in.
+- **DeepSeek itself.** The settings come from its documentation, and the example ran against a stand-in server.
+- **Plan limits from a real subscription.** The status line ran in the real Claude Code, but the limits themselves came from the example in its documentation, because they need a subscription login. The token counts were compared with the real tool: 10 requests made, 10 counted, 2 of them for a helper.
+- **LiteLLM with its database.** LiteLLM 1.115.1 was run for real without a database, for the error messages, and its own access check confirmed the limited key. The usage reply was made with LiteLLM's own code, not by a running database.
+- **Codex limits on a signed-in account.** Codex 0.180.0 answered that no one was signed in. The numbers follow the format that Codex describes itself.
+- **Windows and macOS.** The server and hook have nothing specific to Linux, but they only ran there. On Windows, file permissions don't protect the token.
+- **Safari and Firefox.** Only Chromium was used.
+
+## Simulated
+
+- The demo: every person, task, message and number.
+- Code and charts on desk monitors, the whiteboard and the pictures, also in the live office.
+
+## Limits
+
+- LiteLLM calls the usage address a beta that will change. If it does, `fromLiteLLM()` is the place to adapt.
+- Someone signed in to Claude who pays per token looks the same as a subscription without limits, so they are listed as "plan not confirmed".
+- Claude Code doesn't always report a permission question at once. When its own check decides by itself, there is no question to show.
+- If a session is killed, no goodbye arrives. The person shows "No news" after 10 minutes and leaves about an hour later.
+- A question answered with "no" clears when the session goes on, not at the click.
+- Codex reports fewer things than Claude Code. Helpers and permission questions are supported from its documentation, but weren't seen in a test.
+- Ten different people. With more agents, someone appears twice in a recoloured outfit.
+- The door, elevator hall and other rooms: agents come in from a short hallway, and there's nothing beyond it.
+
+## Next steps for realism
+
+1. Better faces and hair. This is the largest gap up close, and it needs other characters, not more shading.
+2. Turning on the spot and small shifts of weight when standing.
+3. Recorded typing instead of calculated hands.
+4. Scanned furniture for the desks and kitchen.
+5. A computer with a graphics card for the light: 64 samples or more at 4096 pixels.

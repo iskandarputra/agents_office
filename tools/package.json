@@ -1,0 +1,8 @@
+{
+  "name": "agent-office-tools",
+  "private": true,
+  "type": "module",
+  "description": "Checks that open the office in a real browser. Not needed to run the office.",
+  "dependencies": { "playwright-core": "1.66.1", "three": "0.187.0" },
+  "optionalDependencies": { "@sparticuz/chromium": "158.0.1" }
+}

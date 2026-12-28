@@ -1,0 +1,179 @@
+// Adds or removes the office's entries in Claude Code's settings.json or Codex's hooks.json. It changes only its own entries and keeps a backup.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { accountOf } from './paths.mjs';
+import { HOOKS } from './sources/claude-code.mjs';
+import { CODEX_HOOKS } from './sources/codex.mjs';
+export const TOOLS = {
+  claude: {
+    name: 'Claude Code',
+    env: 'CLAUDE_CONFIG_DIR',
+    home: '.claude',
+    file: 'settings.json',
+    events: HOOKS,
+    sync: ['SessionEnd'],
+  },
+  codex: {
+    name: 'Codex',
+    env: 'CODEX_HOME',
+    home: '.codex',
+    file: 'hooks.json',
+    events: CODEX_HOOKS,
+    sync: ['SessionEnd', 'Interrupt'],
+  },
+};
+export const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hook', 'office-hook.mjs'),
+  MARK = 'office-hook.mjs';
+export const STATUS = path.join(path.dirname(HOOK), 'office-status.mjs');
+const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
+export const command = (o) =>
+  [
+    q(process.execPath),
+    q(HOOK),
+    ...(o.tool && o.tool !== 'claude' ? ['--source', o.tool] : []),
+    ...(o.account ? ['--account', q(o.account)] : []),
+    ...(o.data ? ['--data', q(o.data)] : []),
+    ...(o.detail ? ['--detail'] : []),
+  ].join(' ');
+// Everything runs in the background, except the goodbye: the tool would close before a background goodbye is sent.
+export const hooks = (o) =>
+  Object.fromEntries(
+    TOOLS[o.tool || 'claude'].events.map((e) => [
+      e,
+      [
+        {
+          hooks: [
+            {
+              type: 'command',
+              command: command(o),
+              ...(TOOLS[o.tool || 'claude'].sync.includes(e) ? { timeout: 3 } : { async: true, timeout: 5 }),
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+export const defaultDir = (t = 'claude') => process.env[TOOLS[t].env] || path.join(os.homedir(), TOOLS[t].home);
+export const file = (dir, t = 'claude') => path.join(path.resolve(dir.replace(/^~(?=$|[\\/])/, os.homedir())), TOOLS[t].file);
+function read(f) {
+  if (!fs.existsSync(f)) return {};
+  const t = fs.readFileSync(f, 'utf8');
+  if (!t.trim()) return {};
+  let j;
+  try {
+    j = JSON.parse(t);
+  } catch (e) {
+    throw new Error(`${f} isn't valid JSON, so I left it alone. ${e.message}`);
+  }
+  if (!j || typeof j !== 'object' || Array.isArray(j) || (j.hooks && (typeof j.hooks !== 'object' || Array.isArray(j.hooks))))
+    throw new Error(`${f} doesn't look like a settings file I know, so I left it alone.`);
+  return j;
+}
+// Usage: Claude Code gives the limits to its status line, and token counts to an OpenTelemetry address. Both are its own settings.
+const ENV = [
+  'CLAUDE_CODE_ENABLE_TELEMETRY',
+  'OTEL_LOGS_EXPORTER',
+  'OTEL_EXPORTER_OTLP_LOGS_PROTOCOL',
+  'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_LOGS_HEADERS',
+];
+const ours = (s) => String(s.env?.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || '').includes('/api/usage/telemetry');
+const telemetry = (s) => Object.keys({ ...s.env }).some((k) => k.startsWith('OTEL_') || k === 'CLAUDE_CODE_ENABLE_TELEMETRY');
+function addUsage(s, o) {
+  const skipped = [],
+    l = s.statusLine,
+    then = l?.type === 'command' && l.command;
+  if (l && !then) skipped.push('limits, because the status line in this file is of a kind I do not know');
+  else
+    s.statusLine = {
+      ...l,
+      type: 'command',
+      command: [
+        q(process.execPath),
+        q(STATUS),
+        ...(o.account ? ['--account', q(o.account)] : []),
+        ...(o.data ? ['--data', q(o.data)] : []),
+        ...(then ? ['--then', Buffer.from(then).toString('base64')] : []),
+      ].join(' '),
+    };
+  if (telemetry(s)) skipped.push('token counts, because this Claude Code already sends its telemetry somewhere else');
+  else
+    s.env = {
+      ...s.env,
+      CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+      OTEL_LOGS_EXPORTER: 'otlp',
+      OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: 'http/json',
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: `http://127.0.0.1:${o.port}/api/usage/telemetry?account=${encodeURIComponent(o.account || accountOf(o.dir, '.claude'))}`,
+      OTEL_EXPORTER_OTLP_LOGS_HEADERS: `Authorization=Bearer ${o.usageToken}`,
+    };
+  return skipped;
+}
+function stripUsage(o) {
+  const c = o.statusLine?.command;
+  if (typeof c === 'string' && c.includes('office-status.mjs')) {
+    const then = /--then (\S+)/.exec(c);
+    if (then) o.statusLine = { ...o.statusLine, command: Buffer.from(then[1], 'base64').toString('utf8') };
+    else delete o.statusLine;
+  }
+  if (ours(o)) {
+    o.env = Object.fromEntries(Object.entries(o.env).filter(([k]) => !ENV.includes(k)));
+    if (!Object.keys(o.env).length) delete o.env;
+  }
+  return o;
+}
+const mine = (h) => typeof h?.command === 'string' && h.command.includes(MARK);
+function strip(s) {
+  const o = stripUsage({ ...s });
+  if (!s.hooks) return o;
+  const hk = {};
+  for (const [e, g] of Object.entries(s.hooks)) {
+    const l = Array.isArray(g)
+      ? g
+          .map((x) => (Array.isArray(x?.hooks) && x.hooks.some(mine) ? { ...x, hooks: x.hooks.filter((h) => !mine(h)) } : x))
+          .filter((x) => !(Array.isArray(x?.hooks) && !x.hooks.length))
+      : g;
+    if (!Array.isArray(l) || l.length) hk[e] = l;
+  }
+  if (Object.keys(hk).length) o.hooks = hk;
+  else delete o.hooks;
+  return o;
+}
+function write(f, s) {
+  const real = fs.existsSync(f) ? fs.realpathSync(f) : f;
+  let mode = 0o600,
+    bak = null;
+  if (fs.existsSync(real)) {
+    mode = fs.statSync(real).mode & 0o777;
+    bak = `${real}.before-office-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.copyFileSync(real, bak);
+  }
+  const t = `${real}.${process.pid}.tmp`;
+  fs.writeFileSync(t, JSON.stringify(s, null, 2) + '\n', { mode });
+  fs.renameSync(t, real);
+  return bak;
+}
+export const connected = (dir, t) => {
+  const s = read(file(dir, t));
+  return Object.values(s.hooks || {})
+    .flat()
+    .some((g) => g?.hooks?.some?.(mine));
+};
+export function connect(dir, o = {}) {
+  const f = file(dir, o.tool);
+  if (!fs.existsSync(path.dirname(f)))
+    throw new Error(
+      `There's no folder at ${path.dirname(f)}. Is that where ${TOOLS[o.tool || 'claude'].name} keeps its settings?`,
+    );
+  const s = strip(read(f));
+  s.hooks = { ...s.hooks };
+  for (const [e, g] of Object.entries(hooks(o))) s.hooks[e] = [...(s.hooks[e] || []), ...g];
+  const skipped = (o.tool || 'claude') === 'claude' && o.usage ? addUsage(s, { ...o, dir }) : [];
+  return { file: f, backup: write(f, s), skipped };
+}
+export function disconnect(dir, t) {
+  const f = file(dir, t);
+  if (!fs.existsSync(f) || !connected(dir, t)) return { file: f, changed: false };
+  return { file: f, changed: true, backup: write(f, strip(read(f))) };
+}

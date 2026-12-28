@@ -1,0 +1,301 @@
+// A small web server for this computer only: it takes in events, keeps the current picture, and sends it to open office pages.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { clean } from './events.mjs';
+import { State } from './state.mjs';
+import { Usage } from './usage.mjs';
+import { fromTelemetry } from './sources/telemetry.mjs';
+import { readLiteLLM } from './sources/litellm.mjs';
+import { readCodexAccount } from './sources/codex-account.mjs';
+import { accountOf } from './paths.mjs';
+const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
+const TYPE = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+};
+
+export function createOffice({
+  token,
+  usageToken = null,
+  usageFile = null,
+  litellm = null,
+  codex = [],
+  codexCommand,
+  log = null,
+  rules,
+  keepHours = 12,
+  site = SITE,
+} = {}) {
+  const usage = new Usage({ file: usageFile, litellm: litellm?.url });
+  const state = new State(rules),
+    clients = new Set();
+  let timer = null,
+    size = 0,
+    ver = 0,
+    count = 0,
+    lastEvent = 0;
+  if (log && fs.existsSync(log)) {
+    // carry on where the last run stopped
+    const from = Date.now() - keepHours * 3600e3,
+      keep = [];
+    for (const l of fs.readFileSync(log, 'utf8').split('\n')) {
+      if (!l) continue;
+      try {
+        const e = clean(JSON.parse(l));
+        if (e && e.ts > from) {
+          state.feed(e);
+          keep.push(l);
+          lastEvent = Math.max(lastEvent, e.ts);
+        }
+      } catch {
+        /* a cut-off last line */
+      }
+    }
+    const t = log + '.tmp';
+    fs.writeFileSync(t, keep.length ? keep.join('\n') + '\n' : '', { mode: 0o600 });
+    fs.renameSync(t, log);
+    size = fs.statSync(log).size;
+    state.tick();
+  }
+  const msg = () =>
+    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, agents: state.snapshot() })}\n\n`;
+  const push = () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      const m = msg();
+      for (const c of clients) c.write(m);
+    }, 40);
+  };
+  const record = (e) => {
+    if (!log) return;
+    const l = JSON.stringify(e) + '\n';
+    size += l.length;
+    fs.appendFile(log, l, { mode: 0o600 }, () => {});
+    if (size > 8e6) {
+      size = 0;
+      fs.rename(log, log + '.1', () => {});
+    }
+  };
+  const count_ = (e) => {
+    const session = e.parent || e.agent;
+    if (e.billing || e.via) usage.session(session, { ...e, name: undefined });
+    else if (e.type === 'agent.arrive' && !e.parent)
+      usage.session(session, {
+        project: e.project,
+        name: e.source === 'claude-code' || e.source === 'codex' ? undefined : e.name,
+        provider: e.provider,
+        account: e.account,
+        source: e.source,
+      });
+    if (e.type === 'tokens.used') {
+      usage.session(session, {
+        billing: 'api',
+        source: e.source,
+        provider: e.provider,
+        project: e.project,
+        name: e.parent ? undefined : e.name,
+      });
+      usage.request({ ...e, session, agent: e.agent, id: e.call });
+    }
+  };
+  const take = (list) => {
+    let n = 0,
+      bad = 0;
+    for (const x of list) {
+      const e = clean(x);
+      if (!e) {
+        bad++;
+        continue;
+      }
+      n++;
+      count++;
+      lastEvent = Math.max(lastEvent, e.ts);
+      record(e);
+      count_(e);
+      if (state.feed(e)) push();
+    }
+    return { accepted: n, rejected: bad };
+  };
+  // LiteLLM every minute, Codex every ten, and only while someone is looking
+  const every = (ms, name, read) => {
+    let last = 0,
+      busy = false;
+    return () => {
+      if (busy || Date.now() - last < ms) return;
+      busy = true;
+      last = Date.now();
+      read()
+        .then((x) => {
+          usage.extra[name] = x;
+        })
+        .catch(() => {
+          usage.extra[name] = { state: 'error', message: 'Something went wrong while reading usage.', at: Date.now() };
+        })
+        .finally(() => {
+          busy = false;
+        });
+    };
+  };
+  const ask = [
+    ...(litellm?.url ? [every(60e3, 'litellm', () => readLiteLLM(litellm))] : []),
+    ...(codex.length
+      ? [
+          every(600e3, 'codex', async () => {
+            const all = await Promise.all(
+              codex.map(async (dir) => ({
+                account: accountOf(dir, '.codex'),
+                ...(await readCodexAccount({ dir, ...codexCommand })),
+              })),
+            );
+            for (const a of all) if (a.state === 'ok') usage.limits({ source: 'codex', account: a.account, windows: a.windows });
+            return all;
+          }),
+        ]
+      : []),
+  ];
+  const ok = (a, t = token) => {
+    const b = Buffer.from(String(a || '')),
+      c = Buffer.from(`Bearer ${t}`);
+    return !!t && b.length === c.length && crypto.timingSafeEqual(b, c);
+  };
+  const send = (r, code, body, type = 'application/json') => {
+    r.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
+    r.end(typeof body === 'string' ? body : JSON.stringify(body));
+  };
+
+  const server = http.createServer((q, r) => {
+    r.setHeader('x-content-type-options', 'nosniff');
+    r.setHeader('referrer-policy', 'no-referrer');
+    r.setHeader('cross-origin-resource-policy', 'same-origin');
+    // only pages opened from this computer's own address may talk to the office, so a website you visit can't read it
+    const h = String(q.headers.host || '').replace(/:\d+$/, '');
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(h)) return send(r, 403, { error: 'Open the office at http://127.0.0.1' });
+    const sf = q.headers['sec-fetch-site'];
+    const url = new URL(q.url, 'http://x');
+    if (sf && sf !== 'same-origin' && sf !== 'none' && url.pathname.startsWith('/api/'))
+      return send(r, 403, { error: 'Not allowed from another site' });
+    const telemetry = url.pathname === '/api/usage/telemetry',
+      limits = url.pathname === '/api/usage/limits';
+    if ((url.pathname === '/api/events' || telemetry || limits) && q.method === 'POST') {
+      if (!ok(q.headers.authorization, telemetry ? usageToken : token)) {
+        q.resume();
+        return send(r, 401, { error: 'Wrong or missing token' });
+      }
+      let b = '',
+        n = 0,
+        big = false;
+      q.setEncoding('utf8');
+      q.on('data', (d) => {
+        n += d.length;
+        if (n > (telemetry ? 8e6 : 262144)) {
+          big = true;
+          b = '';
+        } else b += d;
+      });
+      q.on('end', () => {
+        if (big) return send(r, 413, { error: 'Too large' });
+        let j;
+        try {
+          j = JSON.parse(b);
+        } catch {
+          return send(r, 400, { error: 'Not JSON' });
+        }
+        if (limits) return send(r, usage.limits(j || {}) ? 200 : 400, {});
+        if (telemetry) {
+          const account = url.searchParams.get('account') || 'default';
+          for (const x of fromTelemetry(j)) {
+            usage.session(x.session, { account, source: 'claude-code' });
+            usage.request(x);
+          }
+          return send(r, 200, {});
+        }
+        const l = Array.isArray(j) ? j : [j];
+        if (l.length > 500) return send(r, 413, { error: 'At most 500 events at once' });
+        const o = take(l);
+        send(r, o.accepted || !o.rejected ? 200 : 400, o);
+      });
+      return;
+    }
+    if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
+    if (url.pathname === '/api/state')
+      return send(r, 200, { now: Date.now(), events: count, lastEvent, pages: clients.size, agents: state.snapshot() });
+    if (url.pathname === '/api/usage') {
+      ask.forEach((f) => f());
+      return send(r, 200, usage.report());
+    }
+    if (url.pathname === '/api/stream') {
+      r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      r.write('retry: 1500\n\n' + msg());
+      clients.add(r);
+      const beat = setInterval(() => r.write(': still here\n\n'), 20e3);
+      q.on('close', () => {
+        clearInterval(beat);
+        clients.delete(r);
+      });
+      return;
+    }
+    if (url.pathname.startsWith('/api/')) return send(r, 404, { error: 'Not found' });
+    let p;
+    try {
+      p = path.normalize(path.join(site, decodeURIComponent(url.pathname)));
+    } catch {
+      return send(r, 400, 'Bad address', 'text/plain');
+    }
+    if (p !== site && !p.startsWith(site + path.sep)) return send(r, 403, 'Not allowed', 'text/plain');
+    if (url.pathname.endsWith('/')) p = path.join(p, 'index.html');
+    fs.stat(p, (e, s) => {
+      if (e || !s.isFile()) return send(r, 404, 'Not found', 'text/plain');
+      const tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`;
+      if (q.headers['if-none-match'] === tag) {
+        r.writeHead(304, { etag: tag });
+        return r.end();
+      }
+      r.writeHead(200, {
+        'content-type': TYPE[path.extname(p)] || 'application/octet-stream',
+        'content-length': s.size,
+        etag: tag,
+        'cache-control': 'no-cache',
+      });
+      if (q.method === 'HEAD') return r.end();
+      fs.createReadStream(p)
+        .on('error', () => r.destroy())
+        .pipe(r);
+    });
+  });
+  const tick = setInterval(() => {
+    if (state.tick()) push();
+  }, 15e3);
+  tick.unref();
+  return {
+    server,
+    state,
+    usage,
+    take,
+    listen: (port) =>
+      new Promise((a, b) => {
+        server.once('error', b);
+        server.listen(port, '127.0.0.1', () => {
+          server.off('error', b);
+          a(server.address().port);
+        });
+      }),
+    close: () =>
+      new Promise((a) => {
+        clearInterval(tick);
+        clearTimeout(timer);
+        for (const c of clients) c.end();
+        server.close(a);
+        server.closeAllConnections?.();
+      }),
+  };
+}

@@ -1,0 +1,233 @@
+{
+ "from": "1.0.0",
+ "to": "1.1.0",
+ "at": "2026-12-28T00:49:04.507Z",
+ "files": [
+  {
+   "path": ".claude/skills/change-people/SKILL.md",
+   "had": "8c8daca5d4ca210b6d08755cf020af57532257df772a15425cb13f4eaf89c426",
+   "wrote": "183cce04a00269b905c95be8b913c8ff72e3c61f75489b34e32158737f15266c",
+   "mode": 420
+  },
+  {
+   "path": ".claude/skills/off-duty/SKILL.md",
+   "had": null,
+   "wrote": "f2bd0e6c906e19faaba918702e7a650853b62ea6df8fc76ac964b91df04eb409"
+  },
+  {
+   "path": ".claude/skills/test-and-measure/SKILL.md",
+   "had": "054de7db9e2b37ffb90ce42d8b0b98fa3d7a0d1dee3d0e2d3c46e5a9ee968187",
+   "wrote": "23f6b2a29dbcb1c7b4df4409662a8dc73f5774e66bce6a94b0b565b4c09c7ef4",
+   "mode": 420
+  },
+  {
+   "path": "CLAUDE.md",
+   "had": "afe6cf2552707c61e02588073440a5d271d91709da34b970b09196b7576301c2",
+   "wrote": "5ac9a26026adfbccabfc0521af335c2267b69cd411478c0093177bc2b5a7ffd6",
+   "mode": 420
+  },
+  {
+   "path": "LICENSES.md",
+   "had": "778dad920048c73f4d05653e528efc6f0856961b1b8c8d069d2d32d43b80f5bf",
+   "wrote": "2e73201baa967653125bf4b04992551a4fb4d8107f6719a89a1873a8bf234f1c",
+   "mode": 420
+  },
+  {
+   "path": "README.md",
+   "had": "06c47600e64e8111d2f5c40f17c0fbac020bcfa3f332225998d1364a2f980da6",
+   "wrote": "a5773841567ca4921c255c0dac82648fc4fdfc6a602cefa9229ffe66e02af750",
+   "mode": 420
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "had": "5f08da65ab1a8c0b8a7bc39f9f43c48575ceb0c0e69a1bcccafd693ebc91f061",
+   "wrote": "48b87a5327308e67c0e36e37a71e470edc3fabeed8cb9e4d72a62fca8c8b3b5a",
+   "mode": 420
+  },
+  {
+   "path": "docs/DECISIONS.md",
+   "had": "b0f3704c409816b8884dd3f5b2429617190dae18d05c770852e0749a872cac6d",
+   "wrote": "5b60bd0601f847db1ccbe885eb0684552a67580431c16aee7fd8595c90ca2794",
+   "mode": 420
+  },
+  {
+   "path": "docs/KNOWN-GAPS.md",
+   "had": "e146a5f962ae30cf1db153257204c0303d01570805f2844205748a84bb7a08ec",
+   "wrote": "b5af967a9ab1bcd4e6acba304172ba9dda49b9225827136acb2458038fec6e47",
+   "mode": 420
+  },
+  {
+   "path": "docs/OFF-DUTY.md",
+   "had": null,
+   "wrote": "d834dbe7c3a0f2a78af73f0c84cb4d77354863b49262e3ff2b338131663afa24"
+  },
+  {
+   "path": "docs/PIPELINE.md",
+   "had": "b22d858930c65d5c6cca4564ae123b3c503c63592e60cd98d530b24b934f75d1",
+   "wrote": "e7f8bec0c88e2838ddefff277e486d0edef6b4966eb9f393169c08f5e3d5af26",
+   "mode": 420
+  },
+  {
+   "path": "docs/SETTINGS.md",
+   "had": "21a2f3e024960e203d2f16a2017b56ce33f12df6f3a4b0d2266f91c75411c615",
+   "wrote": "131cfa1560814b4753774eee02da7adcda6aded783ba153606750096392ef0bf",
+   "mode": 420
+  },
+  {
+   "path": "package.json",
+   "had": "d5587d0c48211a90db0125bd8ffe751791742cb9c80ea74f19a1c0968b9c19ed",
+   "wrote": "cb53e87657a3c647868516600e377c2369232cc65277b5ff61c375215ddbaa2e",
+   "mode": 420
+  },
+  {
+   "path": "pipeline/people/clips.mjs",
+   "had": "ae42a3b3f57e64b421d761a79cffbdce4162659582ed18aa066078ca5b3c60ba",
+   "wrote": "45cb0617bff887ac49cfda59316e9b2cf03e04065b055a67f04bc81516cb3581",
+   "mode": 420
+  },
+  {
+   "path": "site/index.html",
+   "had": "ff21cff21a3c27ef03853609557a2b0588a179b104771fbc526df13e173bea41",
+   "wrote": "cde7cd0c82f31d7b10a25c5f775cd604f981509b448eb17a87c3df6cdd67a55b",
+   "mode": 420
+  },
+  {
+   "path": "site/js/core.js",
+   "had": "79e5faaf959132b5757738ddd099935fda44494e73ce6573d58d67d322aa4833",
+   "wrote": "4c31d251a0de42121fb5401bce09c5509b3b9187d7a78bfbe86203f316c15048",
+   "mode": 420
+  },
+  {
+   "path": "site/js/feed.js",
+   "had": "f0b4f457cbd15a625a0c5fd0f46e91070f40abeb648e1e338d145aa19263b1cd",
+   "wrote": "58ae9e814ac644e1340a2f32f0983f09f2aec119a773a384531671a027275657",
+   "mode": 420
+  },
+  {
+   "path": "site/js/fun/arcade.js",
+   "had": null,
+   "wrote": "db0e0533563ffef9c00061452f53a0fe51f6ea619b6f52ed0694d265fd078e60"
+  },
+  {
+   "path": "site/js/fun/fun.js",
+   "had": null,
+   "wrote": "7a0db2def2e168b93ff5494a755d64790b977dde725043858f3e80637d7fa643"
+  },
+  {
+   "path": "site/js/fun/moves.js",
+   "had": null,
+   "wrote": "c2f233562adeb8d61243d734fa6699034d411a890b619b85e8e041b2333075db"
+  },
+  {
+   "path": "site/js/fun/screens.js",
+   "had": null,
+   "wrote": "6fb09195359dbeaa6424dccfea7cb4484deb17891c7707d53de6a968671385b6"
+  },
+  {
+   "path": "site/js/fun/sound.js",
+   "had": null,
+   "wrote": "ba13b35e8992066c5bd5098af9580aa055172b38b1f1eee576ad4c34c1c96f1a"
+  },
+  {
+   "path": "site/js/fun/tennis.js",
+   "had": null,
+   "wrote": "727296e692268dffb54bec1b01bc8162c1a539c05e882cae139bbfb63ee075d1"
+  },
+  {
+   "path": "site/js/fun/things.js",
+   "had": null,
+   "wrote": "82c820bbb1ce960e3157cab50bc3ea7956ccbebfd74bc0a158647ec8a9c6a875"
+  },
+  {
+   "path": "site/js/fun/ui.js",
+   "had": null,
+   "wrote": "3d70b8b3778fdf7700e5e5e9ebf67d8242dac0defc0373c429d0f0ecc8f33437"
+  },
+  {
+   "path": "site/js/live.js",
+   "had": "0bf6053465aa5ba5b3b1d1b4652246940f29d2bc54651cdfcef9be7869f7bcdb",
+   "wrote": "fe979974a30a40dffd0b1453837d4bd23543bf4a632778bf6187888b6e289884",
+   "mode": 420
+  },
+  {
+   "path": "site/js/main.js",
+   "had": "1bc40c7ca3dc0391edaea0407482442d5bf1a351e9db70d4048d0d568654fe60",
+   "wrote": "50d1aaa06a453951cdd96b8c90728c67a30b9d093395c062e70aaacb6b6c89ae",
+   "mode": 420
+  },
+  {
+   "path": "site/js/nav.js",
+   "had": "103de4d1d69668660dc4312c7687a9d40f3d0673145fee48f94dc3794e14ca59",
+   "wrote": "b14567d807dcd8ccce560ae13c5516da3575e3f33a5019d9395c54d669caefde",
+   "mode": 420
+  },
+  {
+   "path": "site/js/people.js",
+   "had": "60f8f128c55313cabb04a5b1927c309b3cf6cdcf2805c1f9d05139bb6978bb64",
+   "wrote": "4b456ec606e42c6577a9d41bcf7131853a0e351f94f9c7e02a364f5fcc01edea",
+   "mode": 420
+  },
+  {
+   "path": "site/js/screens.js",
+   "had": "24a5037e5c16f34bdd94446198a6d46624945f7774b7e67e5226cd443d59bff3",
+   "wrote": "2b016bf99f1037054551c947fab40531876550b6ebbaf83c379c363b89d170d6",
+   "mode": 420
+  },
+  {
+   "path": "site/js/sim.js",
+   "had": "6b45436f243d47843dc60ff10115c91e4a10ce09c5cf5761860fa322035c5768",
+   "wrote": "f285ec947c39243bf6df271c4bd7745dfd5d971e8165c238178f21d3851b10d5",
+   "mode": 420
+  },
+  {
+   "path": "site/play.json",
+   "had": null,
+   "wrote": "1ccf754a67436870fb549297450da21d12b4000de8f117602a72895cee268e34"
+  },
+  {
+   "path": "test/office.test.mjs",
+   "had": "a54a15cc14e2723e625ed395e1f634e2f62d64067e3dfe6d3516eba2462b8543",
+   "wrote": "4799d65a6193acf8b8033a32ec21188ef7d708c2523d4cb50fd234a63c2f7682",
+   "mode": 420
+  },
+  {
+   "path": "tools/browser.mjs",
+   "had": "03546b6327ab5c5ca672734558478881c3385a334c108b2e9e620d3c11533f2d",
+   "wrote": "795dac85ffcedcddf62358b31cb411e87e64cfcc399512f493a8346980de1ad7",
+   "mode": 420
+  },
+  {
+   "path": "tools/make-update.mjs",
+   "had": null,
+   "wrote": "6d1f316f0288262232644b376cf75ca4d6489012d52181f6e9fcb383ee855a2b"
+  },
+  {
+   "path": "tools/package-lock.json",
+   "had": null,
+   "wrote": "24db5777c06858593f146f601d6b4d1465f6bd0325329d290bcb379716af15e2"
+  },
+  {
+   "path": "tools/page-size.mjs",
+   "had": "c6136e268837381e6bf84be7319e2ba1f3ff5219cbefe284a994388546705606",
+   "wrote": "f633e50c9ab8c5dedff77fa0735d7acb0f51e909e31e50c1a9f6161ad93ae5f8",
+   "mode": 420
+  },
+  {
+   "path": "tools/soak.mjs",
+   "had": "0d3554bb9fc9ff6878e3c614d9111f280ca0cd3a00cf419007885f317d190b02",
+   "wrote": "9f533661487dbe71950aacec925bf8d94dc0d78c0bff1d7493f14df9cd228376",
+   "mode": 420
+  },
+  {
+   "path": "tools/ui.mjs",
+   "had": "64c511866aaeeb7b754c081a72730cbb9eb8749bf8cedc02406a252241c1ffdd",
+   "wrote": "81edf7f6c4c1ed81393095e0f10e934fff022a24ad771d517dc68d0c02924947",
+   "mode": 420
+  },
+  {
+   "path": "update/update.mjs",
+   "had": null,
+   "wrote": "56d455e39f2209d81752593cf0385ed529058fe883ebb8b07b07aa426511f519"
+  }
+ ]
+}
