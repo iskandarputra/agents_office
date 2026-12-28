@@ -11,7 +11,7 @@ export const U = {
   uLamp: { value: 1 },
   uEnvPos: { value: new THREE.Vector3(9.6, 1.5, -5.6) },
   uBoxMin: { value: new THREE.Vector3(0, 0, -11) },
-  uBoxMax: { value: new THREE.Vector3(18, 3.6, 0) },
+  uBoxMax: { value: new THREE.Vector3(22.9, 3.6, 0) },
   tMir: { value: null },
   uMirM: { value: new THREE.Matrix4() },
   uMirOn: { value: 0 },
@@ -22,15 +22,15 @@ export const U = {
 };
 // The colour the lamps take at a place while the mood lighting is on. Changes over many seconds and never flashes.
 const MOOD = `uniform vec3 uMood,uBall;
-vec3 mood(vec3 p){ if (uMood.x < .002) return vec3(1.); float a=.5+.5*sin(p.x*.42+uMood.y*.5), b=.5+.5*sin(p.z*.55-uMood.y*.36+1.3);
+vec3 mood(vec3 p){ if (uMood.x < .002 || p.x > 18.) return vec3(1.); float a=.5+.5*sin(p.x*.42+uMood.y*.5), b=.5+.5*sin(p.z*.55-uMood.y*.36+1.3);
   vec3 c=mix(vec3(1.45,.34,1.0), vec3(.22,.72,1.6), a); c=mix(c, vec3(1.55,.82,.24), b*b*.75); return mix(vec3(1.), c, uMood.x); }
-vec3 spots(vec3 p, vec3 n){ if (uMood.z < .002) return vec3(0.); vec3 d=p-uBall; float r=length(d); d/=r; float la=asin(clamp(d.y,-1.,1.))/.2, row=floor(la);
+vec3 spots(vec3 p, vec3 n){ if (uMood.z < .002 || p.x > 18.) return vec3(0.); vec3 d=p-uBall; float r=length(d); d/=r; float la=asin(clamp(d.y,-1.,1.))/.2, row=floor(la);
   float k=max(4.,floor(31.4*cos((row+.5)*.2))); vec2 g=vec2(fract((atan(d.z,d.x)+uMood.y*.16+row*.37)/6.28319*k)-.5, fract(la)-.5);
   float s=smoothstep(.25,.13,length(g))*max(0.,dot(-d,n)); vec3 c=.75+.45*sin(vec3(0.,2.1,4.2)+row*1.7+uMood.y*.4); return c*s*uMood.z/(1.+r*r*.07); }\n`;
 /** The same colour for people and movable things, which are lit from the probes. */
 export function moodAt(x, z, out) {
   const m = U.uMood.value;
-  if (m.x < 0.002) return out.set(1, 1, 1);
+  if (m.x < 0.002 || x > 18) return out.set(1, 1, 1);
   const a = 0.5 + 0.5 * Math.sin(x * 0.42 + m.y * 0.5),
     b = (0.5 + 0.5 * Math.sin(z * 0.55 - m.y * 0.36 + 1.3)) ** 2 * 0.75,
     f = (p, q, w) => 1 + (p + (q - p) * a + (w - (p + (q - p) * a)) * b - 1) * m.x;

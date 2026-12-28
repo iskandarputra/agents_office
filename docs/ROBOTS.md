@@ -8,11 +8,25 @@ Two robots work in the office: the humanoid coffee robot and the small tray robo
 | `gait.js` | `Gait`: walking, standing, bending, the working hand and the head. Nothing is recorded |
 | `coffee.js` | `Coffee`: orders, trips, cups, battery, giving way |
 | `tray.js` | `Tray`: the tray robot's rounds and its charger |
-| `gear.js` | `Gear`: fleet screen, charger, electronics bench, things on desks, cups |
+| `gear.js` | `Gear`: fleet screen, charger, things on desks, cups |
+| `lab.js` | `Lab`: the displays in the electronics lab, the soldering iron, the sign on the glass, the places to stand |
 | `fleet.js` | `Simulated`: the data for the fleet screen. `drawFleet()`: the screen itself |
 | `bench.js` | Somebody soldering at the bench |
 
 `main.js` `open()` makes both for each kind of day. `Office.update()` moves them, and puts them in `sim.bodies` so that people walk around them.
+
+## The electronics lab
+
+A glass room next to the desks, with its own windows and a sliding door that stands open. The room, its light and all equipment are baked into the model (`pipeline/lab.py`). The page draws the displays, because they move.
+
+- **Bench:** oscilloscope, signal generator, multimeter, power supply, spectrum analyser, microscope, soldering station, hot air, and an arm that takes the solder fumes away
+- **Fume hood:** glass front that slides, lamp, airflow display, a pipe that leads outside
+- **Test table:** logic analyser, a second signal generator, a robot joint
+- **Side bench:** computer with a circuit diagram, reflow oven, 3D printer, tools on the wall
+
+What the displays show is decoration, and is the same whatever a session does. In the demo the electronics engineer solders and the embedded engineer reads the logic analyser. Off duty, people build little things there. A real session's person never goes there by themselves.
+
+To add a display: put the device in `lab.py`, call `display(id, …)` for it, give the id a place in `AT` and a drawing in `draw()` in `lab.js`. The numbers at the top of `lab.js`, `lab.py` and `RECT` in `nav.js` must agree.
 
 ## The coffee service
 
@@ -70,8 +84,8 @@ const mine = {
 
 | Role | Short name | In the room |
 |---|---|---|
-| Embedded software engineer | `embedded` | Dev board and debugger on the desk, firmware and signals on the screens, sometimes at the bench |
-| Electronics engineer | `electronics` | Board and multimeter on the desk, schematic and board layout on the screens, the electronics bench |
+| Embedded software engineer | `embedded` | Dev board and debugger on the desk, firmware and signals on the screens, sometimes at the test table or the bench in the lab |
+| Electronics engineer | `electronics` | Board and multimeter on the desk, schematic and board layout on the screens, the bench in the electronics lab |
 | Fleet management engineer | `fleet` | Tablet and radio on the desk, map and battery history on the screens, the fleet screen |
 
 In the demo Tom, Ben and Omar have them. For real sessions you choose, in `roles.json`:

@@ -253,10 +253,235 @@ export function funSlide(c, f, W = 1280, H = 720) {
     c.arc(1060, 620, 130 + i * 95, 0, 7);
     c.fill();
   }
+  const g2 = f.council;
+  if (g2.who.filter((a) => a.there).length > 1) {
+    // what the people around the table talk about, and how they vote
+    F(c, 30, 500);
+    c.fillStyle = '#b9d3cc';
+    c.fillText('Off duty', 84, 110);
+    F(c, 74, 600);
+    c.fillStyle = '#f4ecd9';
+    c.fillText(g2.topic.t, 82, 196);
+    const most = Math.max(1, ...g2.votes);
+    g2.topic.o.forEach((o, i) => {
+      const y = 300 + i * 118;
+      F(c, 36, 500);
+      c.fillStyle = '#f4ecd9';
+      c.fillText(o, 84, y);
+      c.fillStyle = 'rgba(255,255,255,.13)';
+      c.beginPath();
+      c.roundRect(84, y + 20, 760, 26, 13);
+      c.fill();
+      if (g2.votes[i]) {
+        c.fillStyle = '#f0b25a';
+        c.beginPath();
+        c.roundRect(84, y + 20, (760 * g2.votes[i]) / most, 26, 13);
+        c.fill();
+      }
+      c.fillStyle = '#b9d3cc';
+      c.fillText(String(g2.votes[i]), 874, y + 45);
+    });
+    return;
+  }
   c.fillStyle = '#f4ecd9';
   F(c, 150, 600);
   c.fillText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 84, 330);
   F(c, 40, 500);
   c.fillStyle = '#b9d3cc';
   c.fillText('Nobody is working right now', 92, 410);
+}
+
+// ---- free time at a desk: one 512 by 304 picture for each thing they do. All of it is made up here.
+const TW = 512,
+  TH = 304;
+const PIECES = { w: ['#f4efe2', '#4a4036'], b: ['#2b2f36', '#cfd4d6'] };
+export function funDesk(c, pc, t, second, f) {
+  const k = pc.n;
+  if (second) {
+    // the other monitor: what the record player plays
+    const g = c.createLinearGradient(0, 0, TW, TH);
+    g.addColorStop(0, '#243b53');
+    g.addColorStop(1, '#6d4a63');
+    c.fillStyle = g;
+    c.fillRect(0, 0, TW, TH);
+    c.fillStyle = 'rgba(255,255,255,.12)';
+    c.beginPath();
+    c.roundRect(36, 92, 120, 120, 14);
+    c.fill();
+    c.fillStyle = '#f0b25a';
+    c.beginPath();
+    c.arc(96, 152, 38, 0, 7);
+    c.fill();
+    F(c, 27, 600);
+    c.fillStyle = '#fff';
+    c.fillText(f.tune ? TUNES[f.tune].name : 'Nothing playing', 184, 146);
+    c.fillStyle = 'rgba(255,255,255,.25)';
+    c.fillRect(184, 176, 270, 5);
+    c.fillStyle = '#fff';
+    if (f.tune) c.fillRect(184, 176, 270 * ((t / 180) % 1), 5);
+    return;
+  }
+  if (pc.what === 'video') {
+    c.save();
+    c.scale(TW / 1280, TH / 720);
+    film(c, 6 + ((t + (k % 60)) % 86), 98);
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,.45)';
+    c.fillRect(0, TH - 14, TW, 14);
+    c.fillStyle = '#e5533d';
+    c.fillRect(0, TH - 5, TW * (((t + (k % 60)) % 86) / 98), 5);
+  } else if (pc.what === 'game') {
+    // a little runner over hills
+    const v = t * 95 + k * 50,
+      gy = (x) => 226 - 22 * Math.sin(x * 0.011) - 12 * Math.sin(x * 0.027 + 1);
+    const g = c.createLinearGradient(0, 0, 0, TH);
+    g.addColorStop(0, '#8fd0e8');
+    g.addColorStop(1, '#f7ecc8');
+    c.fillStyle = g;
+    c.fillRect(0, 0, TW, TH);
+    c.fillStyle = '#a9c9a0';
+    c.beginPath();
+    c.moveTo(0, TH);
+    for (let x = 0; x <= TW; x += 16) c.lineTo(x, 180 - 34 * Math.sin((x + v * 0.3) * 0.012));
+    c.lineTo(TW, TH);
+    c.fill();
+    c.fillStyle = '#4e8a5a';
+    c.beginPath();
+    c.moveTo(0, TH);
+    for (let x = 0; x <= TW; x += 8) c.lineTo(x, gy(x + v));
+    c.lineTo(TW, TH);
+    c.fill();
+    let hop = 0;
+    for (let i = Math.floor(v / 210) - 1; i < v / 210 + 4; i++) {
+      const x = i * 210 + ((i * 37) % 60) - v;
+      if (x > TW + 20) break;
+      c.fillStyle = '#7b4a35';
+      c.fillRect(x - 10, gy(x + v) - 22, 20, 24);
+      hop = Math.max(hop, 1 - ((x - 130) / 70) ** 2);
+      if (x > 105) {
+        c.fillStyle = '#f2b431';
+        c.beginPath();
+        c.arc(x + 90, gy(x + 90 + v) - 46, 8, 0, 7);
+        c.fill();
+      }
+    }
+    const y = gy(130 + v) - 58 * Math.max(0, hop);
+    c.fillStyle = '#d9502f';
+    c.beginPath();
+    c.roundRect(116, y - 34, 28, 30, 8);
+    c.fill();
+    c.fillStyle = '#fff';
+    c.fillRect(132, y - 27, 7, 8);
+    F(c, 22, 600);
+    c.fillStyle = '#21414b';
+    c.fillText(String(Math.floor(t * 3) * 10), 18, 34);
+  } else if (pc.what === 'chess') {
+    c.fillStyle = '#26302f';
+    c.fillRect(0, 0, TW, TH);
+    const s = 33,
+      ox = 20,
+      oy = 20,
+      n = Math.floor(t / 9);
+    for (let i = 0; i < 64; i++) {
+      c.fillStyle = (i + (i >> 3)) % 2 ? '#6f8f7d' : '#e6e0cc';
+      c.fillRect(ox + (i % 8) * s, oy + (i >> 3) * s, s, s);
+    }
+    const put = (x, y, w, big) => {
+      const [a, b] = PIECES[w];
+      c.fillStyle = a;
+      c.strokeStyle = b;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(ox + (x + 0.5) * s, oy + (y + 0.36) * s, big ? 7.5 : 5.5, 0, 7);
+      c.roundRect(ox + (x + 0.24) * s, oy + (y + 0.56) * s, s * 0.52, s * 0.26, 4);
+      c.fill();
+      c.stroke();
+    };
+    for (let i = 0; i < 8; i++) {
+      const q = (r) => ((i * 7 + k + r) % 8) / 8;
+      put(i, 1 + (n > q(0) * 14 ? 1 + ((i + k) % 2) : 0), 'b');
+      put(i, 6 - (n > q(3) * 14 ? 1 + ((i + k + 1) % 2) : 0), 'w');
+      if (i % 7 && (i + k) % 5) put(i, 0, 'b', true), put(i, 7, 'w', true);
+    }
+    F(c, 20, 600);
+    c.fillStyle = '#eef4f2';
+    c.fillText('Your move', 312, 60);
+    F(c, 17, 500);
+    c.fillStyle = '#a9bab5';
+    c.fillText(`Move ${n + 4}`, 312, 92);
+    c.fillText(`${Math.max(0, 9 - Math.floor(t / 60))}:${String(59 - (Math.floor(t) % 60)).padStart(2, '0')} left`, 312, 118);
+  } else if (pc.what === 'draw') {
+    // a landscape that grows stroke by stroke
+    c.fillStyle = '#3a3d42';
+    c.fillRect(0, 0, TW, TH);
+    c.fillStyle = '#f8f4ea';
+    c.fillRect(54, 14, 442, 276);
+    ['#d9502f', '#f0b25a', '#4e8a5a', '#3c7fa8', '#6d4a63', '#26302f'].forEach((q, i) => {
+      c.fillStyle = q;
+      c.beginPath();
+      c.arc(27, 38 + i * 34, 11, 0, 7);
+      c.fill();
+    });
+    c.save();
+    c.beginPath();
+    c.rect(54, 14, 442, 276);
+    c.clip();
+    c.lineCap = 'round';
+    const N = Math.min(150, 20 + t * 1.6);
+    for (let i = 0; i < N; i++) {
+      const r = (q) => (Math.abs(Math.sin(i * 12.9 + q * 78.2 + k)) * 437.5) % 1,
+        z = i / 150,
+        [col, y, w] = z < 0.3 ? ['#9cc7d8', 40 + r(1) * 90, 20] : z < 0.55 ? ['#7f9fb0', 140 + r(1) * 34, 15] : z < 0.8 ? ['#5d9468', 186 + r(1) * 74, 14] : ['#d9774a', 200 + r(1) * 60, 6];
+      c.strokeStyle = col;
+      c.globalAlpha = 0.72;
+      c.lineWidth = w * (0.6 + r(2) * 0.6);
+      const x = 60 + r(3) * 400;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + 30, y - 10 + r(4) * 16, x + 40 + r(5) * 60, y);
+      c.stroke();
+    }
+    c.restore();
+    c.globalAlpha = 1;
+  } else {
+    // a trip: a map with a route, and three places
+    c.fillStyle = '#eef2f0';
+    c.fillRect(0, 0, TW, TH);
+    c.fillStyle = '#b9dbe6';
+    c.fillRect(0, 0, 310, TH);
+    c.fillStyle = '#dfe7cf';
+    c.beginPath();
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * 6.283,
+        r = 118 + 22 * Math.sin(a * 3 + k) + 10 * Math.sin(a * 5);
+      c.lineTo(155 + Math.cos(a) * r, 152 + Math.sin(a) * r * 0.86);
+    }
+    c.fill();
+    const P = [[88, 210], [130, 140], [196, 166], [218, 88]];
+    c.strokeStyle = '#d9502f';
+    c.lineWidth = 4;
+    c.setLineDash([9, 7]);
+    c.beginPath();
+    P.slice(0, 2 + (Math.floor(t / 14) % 3)).forEach((p) => c.lineTo(...p));
+    c.stroke();
+    c.setLineDash([]);
+    P.forEach((p) => {
+      c.fillStyle = '#26302f';
+      c.beginPath();
+      c.arc(...p, 6, 0, 7);
+      c.fill();
+    });
+    ['Harbour walk', 'Old town', 'Lighthouse'].forEach((n, i) => {
+      const y = 18 + i * 92;
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.roundRect(324, y, 174, 82, 9);
+      c.fill();
+      c.fillStyle = ['#8fb7c9', '#d8a77a', '#9db98c'][i];
+      c.fillRect(324, y, 174, 44);
+      F(c, 16, 600);
+      c.fillStyle = '#26302f';
+      c.fillText(n, 334, y + 66);
+    });
+  }
 }

@@ -36,14 +36,18 @@ grid("floor", (0, 0, 0), (W, 0, 0), (0, DD, 0), 6, 4, "floor")
 grid("ceil", (0, DD, H), (W, 0, 0), (0, -DD, 0), 6, 4, "ceil", grp="ceil")
 grid("wN", (0, DD, 0), (W, 0, 0), (0, 0, H), 6, 1, "wall")
 grid("wW", (0, 0, 0), (0, DD, 0), (0, 0, H), 4, 1, "wall")
-grid("wE", (W, DD, 0), (0, -DD, 0), (0, 0, H), 4, 1, "accent")
+LAB = 4.87  # south of this, the east side is the glass of the lab, see lab.py
+IN = (4.92, 5.96, 2.16)  # the door to the lobby, see lobby.py: from y, to y, height
+grid("wE", (W, DD, 0), (0, IN[1] - DD, 0), (0, 0, H), 4, 1, "accent")
+quad("wE", (W, IN[1], IN[2]), (W, IN[0], IN[2]), (W, IN[0], H), (W, IN[1], H), "accent")
+quad("wE", (W, IN[0], 0), (W, LAB, 0), (W, LAB, H), (W, IN[0], H), "accent")
 # carpets
 box("carpetA", (10.9, 3.3, 0.004), (9.9, 4.7, 0.012), "carpet", bev=0.003, seg=1)
 box("carpetM", (2.68, 8.52, 0.004), (5.3, 4.92, 0.012), "carpet2", bev=0.003, seg=1)
 # skirting
 box("skN", (W / 2, DD - 0.008, 0.05), (W, 0.016, 0.1), "blackmatte", bev=0.003, seg=1)
 box("skW", (0.008, DD / 2, 0.05), (0.016, DD, 0.1), "blackmatte", bev=0.003, seg=1)
-box("skE", (W - 0.008, DD / 2, 0.05), (0.016, DD, 0.1), "blackmatte", bev=0.003, seg=1)
+box("skE", (W - 0.008, (DD + IN[1]) / 2 + 0.02, 0.05), (0.016, DD - IN[1] - 0.04, 0.1), "blackmatte", bev=0.003, seg=1)
 # facade
 nb = 12
 for i in range(nb + 1):
@@ -179,8 +183,11 @@ for i in range(9):
     box(f"baf{i}", (0.55 + i * 0.55, 8.5, 3.2), (0.045, 4.4, 0.26), "feltL" if i % 2 else "felt", bev=0.008)
 S.grp = "arch"
 # --- slat wall + board on the east wall
-box("slb", (W - 0.012, 7.55, 1.5), (0.02, 5.6, 3.0), "felt", bev=0)
+box("slb", (W - 0.012, 8.17, 1.5), (0.02, 4.36, 3.0), "felt", bev=0)
 for i in range(70):
+    if i < 15:  # the way in is here; the numbers are drawn all the same, so that everything after this stays where it was
+        R(), R()
+        continue
     box(f"sl{i}", (W - 0.034, 4.79 + i * 0.08, 1.5), (0.026, 0.042, 3.0), "oak", bev=0.002, seg=1, rot=1)
 box("bdf", (W - 0.075, 7.55, 1.58), (0.055, 2.9, 1.66), "black", bev=0.006)
 LAY["screens"].append(dict(id="board", p=[W - 0.104, 7.55, 1.58], s=[2.84, 1.60], n=[-1, 0, 0]))
@@ -978,6 +985,11 @@ cyl("soil", (8.72, 8.82, 1.175), 0.15, 0.004, "soil", seg=24, tag="vc")
 print("plant", dims(s), [(o.name, len(o.data.polygons), [m.name for m in o.data.materials]) for o in s])
 IM += s
 S.objs += IM
+import lab  # noqa: E402
+import lobby  # noqa: E402
+
+lab.build(LAY, H, frame)
+lobby.build(LAY, H, fig, monstera, snake)
 json.dump(LAY, open(BUILD + "layout.json", "w"))
 json.dump(M, open(BUILD + "mats.json", "w"))
 bpy.ops.wm.save_as_mainfile(filepath=BUILD + "office.blend")

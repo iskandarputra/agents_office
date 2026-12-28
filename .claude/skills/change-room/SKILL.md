@@ -12,11 +12,12 @@ Read `docs/PIPELINE.md` for setup and for which steps a change needs.
 - Contents of screens, whiteboard and pictures: `site/js/screens.js`
 - Glow, contrast, exposure, contact shadows: `bloom`, `grade`, `ao` in `site/js/main.js`
 - Special surfaces of the sofa, reading chairs and plant: `SPECIAL` in `site/js/room.js`
-- Door and hallway: `site/js/entrance.js`
+- Glass door, lift doors, signs: `site/js/entrance.js`
+- Displays in the lab: `site/js/robot/lab.js`
 
 ## With new light
 
-1. **Model it** in `pipeline/model.py`, near similar things. Use the shapes from `lib.py`: `box`, `cyl`, `lathe`, `tube`, `pad`, `leaves`. Lengths are metres: x along the windows, y into the room, z up. Surfaces are the names in `M` in `lib.py`.
+1. **Model it** in `pipeline/model.py`, near similar things. The lab is in `lab.py` and the lobby in `lobby.py`; both come last, so changes there move nothing else. Use the shapes from `lib.py`: `box`, `cyl`, `lathe`, `tube`, `pad`, `leaves`. Lengths are metres: x along the windows, y into the room, z up. Surfaces are the names in `M` in `lib.py`.
    - Imported models go through `imp()`. Put the file and its licence in `pipeline/source/`, and credit it in `LICENSES.md` and the About window. Read "Fragile spots" in `docs/PIPELINE.md` first.
    - Add new things near the end if you can, above the line that writes `layout.json`. What comes after the file is saved is lost. Earlier changes shift the random placement of what follows.
 2. **Keep the page in step:**
@@ -48,6 +49,6 @@ Read `docs/PIPELINE.md` for setup and for which steps a change needs.
 ## Check
 
 ```bash
-node tools/shots.mjs && node tools/shots.mjs --evening   # look at all twelve
+node tools/shots.mjs && node tools/shots.mjs --evening   # look at all of them
 node tools/ui.mjs && node tools/soak.mjs --live
 ```

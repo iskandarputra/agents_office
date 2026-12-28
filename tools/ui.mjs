@@ -430,6 +430,45 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     await step(p, 8);
     assert.equal(await p.locator('#offlist li').count(), 10);
   });
+  await check('offduty: free time at a desk, and a session takes that desk at once', async () => {
+    const r = await p.evaluate(() => {
+      const S = office.sim,
+        F = S.fun,
+        run = (s) => {
+          for (let i = 0; i < s * 30; i++) S.update(1 / 30, office.camera.position);
+        },
+        a = F.off().find((x) => !x.seat && x.kind !== 'tennis');
+      F.setParty(false);
+      F.send(a, 'desk');
+      run(30);
+      const sat = !!a.pc && a.seat?.kind === 'desk' && /game|chess|video|Drawing|trip/.test(a.says),
+        s = a.seat,
+        d = { id: 'x1', parent: null, name: 'web', state: 'work', kind: 'edit', text: 'Editing', log: [], tools: 0, errors: 0, since: Date.now(), order: 1 };
+      const got = S.join(d, s, true);
+      run(1);
+      const out = [sat, got === a, a.off, a.seat === s, a.pc];
+      a.leaving = true;
+      run(20);
+      return [...out, a.off];
+    });
+    assert.deepEqual(r, [true, true, false, true, null, true]);
+  });
+  await check('offduty: a chat in the meeting room, not about work', async () => {
+    const r = await p.evaluate(() => {
+      const S = office.sim,
+        F = S.fun;
+      F.film = null;
+      for (const a of F.off().filter((x) => x.kind !== 'tennis').slice(0, 3)) F.send(a, 'meeting');
+      // they walk there from anywhere, so wait for the chat instead of looking at one moment
+      let L = [];
+      for (let i = 0; i < 90 * 30 && !(L.length > 1 && L.some((a) => a.seat)); i++) {
+        S.update(1 / 30, office.camera.position);
+        L = F.council.who.filter((a) => a.there);
+      }
+      return [L.length > 1, L.every((a) => a.says === F.council.topic.says), L.filter((a) => a.seat?.kind === 'meet').length > 0];
+    });
+    assert.deepEqual(r, [true, true, true]);
+  });
   await check('offduty: the demo switches to a working day and back', async () => {
     await p.click('#dayw');
     await step(p, 2);

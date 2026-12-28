@@ -41,9 +41,16 @@ An agent with an open session and nothing to do joins in after 20 to 45 seconds 
 
 With nobody free, a new agent walks in through the door, as before.
 
+## At a desk and in the meeting room
+
+- `do_desk`: a game, chess, a video, a drawing or a trip to plan. `PC` has the list, and `funDesk()` in `screens.js` the pictures. Everyone has a desk they like. `a.pc` says what's on the screen.
+- `do_meeting`: up to six people around the table, one of them may stand at the display. `TOPICS` has what they talk about, never work, and the display shows it with their votes. A film ends the talk, and they stay for it.
+- People with an open session do neither, because their desk and its screen belong to the session.
+- A new session may get a chair that somebody off duty sits in. That person then becomes its agent, so nobody has to walk.
+
 ## The programme
 
-`Fun.plan()` switches between everyone doing their own thing (`mix`) and something shared: `match`, `dance`, `film`, `party`. While somebody works it stays at `mix`. `can()` gives each activity a weight for the moment, `LIKES` a preference for each person. Every minute or so there's a small surprise: a paper plane, the robot, a group photo.
+`Fun.plan()` switches between everyone doing their own thing (`mix`) and something shared: `match`, `dance`, `film`, `meeting`, `party`. While somebody works it stays at `mix`. `can()` gives each activity a weight for the moment, `LIKES` a preference for each person. Every minute or so there's a small surprise: a paper plane, the robot, a group photo.
 
 ## Add an activity
 

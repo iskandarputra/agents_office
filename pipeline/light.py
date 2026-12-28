@@ -41,7 +41,7 @@ def setup(lay, sky=1, sun=1, lamps=1):
             b = C.object
             b.scale = (wd, 16, h)
             b.data.materials.append(m)
-        for i in range(3):
+        for i in range(4):
             a = D.lights.new("portal", "AREA")
             a.shape = "RECTANGLE"
             a.size = 6
@@ -79,8 +79,8 @@ def setup(lay, sky=1, sun=1, lamps=1):
                 l = D.lights.new("a", "AREA")
                 l.shape = "RECTANGLE"
                 l.size, l.size_y = q["s"]
-                l.energy = 19 * max(q["s"])
-                l.color = (1, 0.93, 0.84)
+                l.energy = 19 * max(q["s"]) * q["w"]
+                l.color = (1, 0.97, 0.93) if "cool" in q else (1, 0.93, 0.84)
             o = D.objects.new(l.name, l)
             C.collection.objects.link(o)
             o.location = q["p"]

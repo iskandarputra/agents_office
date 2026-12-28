@@ -52,9 +52,10 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `room.js` | Loads the room, glass, view outside, sunlight |
 | `core.js` | Reads the packed files, and the shared material code (light maps, probes, skin) |
 | `screens.js` | Monitors, wall board, meeting screen, whiteboard, pictures |
-| `entrance.js` | Door and hallway |
+| `entrance.js` | The glass door, the lift in the lobby, the signs |
+| `portraits.js` | Small pictures of the people for the list and the panel, taken from the 3D people |
 | `fun/` | The office off duty, see `docs/OFF-DUTY.md` |
-| `robot/`, `roles.js` | Both robots, fleet screen, electronics bench and roles, see `docs/ROBOTS.md` |
+| `robot/`, `roles.js` | Both robots, fleet screen, the lab's displays and roles, see `docs/ROBOTS.md` |
 
 **Behaviour** is written as generator functions. `*life(a)` is one person's day; each `yield` waits for the next frame and returns the seconds that passed. `yield* this.walk(a, x, z, yaw)` runs until they arrive.
 
@@ -68,7 +69,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | Sky, and sunlight after its first bounce | Light maps `lm_*_D.jpg`, or per vertex for small parts | yes |
 | Party colours and mirror ball | `mood()` and `spots()` in `core.js` tint the lamp light by place, with no extra lamps | no |
 | Lamps | Light maps `lm_*_L.jpg`, or per vertex | gets stronger in the evening |
-| Light on people and chairs | 15 × 9 × 3 grid of probes, six directions each | both |
+| Light on people and chairs | 19 × 9 × 3 grid of probes, six directions each | both |
 
 **Quality** starts at 3 and steps down when frames are slow. 3 has contact shadows and full resolution. 2 has a smaller reflection. 1 has no floor reflection and a lower resolution. See `size()` in `main.js`.
 

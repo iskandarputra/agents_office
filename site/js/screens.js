@@ -3,7 +3,7 @@ import { nearest } from './usage.js';
 import * as THREE from 'three';
 import { patch, cube6 } from './core.js';
 import { STATE } from './sim.js';
-import { funBoard, film, funSlide } from './fun/screens.js';
+import { funBoard, film, funSlide, funDesk } from './fun/screens.js';
 
 const TW = 512,
   TH = 304,
@@ -656,6 +656,9 @@ export class Screens {
     c.beginPath();
     c.rect(0, 0, TW, TH);
     c.clip();
+    const s = this.live?.seats[d].who;
+    if (s?.pc && s.off && s.seat === this.live.seats[d]) funDesk(c, s.pc, this.live.fun.clock - s.pc.t0, m > 0, this.live.fun);
+    else
     this.live
       ? real(
           c,
@@ -1029,6 +1032,9 @@ export class Screens {
     this.n++;
     this.tile(this.n % this.tiles.length);
     this.tile((this.n + 7) % this.tiles.length);
+    // a game or a video near the camera moves properly
+    const near = sim.fun && this.tiles.findIndex(([d, m]) => !m && sim.seats[d].who?.pc && sim.fun.seen(sim.seats[d].x, sim.seats[d].z, 3.6));
+    if (near >= 0) this.tile(near), (this.map.needsUpdate = true);
     if (this.n % 3 === 0) this.map.needsUpdate = true;
     if (this.n % 9 === 1) this.drawBoard(sim);
     if (this.n % 22 === 2) this.drawMeet(sim);

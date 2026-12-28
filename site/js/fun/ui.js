@@ -223,7 +223,7 @@ export class FunUI {
   }
   // ---- things in the room
   label(id) {
-    return { tennis: 'Table tennis', arcade: 'Bean Drop', music: 'Record player', robot: 'Tray robot', coffee: 'Coffee robot', fleet: 'Fleet screen', bench: 'Electronics bench' }[id];
+    return { tennis: 'Table tennis', arcade: 'Bean Drop', music: 'Record player', robot: 'Tray robot', coffee: 'Coffee robot', fleet: 'Fleet screen', bench: 'Electronics bench', hood: 'Fume hood', probe: 'Test table' }[id];
   }
   thing(id, x, y) {
     const e = $('thing');
@@ -250,6 +250,8 @@ export class FunUI {
         ],
         fleet: [['Look closer', () => this.page.view('fleet')]],
         bench: [['Look closer', () => this.page.view('bench')]],
+        hood: [['Look closer', () => this.page.view('hood')]],
+        probe: [['Look closer', () => this.page.view('probe')]],
         tennis: [
           ['Play', () => this.tennis()],
           ['Watch', () => this.goto('tennis')],
@@ -276,8 +278,8 @@ export class FunUI {
         return b;
       }),
     );
-    e.style.left = Math.max(12, Math.min(innerWidth - 232, x - 110)) + 'px';
-    e.style.top = Math.max(12, Math.min(innerHeight - 210, y + 14)) + 'px';
+    e.style.left = Math.max(12, Math.min(innerWidth - 248, x - 118)) + 'px';
+    e.style.top = Math.max(12, Math.min(innerHeight - 220, y + 14)) + 'px';
   }
   /** What the card of the coffee robot, the fleet screen or the bench says. */
   robotLine(id) {
@@ -289,7 +291,9 @@ export class FunUI {
         .join(' ');
     }
     if (id === 'fleet') return 'Where both robots are and what they do. Simulated, no real robot is connected.';
-    if (id === 'bench') return this.sim.gear.using ? `${this.sim.gear.using.name} is soldering.` : 'Nobody is using it.';
+    if (id === 'bench') return this.sim.gear.using ? `${this.sim.gear.using.name} is soldering.` : 'Oscilloscope, signal generator, power supply, spectrum analyser, microscope, soldering and hot air. Nobody is using it.';
+    if (id === 'hood') return 'For cleaning boards and other work with fumes. Its pipe leads the air outside.';
+    if (id === 'probe') return 'Logic analyser, signal generator and a robot joint under test.';
     return '';
   }
   next() {

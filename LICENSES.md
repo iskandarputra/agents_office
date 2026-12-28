@@ -16,6 +16,6 @@ The three furniture models come from [Khronos glTF Sample Assets](https://github
 
 The robot comes from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) at commit `0b8773ab17a2472e819ac366cd9f73d4df352435`.
 
-Everything else was made for this project: the room, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. No licence has been chosen for it yet. Choose one before you give it to others.
+Everything else was made for this project: the room, the electronics lab with its equipment, the lobby, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. No licence has been chosen for it yet. Choose one before you give it to others.
 
 Blender and its Python module are under the GPL. They're only used to make files; no part of Blender is in this project.

@@ -24,9 +24,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code and Codex. `server/connect.mjs` installs it.
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
-- `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and the electronics bench. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
-- `site/js/main.js` has the renderer, camera and panels. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest.
-- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand.
+- `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
+- `site/js/main.js` has the renderer, camera and panels. `portraits.js` takes the small pictures in the list. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
+- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `people.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
 
@@ -37,8 +37,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on. A new source needs a test for that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key.
+- Everything on the page is the same frosted glass: use the variables at the top of the styles. Colour is for states and for what needs the user, not for decoration.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
-- Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, seat or usage. They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
+- Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, usage or desk of their own (`a.home`). They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
 - Robots only serve people. They never read or delay a session. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
 - A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
@@ -52,6 +53,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - The page's materials are three.js materials changed by text replacement in `core.js` `patch()`. A new three.js version can break it silently, so compare pictures before and after.
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
+- Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.
 - An activity can be cut off at any `yield`. Clean up in `tidy()` in `fun/fun.js`, not at the end of the activity.
 - A movement that keeps a bone still doesn't write it again each frame. Changes made to bones after it add up unless they're undone, see `Untouched` in `fun/moves.js`.
 - The shoulders hang from the neck in the people's skeleton. Turning the neck after the hands were placed moves the hands; `aim()` in `people.js` turns only the head then.

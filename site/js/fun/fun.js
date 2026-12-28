@@ -37,19 +37,39 @@ export const SAYS = {
   hello: 'Saying hello',
   treat: 'Coffee from the robot',
   bench: 'Building a little gadget',
+  desk: 'Something of their own at the desk',
+  meeting: 'In the meeting room',
 };
+// what somebody does for fun at a desk: the words for it, how much hand work it is, and how long one stays at it
+const PC = {
+  game: { says: 'Playing a game at the desk', hands: 0.95 },
+  chess: { says: 'Playing chess online', hands: 0.25 },
+  video: { says: 'Watching a video', hands: 0 },
+  draw: { says: 'Drawing a picture', hands: 0.85 },
+  trip: { says: 'Planning a trip', hands: 0.4 },
+};
+/** What they talk about in the meeting room. Nothing to do with any session. The display shows it with their votes. */
+export const TOPICS = [
+  { t: 'Where to eat on Friday', says: 'Choosing where to eat on Friday', o: ['Noodles', 'Pizza', 'Curry'] },
+  { t: 'The next film night', says: 'Choosing the next film', o: ['Something funny', 'Space', 'An old classic'] },
+  { t: 'A weekend hike', says: 'Planning a weekend hike', o: ['The lake', 'The forest', 'The hill'] },
+  { t: 'Table tennis cup', says: 'Planning a table tennis cup', o: ['Singles', 'Doubles', 'Both'] },
+  { t: 'Board game evening', says: 'Planning a board game evening', o: ['A long one', 'Many short ones', 'Cards'] },
+  { t: 'A name for the tray robot', says: 'Choosing a name for the tray robot', o: ['Crumb', 'Biscuit', 'Trayvor'] },
+];
+const HOST = [4.12, 10.2]; // next to the display in the meeting room
 // what each of them likes best
 const LIKES = {
-  Mira: { chat: 1.6, shelf: 2, film: 1.4 },
+  Mira: { desk: 1.5, chat: 1.6, shelf: 2, film: 1.4 },
   Idris: { tennis: 2, arcade: 1.5 },
   Hana: { dance: 2.4, chat: 1.3 },
-  Tom: { arcade: 2.6, film: 1.5, bench: 2 },
+  Tom: { desk: 1.8, arcade: 2.6, film: 1.5, bench: 2 },
   Lena: { tennis: 1.8, coffee: 1.6 },
   Omar: { sofa: 1.8, nap: 2.5, chat: 1.2 },
-  Priya: { dance: 1.8, tennis: 1.5 },
+  Priya: { meeting: 1.6, dance: 1.8, tennis: 1.5 },
   Ben: { coffee: 2, chat: 1.6, watch: 1.6, bench: 4 },
-  Noor: { shelf: 2, chat: 1.4, film: 1.5 },
-  Theo: { nap: 1.5, watch: 1.8, dance: 1.3 },
+  Noor: { desk: 1.6, shelf: 2, chat: 1.4, film: 1.5 },
+  Theo: { meeting: 1.8, nap: 1.5, watch: 1.8, dance: 1.3 },
 };
 export const CAST = Object.fromEntries(ROSTER.map((r) => [r.av, r.name]));
 // places as plan x, y and the way they face; groups stand in a ring
@@ -92,6 +112,7 @@ export class Fun {
     this.game.t = 5;
     this.player = null;
     this.groups = GROUPS.map(([x, y]) => ({ x, z: -y, who: [], speaker: null, t: 0, laugh: 0 }));
+    this.council = { who: [], host: null, speaker: null, t: 0, laugh: 0, topic: pick(TOPICS), n: 0 };
     this.dancers = [];
     this.watchers = [];
     this.posing = null;
@@ -185,7 +206,7 @@ export class Fun {
       a.kind = last = k;
       a.until = this.clock + U(45, 95);
       a.says = SAYS[k] || a.says;
-      if (k !== 'sofa' && k !== 'nap' && a.seat) yield* S.stand(a);
+      if (a.seat && !['sofa', 'nap'].includes(k) && a.seat.kind !== { desk: 'desk', film: 'meet', meeting: 'meet' }[k]) yield* S.stand(a);
       try {
         yield* this['do_' + k](a);
       } finally {
@@ -201,7 +222,8 @@ export class Fun {
       S = this.sim;
     this.tennis.leave(a);
     if (this.player === a) this.player = null;
-    for (const g of this.groups) {
+    if (this.council.host === a) this.council.host = null;
+    for (const g of [...this.groups, this.council]) {
       g.who = g.who.filter((x) => x !== a);
       if (g.speaker === a) g.speaker = null;
     }
@@ -212,6 +234,7 @@ export class Fun {
     a.there = false;
     a.cheer = 0;
     a.glow = null;
+    a.pc = null;
     a.rate = 1;
     S.hold(a, null);
     this.giveBack(a);
@@ -239,6 +262,8 @@ export class Fun {
         bench: S.gear && !S.busy.bench0 ? 0.7 : 0,
         sofa: S.sofas.some((s) => !s.who) ? 1.8 : 0,
         nap: S.sofas[0].who ? 0 : 0.35,
+        desk: this.desks().length ? [1.5, 1.5, 1.2, 0.5][S.agents.filter((x) => x.kind === 'desk').length] || 0 : 0,
+        meeting: this.film || this.seats().length < 2 ? 0 : [0.8, 9, 3, 2, 1, 0.5][this.council.who.length] || 0,
         arcade: this.player ? 0 : 2.6,
         tennis: n === 0 ? 3.4 : n === 1 ? 60 : 0,
         watch: n === 2 && this.watchers.length < WATCH.length ? 1.6 : 0,
@@ -248,7 +273,8 @@ export class Fun {
       };
     if (P === 'match') o.watch *= 4;
     if (P === 'dance') o.dance *= 24;
-    if (P === 'party') ((o.dance *= 60), (o.chat *= 1.4), (o.shelf = o.nap = o.film = 0));
+    if (P === 'party') ((o.dance *= 60), (o.chat *= 1.4), (o.shelf = o.nap = o.film = o.desk = o.meeting = 0));
+    if (P === 'meeting') o.meeting *= 9;
     if (P === 'film' && this.film && this.seats().length) o.film = 9;
     if (this.my === 'tennis') o.tennis = 0;
     if (this.my === 'arcade') o.arcade = 0;
@@ -261,7 +287,7 @@ export class Fun {
     for (const k in o) {
       o[k] *= like[k] || 1;
       if (k === last && k !== 'tennis') o[k] *= 0.15;
-      if (a.real && !a.off && ['nap', 'film'].includes(k)) o[k] = 0; // someone with an open session stays ready to go
+      if (a.real && !a.off && ['nap', 'film', 'desk', 'meeting'].includes(k)) o[k] = 0; // someone with an open session stays ready to go
       sum += o[k];
     }
     let r = R() * sum;
@@ -670,10 +696,10 @@ export class Fun {
     return [8, 9, 12, 11, 10].map((i) => S.seats[i]).filter((s) => !s.who && !S.agents.some((a) => a.home === s));
   }
   *do_film(a) {
-    const s = this.seats()[0],
+    const s = a.seat || this.seats()[0],
       p = a.p;
     if (!s) return;
-    yield* this.sim.sit(a, s);
+    if (!a.seat) yield* this.sim.sit(a, s);
     a.there = true;
     p.look.set(2.7, 1.55, -10.9);
     p.lookT = 0.7;
@@ -682,6 +708,119 @@ export class Fun {
       if ((clip -= yield) < 0) {
         p.play(pick(['sit', 'sitThink', 'sit', 'sitFace']), { fade: 0.8, at: R() * 0.3 });
         clip = U(8, 14);
+      }
+    }
+  }
+  /** Desks that belong to no session and where nobody sits. */
+  desks() {
+    const S = this.sim;
+    return S.seats.filter((s) => s.kind === 'desk' && !s.who && !S.agents.some((a) => a.home === s));
+  }
+  /** Free time at a desk: a game, a video, a drawing. Everyone has a desk they like, and takes another one if it's in use. */
+  *do_desk(a) {
+    const S = this.sim,
+      L = this.desks(),
+      s = a.seat || L.find((x) => x.id === ROSTER.find((r) => r.av === a.av)?.desk) || pick(L),
+      p = a.p;
+    if (!s) return void (yield* S.wait(0.5));
+    if (!a.seat) yield* S.sit(a, s);
+    const what = pick(Object.keys(PC).filter((k) => k !== a.lastPc)),
+      o = PC[what];
+    a.lastPc = what;
+    a.pc = { what, t0: this.clock, n: Math.floor(R() * 1000) };
+    a.says = o.says;
+    a.there = true;
+    a.until = this.clock + U(60, 120);
+    let left = 0,
+      nod = 0;
+    while (this.clock < a.until) {
+      const dt = yield;
+      if ((left -= dt) < 0) {
+        const busy = R() < o.hands;
+        p.ikT = busy ? 1 : 0;
+        p.typing = busy && what === 'game';
+        p.mouse = busy;
+        p.play(busy ? 'sit' : pick(['sitThink', 'sit', 'sitFace']), { fade: 0.6, at: busy ? 0 : R() * 0.3 });
+        left = U(6, 14);
+        // now and then a word with somebody off duty at the next desk
+        a.pal = R() < 0.3 ? S.agents.find((x) => x !== a && x.off && x.pc && Math.hypot(x.p.pos.x - p.pos.x, x.p.pos.z - p.pos.z) < 2.4) : null;
+        nod = a.pal ? U(3, 5) : 0;
+        if (a.pal) {
+          p.ikT = 0;
+          p.typing = false;
+        }
+      }
+      if ((nod -= dt) > 0 && a.pal?.pc) {
+        a.pal.p.B.Head.getWorldPosition(p.look);
+        p.lookT = 0.7;
+        p.talking = true;
+      } else {
+        p.look.copy(s.screen);
+        p.lookT = 0.55;
+        p.talking = false;
+      }
+    }
+    p.typing = false;
+    p.ikT = 0;
+  }
+  /** A chat around the meeting table, about anything but work. One of them may stand at the display. */
+  *do_meeting(a) {
+    const S = this.sim,
+      g = this.council,
+      p = a.p;
+    if (this.film || g.who.length > 5) return void (yield* S.wait(0.5));
+    if (!g.who.length) {
+      g.topic = TOPICS[(TOPICS.indexOf(g.topic) + 1 + Math.floor(R() * (TOPICS.length - 1))) % TOPICS.length];
+      g.votes = [0, 0, 0];
+    }
+    const host = !a.seat && !g.host && g.who.length > 1,
+      s = host ? null : a.seat || this.seats()[0];
+    if (!host && !s) return void (yield* S.wait(0.5));
+    g.who.push(a);
+    a.says = g.topic.says;
+    if (host) {
+      g.host = a;
+      yield* S.walk(a, HOST[0], -HOST[1], yawOf(-0.35, -1));
+    } else if (!a.seat) yield* S.sit(a, s);
+    a.there = true;
+    a.until = Math.max(a.until, this.clock + U(50, 90));
+    let mode = '',
+      clip = 0,
+      lonely = 0,
+      voted = false;
+    while (this.clock < a.until && !this.film) {
+      const dt = yield,
+        here = g.who.filter((o) => o.there);
+      clip -= dt;
+      if (here.length < 2) {
+        if ((lonely += dt) > 26) return;
+        p.talking = false;
+        p.look.set(2.7, 1.55, -10.9);
+        p.lookT = 0.5;
+        if (mode !== 'wait' || clip < 0) {
+          mode = 'wait';
+          p.play(host ? 'idle2' : pick(['sit', 'sitLook']), { fade: 0.6, at: R() * 0.3 });
+          clip = 8;
+        }
+        continue;
+      }
+      lonely = 0;
+      const mine = g.speaker === a;
+      if (mine && !voted && g.t < 1.5) {
+        voted = true;
+        g.votes[Math.floor(R() * 3)]++;
+      }
+      if (mode !== (mine ? 'talk' : 'listen') || clip < 0) {
+        mode = mine ? 'talk' : 'listen';
+        const c = host ? (mine ? ['present', 'talk', 'talk2'] : ['listen', 'idle2', 'nod']) : mine ? ['sitTalk'] : ['sit', 'sitThink', 'sitFace', 'sit'];
+        p.play(pick(c), { fade: 0.6, at: R() * 0.4 });
+        clip = U(6, 11);
+      }
+      p.talking = mine && g.pause <= 0;
+      const o = mine ? here.find((x) => x !== a && x.seat) || here.find((x) => x !== a) : g.speaker;
+      if (o) {
+        o.p.B.Head.getWorldPosition(p.look);
+        p.lookT = 0.65;
       }
     }
   }
@@ -831,7 +970,7 @@ export class Fun {
   }
   /** A few people finish what they're doing, so that something new can start. */
   stir(n) {
-    const L = this.off().filter((a) => ['chat', 'sofa', 'window', 'shelf', 'coffee', 'stretch', 'watch', 'nap'].includes(a.kind));
+    const L = this.off().filter((a) => ['chat', 'sofa', 'window', 'shelf', 'coffee', 'stretch', 'watch', 'nap', 'desk', 'meeting'].includes(a.kind));
     for (const a of L.sort(() => R() - 0.5).slice(0, n)) a.until = Math.min(a.until, this.clock + U(0.5, 6));
   }
   startPhoto(by = 'someone') {
@@ -895,12 +1034,12 @@ export class Fun {
       else if (!quiet && this.off().length >= 5) {
         this.bag = this.bag?.length
           ? this.bag
-          : ['match', 'dance', 'film', this.calm ? 'match' : 'party', 'match', 'film', 'dance'].sort(() => R() - 0.5);
+          : ['match', 'dance', 'film', 'meeting', this.calm ? 'match' : 'party', 'match', 'film', 'dance', 'meeting'].sort(() => R() - 0.5);
         if (this.bag[0] === 'party' && this.clock < 240) this.bag.push(this.bag.shift());
         this.program = this.bag.shift();
       }
       const P = this.program;
-      this.left = { mix: U(110, 200), match: U(110, 170), dance: U(80, 120), film: 100, party: 1e9 }[P];
+      this.left = { mix: U(110, 200), match: U(110, 170), dance: U(80, 120), film: 100, meeting: U(90, 130), party: 1e9 }[P];
       this.film = P === 'film' ? { t: 0, T: 98 } : null;
       if (P === 'party') this.setParty(true, 'office');
       if (P !== 'mix') this.stir(5);
@@ -938,7 +1077,7 @@ export class Fun {
     }
   }
   talk(dt) {
-    for (const g of this.groups) {
+    for (const g of [...this.groups, this.council]) {
       const here = g.who.filter((a) => a.there);
       if (here.length < 2) continue;
       g.t -= dt;
@@ -1043,11 +1182,19 @@ export class Fun {
         ][i];
         L.push({ id: 'chat' + i, w: 1.2, e: E, t: [g.x, 1.18, -g.z] });
       }
+    if (this.council.who.filter((a) => a.there).length > 1) L.push({ id: 'meeting', w: 2.5, e: [4.75, 1.7, 6.9], t: [2.6, 1.05, 9.2] });
+    for (const a of this.sim.agents)
+      if (a.pc && a.seat) {
+        // over the shoulder, from the aisle side
+        const f = a.seat.f,
+          k = a.p.pos.x < 11 ? 1 : -1;
+        L.push({ id: 'desk' + a.i, w: 1, e: [a.p.pos.x + k * 0.95, 1.6, -a.p.pos.z - f[1] * 1.35], t: [a.p.pos.x, 1.02, -a.p.pos.z + f[1] * 0.45] });
+      }
     const c = this.sim.coffee,
       p = c?.g.pos;
     if (c?.on && c.now && p.x > 5.6)
       L.push({ id: 'coffee', w: 3, e: p.z < -8.8 ? [8.6, 1.7, 7.35] : [p.x > 9 ? p.x - 2.9 : p.x + 2.9, 1.6, Math.min(9.4, Math.max(0.7, -p.z + (p.z < -5 ? -1.6 : 1.6)))], t: [p.x, 1.02, -p.z] });
-    if (this.sim.gear?.using?.off) L.push({ id: 'bench', w: 2, e: [15.2, 1.65, 5.95], t: [17.3, 1.1, 4.9] });
+    if (this.sim.gear?.using?.off) L.push({ id: 'bench', w: 2, e: [18.85, 1.7, 2.75], t: [20.15, 1.16, 4.5] });
     for (const [i, s] of this.sim.sofas.entries())
       if (s.who?.off && s.who.seat === s)
         L.push({

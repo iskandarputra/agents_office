@@ -73,7 +73,10 @@ for o in bpy.data.objects:
         z = np.full((len(co), 3), 0.35)
         d = (s if s is not None else z) + (u if u is not None else 0)
         l = l if l is not None else z
-        out = (co[:, 0] < 0.01) | (co[:, 0] > 17.99) | (co[:, 1] > 10.99) | (co[:, 1] < 0.01)
+        out = (co[:, 0] < 0.01) | (co[:, 1] > 10.99) | (co[:, 1] < 0.01) | (co[:, 0] > 22.89)
+        x, y = co[:, 0], co[:, 1]
+        out |= (y > 4.74) & (y < 4.905) & (x > 17.99)  # between the lab and the lobby
+        out |= (x > 17.99) & (x < 18.09) & (y > 5.99) | (x > 21.29) & (y > 4.74) | (y > 9.39) & (x > 17.99)
         if grp != "city" and out.any() and (~out).sum() > 3:
             from scipy.spatial import cKDTree
 

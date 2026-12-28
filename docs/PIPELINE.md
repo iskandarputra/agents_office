@@ -42,7 +42,7 @@ Run one step or several: `python make.py model bake split light denoise room`.
 | Step | Script | Makes |
 |---|---|---|
 | `textures` | `textures.py` | Wood, carpet, plaster, concrete, marble, felt and fabric, from noise |
-| `model` | `model.py`, `lib.py` | `build/office.blend`: the furnished room. `layout.json`: lamps, seats, glass, screens. `mats.json`: surfaces |
+| `model` | `model.py`, `lab.py`, `lobby.py`, `lib.py` | `build/office.blend`: the furnished room. `layout.json`: lamps, seats, glass, screens. `mats.json`: surfaces |
 | `bake` | `bake.py`, `light.py` | Joins everything by surface, lays it out for light maps, and computes light for the probe grid and very small parts |
 | `split` | `split.py` | Finds parts narrower than 5 pixels in the light map and gives them light per vertex |
 | `light` | `lightmaps.py`, `light.py` | Six light maps: sky (S), sun after its first bounce (U) and lamps (L), for the shell (A) and the furniture (B) |

@@ -47,7 +47,7 @@ function plan(W, H, k) {
   c.strokeStyle = 'rgba(160,200,190,.09)';
   c.lineWidth = 1;
   c.beginPath();
-  for (let x = 1; x < 18; x++) c.moveTo(x * k, 0), c.lineTo(x * k, H);
+  for (let x = 1; x < 23; x++) c.moveTo(x * k, 0), c.lineTo(x * k, H);
   for (let y = 1; y < 11; y++) c.moveTo(0, y * k), c.lineTo(W, y * k);
   c.stroke();
   c.fillStyle = '#2c4f4b';
@@ -68,11 +68,11 @@ export function drawFleet(c, source) {
   const W = 1200,
     H = 690,
     d = source.read(),
-    k = 42.5,
-    mw = 18 * k,
+    k = 33.2,
+    mw = 22.9 * k,
     mh = 11 * k,
     ox = 34,
-    oy = 104;
+    oy = 156;
   c.fillStyle = '#10201f';
   c.fillRect(0, 0, W, H);
   F(c, 40, 600);

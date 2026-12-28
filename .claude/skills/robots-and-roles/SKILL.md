@@ -24,7 +24,7 @@ c.order(office.agents[0])        // Bring coffee
 c.battery = 0.1                  // low battery
 c.job; c.fault; c.queue
 office.gear.source.read()        // what the fleet screen gets
-office.view('robots'); office.view('bench'); office.view('fleet')
+office.view('robots'); office.view('lab'); office.view('bench'); office.view('probe'); office.view('hood'); office.view('fleet')
 ```
 
 ## Common changes
@@ -36,7 +36,8 @@ office.view('robots'); office.view('bench'); office.view('fleet')
 | Battery | `LOW`, and the numbers in `update()` in `coffee.js` and `tray.js` |
 | Walking speed | `top` in `go()`. Over 0.9 metres a second the steps get too long |
 | How it stands and carries | `REST`, `WORK` in `gait.js`, `CARRY` in `coffee.js` |
-| Places of the bench, chargers and fleet screen | the top of `gear.js`, and `RECT` in `nav.js` |
+| Places of the chargers and fleet screen | the top of `gear.js`, and `RECT` in `nav.js` |
+| Lab: places, displays, iron | `lab.js`. The room and equipment: `pipeline/lab.py`, then the light again (skill: `change-room`) |
 | The map | `drawFleet()` in `fleet.js` |
 | Things on a desk | `kit()` in `gear.js` |
 

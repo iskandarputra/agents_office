@@ -1,6 +1,6 @@
 // The room: baked meshes, glass, view outside, live screens and pictures.
 import * as THREE from 'three';
-import { entrance, cut } from './entrance.js';
+import { entrance } from './entrance.js';
 import { U, getJSON, unb64, tex, geom, patch, Probes, cube6 } from './core.js';
 
 export const SUN = new THREE.Vector3(-0.42, -0.52, -0.78).normalize(); // direction sunlight travels
@@ -134,7 +134,6 @@ export async function loadRoom(scene, onBytes, base = '') {
       range: json.range,
       col: e.col !== undefined,
       mirror: k === 'floor',
-      ...(e.grp === 'arch' && (k === 'accent' || k === 'blackmatte') ? { extra: cut, key: 'cut' } : {}),
     });
     return m;
   };
@@ -221,15 +220,15 @@ export async function loadRoom(scene, onBytes, base = '') {
     panes.push(m);
   };
   json.layout.glass.forEach((g) => pane(g.p, g.s, g.rz, g.band));
-  pane([9, 0.01, 1.8], [18, 3.4], 0);
+  pane([11.45, 0.01, 1.8], [22.9, 3.4], 0);
 
   // sunlight: real time, so people and chairs cast true shadows through the window frames
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.89, 0.74), 8.5);
   sun.position
     .copy(SUN)
     .multiplyScalar(-24)
-    .add(new THREE.Vector3(9, 1.5, -5));
-  sun.target.position.set(9, 1.5, -5);
+    .add(new THREE.Vector3(11.45, 1.5, -5));
+  sun.target.position.set(11.45, 1.5, -5);
   scene.add(sun, sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
@@ -237,16 +236,17 @@ export async function loadRoom(scene, onBytes, base = '') {
   sun.shadow.normalBias = 0.012;
   sun.shadow.radius = 2.2;
   const sc = sun.shadow.camera;
-  Object.assign(sc, { left: -11, right: 11, top: 7.1, bottom: -6.5, near: 4, far: 44 });
+  Object.assign(sc, { left: -13.4, right: 13.4, top: 7.1, bottom: -6.5, near: 4, far: 44 });
   sc.updateProjectionMatrix();
 
   // unseen boxes outside the shell, so no sunlight slips through its corners
   const block = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
   for (const [x, y, z, w, h, d] of [
-    [9, 3.95, -5.5, 19.4, 0.7, 11.9],
-    [20.4, 1.8, -5.5, 0.7, 5.2, 11.4],
-    [18.05, 1.8, -7.2, 0.1, 4.4, 8.4],
-    [18.05, 1.8, -1.1, 0.1, 4.4, 2.6],
+    [11.6, 3.95, -5.5, 24.6, 0.7, 11.9],
+    [23.27, 1.8, -2.4, 0.7, 5.2, 5.6],
+    [21.75, 1.8, -8, 0.7, 5.2, 6.4],
+    [20.5, 1.8, -4.82, 5, 4.4, 0.1],
+    [18.05, 1.8, -8.5, 0.1, 4.4, 5],
     [-0.35, 1.8, -5.5, 0.7, 4.4, 11.4],
     [9, 1.8, -11.35, 19.4, 4.4, 0.7],
   ]) {
@@ -257,7 +257,7 @@ export async function loadRoom(scene, onBytes, base = '') {
     scene.add(m);
   }
 
-  const door = entrance(scene, ceil, glow),
+  const door = entrance(scene, probes),
     thin = [];
   scene.traverse((o) => {
     if (o.isMesh && (o.material.transparent || o.material.alphaTest || o.material.colorWrite === false)) thin.push(o);

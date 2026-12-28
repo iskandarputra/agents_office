@@ -20,10 +20,10 @@ const LOOKS = [
   'Female_Adult_06',
 ];
 export const ROOM_FOR = 13,
-  DOOR = { x: 18, z: -2.75, w: 1.04, h: 2.16 };
+  DOOR = { x: 18, z: -5.44, w: 1.04, h: 2.16 };
 const IN = [17.3, DOOR.z],
   OUT = [18.95, DOOR.z],
-  HALL = [18.95, -4.35];
+  HALL = [18.95, -8.72]; // in the lift, see entrance.js
 const hash = (s) => {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -146,7 +146,8 @@ export class Live extends Office {
   freeSeat(d) {
     if (this.real.length >= ROOM_FOR) return null;
     const taken = new Set(this.real.map((a) => a.home)),
-      free = this.seats.filter((s) => s.id !== 13 && !taken.has(s) && !s.who),
+      // somebody off duty in a chair doesn't keep it: that person takes the session, see call()
+      free = this.seats.filter((s) => s.id !== 13 && !taken.has(s) && (!s.who || (s.who.off && !s.who.going))),
       par = d.parent && this.ids.get(d.parent)?.home;
     if (!par) {
       const o = [5, 1, 7, 3, 4, 2, 6, 0];
@@ -195,7 +196,7 @@ export class Live extends Office {
     const L = this.fun ? this.agents.filter((a) => a.off && !a.going && !(a.kind === 'tennis' && this.fun.my === 'tennis')) : [];
     if (!L.length) return null;
     const far = (a) => Math.hypot(a.p.pos.x - seat.x, a.p.pos.z - seat.z) + (a.seat ? 2.5 : 0) + (a.p.mv ? 2 : 0),
-      a = L.sort((x, y) => far(x) - far(y))[0];
+      a = L.includes(seat.who) ? seat.who : L.sort((x, y) => far(x) - far(y))[0];
     a.off = false;
     a.sync(d);
     a.home = seat;
@@ -217,7 +218,7 @@ export class Live extends Office {
     this.onChange?.(a);
   }
   *enter(a) {
-    a.p.pos.set(HALL[0] + U(-0.1, 0.1), 0, HALL[1]);
+    a.p.pos.set(...this.inLift(a));
     a.p.setYaw(0);
     a.p.play('idle', { fade: 0, at: R() });
     yield* this.go(a, ...OUT);
@@ -227,8 +228,24 @@ export class Live extends Office {
     if (a.seat) yield* this.stand(a);
     yield* this.walk(a, ...IN);
     yield* this.go(a, ...OUT);
-    yield* this.go(a, ...HALL);
+    yield* this.ride(a);
     this.remove(a);
+  }
+  /** The place in the lift with the most room around it. */
+  inLift(a) {
+    const L = [[0, 0], [-0.36, -0.32], [0.36, -0.32], [-0.36, 0.3], [0.36, 0.3]],
+      room = ([x, z]) => Math.min(0.5, ...this.agents.filter((o) => o !== a).map((o) => Math.hypot(o.p.pos.x - HALL[0] - x, o.p.pos.z - HALL[1] - z))),
+      [x, z] = L.reduce((b, q) => (room(q) > room(b) + 0.01 ? q : b));
+    return [HALL[0] + x, 0, HALL[1] + z];
+  }
+  /** Into the lift, and gone once its doors have closed. */
+  *ride(a) {
+    yield* this.go(a, HALL[0], HALL[1] + 0.75);
+    const [x, , z] = this.inLift(a);
+    yield* this.go(a, x, z);
+    a.spd = 0;
+    yield* this.face(a, 0);
+    for (let t = 0; t < 1.1 && !a.back; t += yield);
   }
   // the first picture of an office off duty shows everyone in the middle of something, so nobody has to walk there
   *walk(a, x, z, yaw = null) {
@@ -253,6 +270,7 @@ export class Live extends Office {
     s.who = a;
     a.seat = s;
     s.slide = s.slideT = 0;
+    a.p.keys = s.keys;
     a.p.pos.set(s.x, 0, s.z);
     a.p.setYaw(s.yaw);
     a.p.play('sit', { fade: 0, at: R() });
@@ -278,7 +296,7 @@ export class Live extends Office {
     this.agents.push(a);
     const p = a.p;
     if (walkIn) {
-      p.pos.set(HALL[0] + U(-0.1, 0.1), 0, HALL[1]);
+      p.pos.set(...this.inLift(a));
       p.setYaw(0);
       p.play('idle', { fade: 0, at: R() });
     } else {
@@ -600,7 +618,7 @@ export class Live extends Office {
     }
     yield* this.walk(a, ...IN);
     yield* this.go(a, ...OUT);
-    yield* this.go(a, ...HALL);
+    yield* this.ride(a);
   }
   update(dt, cam) {
     this.camPos = cam;
@@ -622,6 +640,9 @@ export class Live extends Office {
         if (!a.seat && Math.hypot(a.p.pos.x - 18.1, a.p.pos.z - DOOR.z) < 1.55 && Math.abs(a.p.pos.z - DOOR.z) < 1.5) near = true;
       d.k = damp(d.k || 0, near ? 1 : 0, near ? 5 : 2.2, dt);
       d.leaf.rotation.y = d.k * 1.45;
+      // the lift opens for whoever walks out of it or up to it
+      const ride = this.agents.some((a) => a.p.pos.x > 18.1 && a.p.pos.z < -6.6 && a.spd > 0.05);
+      d.open(damp(d.lift, ride ? 1 : 0, ride ? 7 : 3.2, dt));
     }
   }
 }

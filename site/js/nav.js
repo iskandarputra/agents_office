@@ -1,6 +1,6 @@
 // Walking routes: a 10 cm grid of free floor, A* over it, then the path is pulled tight.
 const S = 0.1,
-  NX = 180,
+  NX = 229,
   NY = 110;
 // blocked rectangles in floor-plan metres (x0,y0,x1,y1); y runs north, so three.js z = -y
 export const RECT = [
@@ -32,7 +32,14 @@ export const RECT = [
   [1.28, 5.48, 3.02, 5.94], // table tennis, arcade machine, record player
   [5.46, 7.42, 5.96, 8.88],
   [5.46, 9.28, 5.68, 9.82],
-  [17.19, 4.05, 18, 5.85], // fleet screen, charger of the coffee robot, electronics bench (robot/gear.js)
+  // fleet screen, charger of the coffee robot (robot/gear.js)
+  [17.95, 0, 18.05, 1.9],
+  [17.95, 2.94, 18.1, 11],
+  [18, 4.72, 22.9, 11], // the lab: glass with the door, north wall
+  [18.14, 4.0, 22.9, 4.75],
+  [21.55, 3.9, 22.9, 4.75],
+  [22.17, 0.65, 22.9, 3.8],
+  [19.45, 1.34, 21.15, 2.15], // shelves and bench, fume hood, side bench, table (pipeline/lab.py)
 ];
 export const DISC = [
   [5.42, 6.02, 0.2],
@@ -45,6 +52,10 @@ export const DISC = [
   [11.75, 6.6, 0.32],
   [6.45, 5.2, 0.16],
   [15.4, 5.2, 0.16],
+  [17.74, 4.42, 0.17],
+  [18.95, 3.45, 0.2],
+  [21.82, 2.75, 0.2],
+  [18.35, 0.62, 0.15], // stools and bin in the lab
 ];
 const R = 0.25,
   G = new Uint8Array(NX * NY);
@@ -52,7 +63,7 @@ for (let j = 0; j < NY; j++)
   for (let i = 0; i < NX; i++) {
     const x = (i + 0.5) * S,
       y = (j + 0.5) * S;
-    let b = x < R || y < R || x > 18 - R || y > 11 - R;
+    let b = x < R || y < R || x > 22.9 - R || y > 11 - R;
     for (const r of RECT) {
       const dx = Math.max(r[0] - x, 0, x - r[2]),
         dy = Math.max(r[1] - y, 0, y - r[3]);

@@ -129,14 +129,14 @@ log("unwrap A")
 unwrap(B, 1.2 / 2048)
 log("unwrap B")
 # probes: small cubes whose faces sample light from six directions
-nx, ny, zs = 15, 9, (0.55, 1.35, 2.2)
+nx, ny, zs = 19, 9, (0.55, 1.35, 2.2)
 PV = []
 PF = []
 r = 0.02
 for z in zs:
     for j in range(ny):
         for i in range(nx):
-            c = Vector((0.6 + i * (16.8 / (nx - 1)), 0.55 + j * (9.9 / (ny - 1)), z))
+            c = Vector((0.6 + i * 1.2, 0.55 + j * (9.9 / (ny - 1)), z))
             b = len(PV)
             for ax in range(3):
                 for s in (1, -1):
@@ -157,7 +157,7 @@ po.visible_diffuse = False
 po.visible_shadow = False
 po.visible_glossy = False
 po.visible_transmission = False
-lay["probes"] = dict(nx=nx, ny=ny, nz=len(zs), x0=0.6, dx=16.8 / (nx - 1), y0=0.55, dy=9.9 / (ny - 1), z=zs)
+lay["probes"] = dict(nx=nx, ny=ny, nz=len(zs), x0=0.6, dx=1.2, y0=0.55, dy=9.9 / (ny - 1), z=zs)
 po["k"] = "p"
 json.dump(lay, open(OUT + "layout.json", "w"))
 bpy.ops.wm.save_as_mainfile(filepath=OUT + "geo.blend", copy=True)

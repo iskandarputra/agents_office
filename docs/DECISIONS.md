@@ -28,7 +28,12 @@ What was chosen, why, and what would be a reason to change it.
 - **A working person never orders coffee by themselves.** In the live office they stand for a session, and the session didn't ask. You can ask for them.
 - **Roles come from a file, never from a guess.** A folder called "firmware" may be a website. The file is read in the hook, so that folder paths never leave it.
 - **The fleet screen shows simulated data and says so.** It reads one small object, so real robots can be connected without touching the drawing.
-- **Bench, fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table, so the room didn't have to be computed again.
+- **The lab is a room of its own, and its light is computed.** Soldering and solvents need extraction, and a bench among the desks looked like a prop. Instruments that stand still are part of the model, so their shadows are right and they cost almost nothing. Only the displays and the iron are drawn by the page.
+- **Fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table.
+- **People come and go by lift.** Before, they appeared in an empty hallway. A lift explains where they come from, and its doors hide the moment they appear.
+- **Off duty, a chair is only borrowed.** People may sit at any desk that no session has. If a session needs that desk, the person who sits there takes it, which is also the quickest way.
+- **One material for the page: frosted glass.** The room stays visible behind it. There is one strong colour, amber, and it only means that something needs you. The glass turns solid on slow computers, and for people who ask their system for less transparency.
+- **Portraits instead of coloured dots in the list.** They are taken from the 3D people once, so there are no extra files, and they always match.
 - **Sound only after a click.** Browsers require it, and an office page should be quiet by default.
 - **Ten people in total off duty and working, thirteen at most when all have work.** There are ten different people, and a fuller room costs frames.
 - **Thirteen places.** That's eight desks and five meeting chairs. More agents are listed by name as waiting for a place. A second floor would be the way to grow.

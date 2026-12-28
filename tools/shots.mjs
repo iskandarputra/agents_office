@@ -1,5 +1,5 @@
 // Takes pictures of the office into tools/out/.
-//   node shots.mjs                         the seven views of the demo
+//   node shots.mjs                         all views of the demo
 //   node shots.mjs --live --ui             the live room with a test crowd, with the panels showing
 //   node shots.mjs --person Ben --dist .9  a person up close (name as in the list)
 //   node shots.mjs --at 13,1.7,6.7 --to 17.6,1.3,7.9   from one point to another (metres: x along the windows, height, depth)
@@ -42,7 +42,7 @@ if (o.evening)
     t.dispatchEvent(new Event('input'));
   });
 if (!o.ui) await page.addStyleTag({ content: '.ui,#panel{display:none!important}' });
-const views = o.person || o.at ? [o.person || 'point'] : ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'robots'];
+const views = o.person || o.at ? [o.person || 'point'] : ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'lobby', 'lab', 'robots'];
 for (const v of views) {
   const found = await page.evaluate(
     ([v, o]) => {

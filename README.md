@@ -35,6 +35,10 @@ To look around without connecting anything, open `http://127.0.0.1:4317/?demo`. 
 
 The board on the wall and the meeting room screen show the same live information. Code on the desk monitors is decoration.
 
+## The rooms
+
+Desks, a meeting room, a kitchen, a lounge, an electronics lab with a fume hood, and a lobby with the lift people arrive in. The buttons at the bottom of the page take you to each of them.
+
 ## Off duty
 
 People without a session relax. They have a light name tag, and they never count as agents. When a session starts, one of them gets up and goes to a desk.

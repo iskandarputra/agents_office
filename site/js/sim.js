@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Person, damp, wrap } from './people.js';
 import { route, free, blockDisc } from './nav.js';
 import { solder, stop as leaveBench, SPOT as BENCHSPOT } from './robot/bench.js';
+import { PROBE, TABLE as LABTABLE } from './robot/lab.js';
 
 const R = Math.random,
   U = (a, b) => a + R() * (b - a),
@@ -155,6 +156,7 @@ export const PLACES = {
     [6.95, 7.55, -1, 0.35],
   ],
   bench: [BENCHSPOT],
+  probe: [PROBE],
   window: [
     [6.3, 0.75, 0, -1],
     [11, 0.75, 0, -1],
@@ -674,7 +676,7 @@ export class Sim extends Office {
     n.p.play('think', { at: 0.3, fade: 0 });
     const b = A('Ben');
     b.p.pos.set(BENCHSPOT[0], 0, -BENCHSPOT[1]);
-    b.p.setYaw(yawOf(1, 0));
+    b.p.setYaw(yawOf(BENCHSPOT[2], BENCHSPOT[3]));
     b.p.play('idle', { at: 0.2, fade: 0 });
     for (const a of this.agents) {
       a.emit('task.start', `Started: ${a.task}`);
@@ -725,7 +727,7 @@ export class Sim extends Office {
     }
   }
   *errand(a) {
-    const own = { electronics: ['bench', 'bench', 'bench', 'bench'], embedded: ['bench', 'bench'], fleet: ['fleet', 'fleet', 'fleet', 'fleet'] }[a.job] || [],
+    const own = { electronics: ['bench', 'bench', 'bench', 'probe'], embedded: ['probe', 'probe', 'bench'], fleet: ['fleet', 'fleet', 'fleet', 'fleet'] }[a.job] || [],
       kind = a.first ? own[0] : pick(['coffee', 'shelf', 'board', 'visit', 'coffee', 'shelf', 'window', ...own]);
     a.first = false;
     const p = a.p;
@@ -775,7 +777,8 @@ export class Sim extends Office {
         coffee: 'Taking a short break',
         shelf: 'Looking something up',
         board: 'Checking the task board',
-        bench: 'Working at the electronics bench',
+        bench: 'Working in the electronics lab',
+        probe: 'Checking signals in the lab',
         fleet: 'Checking the robots on the fleet screen',
         window: 'Taking a short break',
       }[kind],
@@ -813,6 +816,16 @@ export class Sim extends Office {
         leaveBench(this, a);
       }
       yield* this.wait(0.5);
+    }
+    if (kind === 'probe') {
+      a.set('work', a.job === 'embedded' ? 'reading the logic analyser' : 'measuring a signal');
+      p.look.set(LABTABLE.x - 0.46, 1.08, -LABTABLE.y);
+      p.lookT = 0.7;
+      p.play('look', { fade: 0.5 });
+      yield* this.wait(5);
+      p.play('think', { fade: 0.5 });
+      yield* this.wait(U(12, 22));
+      p.lookT = 0;
     }
     if (kind === 'fleet') {
       a.set('work', 'checking the robots');

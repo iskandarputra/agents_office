@@ -11,6 +11,8 @@ import { Sim, ROSTER, STATE } from './sim.js';
 import { Live } from './live.js';
 import { officeFeed, hasFeed, pretendFeed } from './feed.js';
 import { Screens } from './screens.js';
+import { free } from './nav.js';
+import { portrait } from './portraits.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
@@ -162,14 +164,18 @@ let follow = null,
   tour = 0;
 // eye and target in floor-plan metres (x, height, y)
 const VIEWS = {
-  overview: { e: [9, 13.2, -8.6], t: [9, 0, 5.2] },
+  overview: { e: [10.9, 17.6, -11], t: [10.9, 0, 5.1] },
   desks: { e: [16.5, 1.8, 5.75], t: [9.6, 0.95, 3.5] },
   meeting: { e: [5.0, 1.72, 7.0], t: [2.7, 1.1, 9.5] },
   kitchen: { e: [11.9, 1.75, 7.2], t: [8.1, 1.05, 10.1] },
   lounge: { e: [6.7, 1.6, 4.9], t: [2.1, 0.72, 2.4] },
   board: { e: [13.0, 1.72, 6.75], t: [17.6, 1.35, 7.9] },
   robots: { e: [8.35, 1.62, 7.35], t: [5.75, 1.22, 8.75] },
-  bench: { e: [15.35, 1.7, 6.1], t: [17.4, 1.12, 4.95] },
+  lobby: { e: [18.35, 1.66, 5.05], t: [20.35, 1.2, 7.3] },
+  lab: { e: [18.42, 1.72, 0.62], t: [20.95, 1.12, 3.6] },
+  bench: { e: [18.85, 1.72, 2.75], t: [20.15, 1.16, 4.5] },
+  probe: { e: [18.7, 1.62, 0.6], t: [20.15, 1.05, 1.75] },
+  hood: { e: [20.55, 1.7, 2.75], t: [22.2, 1.42, 4.4] },
   fleet: { e: [7.35, 1.5, 8.15], t: [5.7, 1.45, 8.15] },
 };
 function look(e, t, k = 2.4) {
@@ -186,7 +192,7 @@ function view(n) {
   tour = 0;
   const v = VIEWS[n];
   let e = v.e;
-  if (n === 'overview' && innerWidth < innerHeight) e = [9, 21, -13];
+  if (n === 'overview' && innerWidth < innerHeight) e = [11.4, 26, -15];
   look(e, v.t);
   mark(n);
 }
@@ -267,8 +273,8 @@ const pan = (dx, dy) => {
   bound();
 };
 const bound = () => {
-  goal.t.x = THREE.MathUtils.clamp(goal.t.x, 0.5, 17.5);
-  goal.t.z = THREE.MathUtils.clamp(goal.t.z, -10.5, -0.5);
+  goal.t.x = THREE.MathUtils.clamp(goal.t.x, 0.5, 22.4);
+  goal.t.z = THREE.MathUtils.clamp(goal.t.z, goal.t.x > 17.5 ? -7.8 : -10.5, -0.5);
   goal.t.y = THREE.MathUtils.clamp(goal.t.y, 0, 2.6);
 };
 addEventListener('keydown', (e) => {
@@ -291,6 +297,11 @@ addEventListener('blur', () => {
 const eye = new THREE.Vector3(),
   LO = new THREE.Vector3(0.35, 0.25, -10.7),
   HI = new THREE.Vector3(17.7, 3.05, -0.45);
+// the lab is a room of its own, so the camera stays on the side of the glass it looks at
+const LAB0 = new THREE.Vector3(18.3, 0.25, -4.5),
+  LAB1 = new THREE.Vector3(22.6, 2.95, -0.45),
+  LOB0 = new THREE.Vector3(18.25, 0.25, -7.8),
+  LOB1 = new THREE.Vector3(21.1, 2.8, -5.0);
 let held = null; // a camera held by a game: { e, t, side }
 function moveCamera(dt) {
   if (held) {
@@ -334,11 +345,15 @@ function moveCamera(dt) {
   cam.d = damp(cam.d, goal.d, k, dt);
   eye.set(Math.sin(cam.po) * Math.sin(cam.az), Math.cos(cam.po), Math.sin(cam.po) * Math.cos(cam.az));
   let d = cam.d;
+  const east = cam.t.x > 18.1,
+    lobby = cam.t.z < -4.82,
+    lo = east ? (lobby ? LOB0 : LAB0) : LO,
+    hi = east ? (lobby ? LOB1 : LAB1) : HI;
   if (goal.d < 8.2)
     for (const a of ['x', 'y', 'z']) {
       const v = eye[a];
-      if (v > 1e-4) d = Math.min(d, Math.max(0.4, (HI[a] - cam.t[a]) / v));
-      else if (v < -1e-4) d = Math.min(d, Math.max(0.4, (LO[a] - cam.t[a]) / v));
+      if (v > 1e-4) d = Math.min(d, Math.max(0.4, (hi[a] - cam.t[a]) / v));
+      else if (v < -1e-4) d = Math.min(d, Math.max(0.4, (lo[a] - cam.t[a]) / v));
     }
   cam.sd = cam.sd === undefined ? d : d < cam.sd ? damp(cam.sd, d, 14, dt) : damp(cam.sd, d, 6, dt);
   camera.position.copy(cam.t).addScaledVector(eye, cam.sd);
@@ -526,7 +541,7 @@ const hover = { x: -1, y: -1, a: null },
   ray = new THREE.Raycaster(),
   caps = [];
 let sel = null;
-const WORK = new Set(['coffee', 'robot', 'fleet', 'bench']); // what can be clicked on a working day too
+const WORK = new Set(['coffee', 'robot', 'fleet', 'bench', 'hood', 'probe']); // what can be clicked on a working day too
 function hit(x, y) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
   const h = ray.intersectObjects([...caps, ...things.picks.filter((o) => sim.fun || WORK.has(o.userData.thing))], false)[0];
@@ -546,7 +561,7 @@ function pickAt(x, y) {
     const k = -o.y / d.y,
       px = o.x + d.x * k,
       pz = o.z + d.z * k;
-    if (px > 0.3 && px < 17.7 && pz < -0.3 && pz > -10.7) sim.tray.call(px, pz);
+    if (px > 0.3 && px < 22.6 && pz < -0.3 && pz > -10.7 && free(px, pz)) sim.tray.call(px, pz);
   }
   tapped = now;
 }
@@ -576,7 +591,8 @@ function select(a) {
         d = seated ? 2.5 : 3.0,
         x = a.p.pos.x + Math.sin(az) * d,
         z = a.p.pos.z + Math.cos(az) * d,
-        out = Math.max(0, 0.5 - x, x - 17.5) + Math.max(0, z + 0.6, -10.5 - z),
+        lab = a.p.pos.x > 18 && a.p.pos.z > -4.8,
+        out = lab ? Math.max(0, 18.3 - x, x - 22.5) + Math.max(0, z + 0.6, -4.4 - z) : Math.max(0, 0.5 - x, x - 17.5) + Math.max(0, z + 0.6, -10.5 - z),
         wall = (a.p.pos.x < 5.4 && a.p.pos.z < -6) !== (x < 5.4 && z < -6) ? 2 : 0,
         c = out * 3 + wall + Math.abs(wrap(az - cam.az)) * 0.12 + Math.abs(o - off) * 0.4;
       if (!best || c < best.c) best = { c, az, d };
@@ -608,6 +624,7 @@ function panel(force) {
   const a = sel;
   if (!a) return;
   followed();
+  $('pface').style.backgroundImage = a.face ? `url(${a.face})` : '';
   const c = sim.coffee.status(a);
   $('pcof').hidden = !c.text;
   $('pcofb').disabled = !c.can;
@@ -652,6 +669,16 @@ function offPanel(a) {
   $('pstate').style.setProperty('--c', STATE.off[1]);
   $('ptt').textContent = `Play table tennis with ${a.name}`;
 }
+/** Gives one person a picture in the list, when there's one to give. A picture costs one very small drawing of that person. */
+function faces() {
+  const a = sim.agents.filter((x) => x.btn && !x.face).sort((x, y) => (x.tries || 0) - (y.tries || 0))[0];
+  if (!a) return;
+  a.tries = (a.tries || 0) + 1;
+  a.face = portrait(a, renderer, scene);
+  if (!a.face) return;
+  a.btn.children[0].style.backgroundImage = `url(${a.face})`;
+  if (a === sel) panel(true);
+}
 function roster() {
   if (live) header();
   const W = sim.waiting || [];
@@ -686,7 +713,7 @@ function people(L, order) {
       b._s = a.state + a.doing + a.name + a.says;
       b.children[1].textContent = a.name;
       b.classList.toggle('sub', !!a.d?.parent);
-      b.children[0].style.background = s[1];
+      b.children[0].style.setProperty('--c', s[1]);
       b.children[2].textContent = a.off
         ? a.says || 'Relaxing'
         : asks(a)
@@ -1120,6 +1147,7 @@ function tune(ms) {
     }
     fn = 0;
     size();
+    document.body.classList.toggle('plain', Q.level < 2); // blurred glass is only for computers that manage the rest
   }
 }
 let acc = 0,
@@ -1161,6 +1189,7 @@ function frame(ms, first, dry) {
   if (acc > 240 || first) {
     acc = 0;
     roster();
+    if (!dry) faces();
     panel();
     if (hover.x >= 0 && !drag.on) {
       hover.a = hit(hover.x, hover.y);

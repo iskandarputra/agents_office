@@ -37,7 +37,9 @@
 - In a tight spot the robot and a person can come closer than they would in life.
 - When someone's desk is taken over by a new session, a cup on it stays until the robot collects it.
 - Nobody pets the robot, waters the plants or carries a plate. There's no recording that fits.
-- The door, elevator hall and other rooms: agents come in from a short hallway, and there's nothing beyond it.
+- Nobody uses the lobby's bench, coats or parcels, and the lift has only one floor.
+- In the lab, people solder and read the instruments. Nobody works in the fume hood, uses the printer or sits on the stools: there's no recording that fits.
+- Blurred glass over a moving picture costs time on the graphics card. This wasn't measured on a real one. On the lowest quality the glass is solid.
 
 ## Next steps for realism
 
