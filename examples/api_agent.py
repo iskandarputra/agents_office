@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Iskandar Putra (https://github.com/iskandarputra/agents_office)
 """A small AI agent that runs on an API key and shows up in the Agent office.
 
 It works with DeepSeek, OpenAI and any other service that offers the same "chat completions" API.

@@ -2,6 +2,8 @@
 
 **See which of your AI agents needs you, and what they did for each project.**
 
+![The office with people working at their desks, a list of agents on the left and the views at the bottom](docs/office.jpg)
+
 A realistic 3D office where every person is one of your AI coding sessions (Claude Code, Codex or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs on your own computer and only watches. It can't approve, stop or change anything in a session.
 
 ## What it's for
@@ -27,6 +29,8 @@ With one session you just look at the terminal. With three or more, one of them 
 You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install and no key to enter.
 
 ```bash
+git clone https://github.com/iskandarputra/agents_office.git
+cd agents_office
 node bin/office.mjs connect    # once: lets Claude Code tell the office what it's doing
 node bin/office.mjs start      # opens the office at http://127.0.0.1:4317
 ```
@@ -148,7 +152,9 @@ If you move this folder, run `connect` again. Its own files are in `~/.local/sha
 
 ## Update
 
-An update comes as a small package. It checks for files you changed, saves a backup, and can be undone:
+With git, run `git pull`, start the office again and reload the page.
+
+Without git, an update comes as a small package. It checks for files you changed, saves a backup, and can be undone:
 
 ```bash
 node update.mjs /path/to/agent-office           # looks first, then updates
@@ -165,4 +171,12 @@ You don't need to run `connect` again.
 
 ## For developers
 
-Start with [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Credits and licences are in [LICENSES.md](LICENSES.md).
+Start with [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence and credit
+
+© 2026 [Iskandar Putra](https://github.com/iskandarputra). Free to use, change, share and sell under the [MIT License](LICENSE), as long as the copyright line and the licence text stay with every copy.
+
+If you show or build on it, a line like "Based on Agent office by Iskandar Putra" with a link here is very welcome.
+
+The people, some furniture, the robot's shape, the font and three.js were made by others and have their own licences. They're listed in [LICENSES.md](LICENSES.md). This project isn't made or approved by Anthropic, OpenAI or any other company named here.

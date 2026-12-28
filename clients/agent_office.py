@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Iskandar Putra (https://github.com/iskandarputra/agents_office)
 """Shows any Python program that uses AI in the Agent office. One file, no packages needed.
 
     from agent_office import Agent

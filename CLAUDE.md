@@ -47,6 +47,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
 - Characters are looks and nothing more. A choice stays in the browser under a name that's on the page anyway (project, kind of helper), never a folder path or an id. It must not touch or delay a session.
 - Running the office must not need `npm install`. Browser and Blender packages stay in `tools/` and `pipeline/`.
+- The project is under MIT, © Iskandar Putra. Keep `LICENSE`, `site/LICENSE.txt` (the same text) and the credits in About. Work by others needs a licence that allows changing, sharing and selling, a line in `LICENSES.md` and a credit in About.
 - Words on screen: plain, short sentences. No internal names.
 
 ## Pitfalls

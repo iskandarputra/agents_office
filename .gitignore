@@ -1,4 +1,6 @@
 node_modules/
+.update-backup/
+update.log
 __pycache__/
 tools/out/
 pipeline/build/

@@ -1,7 +1,12 @@
 {
   "name": "agent-office",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "A realistic 3D office that shows what your Claude Code sessions are doing. Runs on your own computer and only reads activity.",
+  "license": "MIT",
+  "author": "Iskandar Putra (https://github.com/iskandarputra)",
+  "homepage": "https://github.com/iskandarputra/agents_office",
+  "repository": { "type": "git", "url": "git+https://github.com/iskandarputra/agents_office.git" },
+  "bugs": "https://github.com/iskandarputra/agents_office/issues",
   "type": "module",
   "private": true,
   "bin": { "agent-office": "bin/office.mjs" },

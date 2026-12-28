@@ -44,7 +44,7 @@ node tools/speed.mjs --chrome      # opens your own Chrome, uses your graphics c
 
 ## A new version
 
-1. Raise `version` in `package.json`.
+1. Raise `version` in `package.json` and `CITATION.cff`.
 2. `node tools/make-update.mjs ../the-old-version ../agent-office-update` packs the update.
 3. Try it on copies: an untouched old version, one with your own edit, and one that is connected. Then run it with `--undo`.
 

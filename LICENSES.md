@@ -1,6 +1,14 @@
 # Licences and credits
 
-Keep the credits in the About window of the page (`site/index.html`): two of the models require it.
+**Agent office is © 2026 [Iskandar Putra](https://github.com/iskandarputra), under the [MIT License](LICENSE).** That covers everything made for this project. The parts below were made by others and keep their own licences, which also allow changing, sharing and selling.
+
+## If you share or build on it
+
+- **Keep `LICENSE`** (or `site/LICENSE.txt`) with its copyright line in every copy, also in a changed one or a part of it. MIT requires this.
+- **Keep the other licence files and the credits** in the About window (`site/index.html`), or give them somewhere else people can find them. The sofa and the plant (CC BY 4.0) require a credit with names, and the robot (Apache 2.0) its licence and a note of what was changed.
+- **A visible credit is a wish, not a duty:** "Based on Agent office by Iskandar Putra", with a link. Thank you.
+
+## Made by others
 
 | What | Where | Licence |
 |---|---|---|
@@ -16,6 +24,8 @@ The three furniture models come from [Khronos glTF Sample Assets](https://github
 
 The robot comes from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) at commit `0b8773ab17a2472e819ac366cd9f73d4df352435`.
 
-Everything else was made for this project: the room, the electronics lab with its equipment, the lobby, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. No licence has been chosen for it yet. Choose one before you give it to others.
+Everything else was made for this project: the room, the electronics lab with its equipment, the lobby, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. It's under the MIT License above.
+
+The names Claude Code, Codex, DeepSeek, LiteLLM and Apollo belong to their owners, and are used only to say what works with the office. None of them made or approved this project.
 
 Blender and its Python module are under the GPL. They're only used to make files; no part of Blender is in this project.

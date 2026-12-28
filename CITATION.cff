@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use or show this project, please credit it like this.
+title: Agent office
+type: software
+authors:
+  - family-names: Putra
+    given-names: Iskandar
+    alias: iskandarputra
+repository-code: https://github.com/iskandarputra/agents_office
+license: MIT
+version: 1.6.1
+date-released: '2026-12-28'

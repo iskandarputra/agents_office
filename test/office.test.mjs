@@ -940,3 +940,18 @@ test('robots: the fleet screen says its data is simulated, and the service never
   assert.match(js('fun/ui.js'), /Simulated, not a real robot/);
   for (const f of ['robot/coffee.js', 'robot/tray.js', 'robot/fleet.js', 'robot/gear.js']) assert.doesNotMatch(js(f), /fetch\(|\.d\.|WebSocket/, f);
 });
+test('the licence and every credit are where they have to be', () => {
+  const at = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
+    own = at('LICENSE'),
+    page = at('site/index.html'),
+    pkg = JSON.parse(at('package.json'));
+  assert.match(own, /^MIT License\n\nCopyright \(c\) 2026 Iskandar Putra/);
+  assert.equal(at('site/LICENSE.txt'), own, 'the page can be shared without the rest');
+  for (const who of ['Iskandar Putra', 'Microsoft', 'Wayfair', 'Darmstadt Graphics Group', 'Apptronik', 'three.js', 'Instrument Sans']) {
+    assert.ok(page.includes(who), `${who} in the About window`);
+    assert.ok(at('LICENSES.md').includes(who), `${who} in LICENSES.md`);
+  }
+  for (const f of ['site/LICENSE-rocketbox.txt', 'site/LICENSE-apollo.txt', 'site/vendor/three/LICENSE', 'site/vendor/font/LICENSE']) assert.ok(at(f).length > 900, f);
+  assert.equal(pkg.license, 'MIT');
+  assert.ok(at('CITATION.cff').includes(`version: ${pkg.version}`));
+});
