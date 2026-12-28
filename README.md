@@ -1,8 +1,26 @@
 # Agent office
 
-A realistic 3D office where the people are your AI agents. When a Claude Code session is working, someone sits at a desk and types. When it needs your permission, they stand up and wave. When nothing is running, everyone relaxes: table tennis, an arcade machine, music, a film, coffee and naps.
+**See which of your AI agents needs you, and what they did for each project.**
 
-It runs on your own computer. It only watches: it can't approve, stop or change anything in a session.
+A realistic 3D office where every person is one of your AI coding sessions (Claude Code, Codex or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs on your own computer and only watches. It can't approve, stop or change anything in a session.
+
+## What it's for
+
+With one session you just look at the terminal. With three or more, one of them soon sits waiting for a yes while you look at another. The office is for that moment.
+
+| You want to | What you do |
+|---|---|
+| **Stop agents from waiting on you** | Click the bell. You get an alert when a session needs you or is finished, also while you're in another window. The tab's title counts who is waiting |
+| **Show a client what was done** | Open **Work**, pick the project, then **Copy summary** or **Save as CSV**: hours agents worked, days, requests, and API cost as an estimate. Nothing about other clients is in it |
+| **Know if you can start something big** | Look at your plan's 5-hour and weekly limits in the corner |
+| **Run more work side by side** | See all sessions and their helpers in one room, across accounts and tools |
+| **Explain AI agents to other people** | Show the demo. Every name in it is invented, so no client is on the screen |
+
+**Who it's for:** freelancers and small agencies who use AI agents for clients, developers with several sessions at once, and people who teach or present AI work.
+
+**Who doesn't need it:** if you run one session now and then, you mostly get a nice office with a table tennis table. That's fine too.
+
+**Does it make money?** Not by itself. It can save paid time by showing sooner that an agent is stuck, and it gives you numbers for an invoice. What you charge is up to you and your client. [Use cases](docs/USE-CASES.md) shows how to set that up step by step.
 
 ## Start
 
@@ -13,7 +31,7 @@ node bin/office.mjs connect    # once: lets Claude Code tell the office what it'
 node bin/office.mjs start      # opens the office at http://127.0.0.1:4317
 ```
 
-Open that address in Chrome, Edge, Firefox or Safari on a computer with a graphics card. Sessions you start from now on walk in through the door. A session that was already open may need a restart before it shows up.
+Open that address in Chrome, Edge, Firefox or Safari on a computer with a graphics card. Leave the tab open. Sessions you start from now on walk in through the door. A session that was already open may need a restart before it shows up.
 
 `connect` adds entries to Claude Code's `settings.json`: hooks for activity, a status line for limits, and an address for token counts. It keeps everything else in that file, passes your own status line through, and saves a copy of the old version next to it. It works with a normal Claude subscription login. The office never uses your login.
 
@@ -84,6 +102,16 @@ node bin/office.mjs roles     # makes roles.json and says where it is
 ```
 
 Those three put their own things on the desk and the monitors. Any other words show in the panel. A folder that isn't listed has no role. If the office was open when you updated, start it again. More in [docs/ROBOTS.md](docs/ROBOTS.md).
+
+## Work
+
+Click **Work** on the left for today, 7 days, this month or last month:
+
+- **Worked** is the time agents worked. It isn't your own time. Two sessions side by side in one project count once.
+- **Waited** is how long sessions stood still because they needed an answer from you. Alerts help to bring it down.
+- **Requests** is how often you gave them something to do.
+
+Time is counted while the office program runs, and kept for 100 days on this computer. It stores project names and times, never what was said or done. Two folders with the same name count as one project.
 
 ## Usage
 

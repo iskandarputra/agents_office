@@ -3,7 +3,8 @@ import fs from 'node:fs';
 const SLOT = 10 * 60e3,
   HOUR = 3600e3,
   DAY = 24 * HOUR,
-  KEEP = 8 * DAY;
+  KEEP = 8 * DAY,
+  LONG = 100 * DAY; // for the Work view, as long as work.mjs keeps times
 const COUNTS = ['in', 'out', 'read', 'write', 'n', 'cost'];
 const num = (v, max = 1e15) => (Number.isFinite(+v) && +v > 0 ? Math.min(+v, max) : 0);
 const zero = () => ({ in: 0, out: 0, read: 0, write: 0, n: 0, cost: 0, guess: false });
@@ -71,11 +72,11 @@ export class Usage {
     }
   }
   trim(now = Date.now()) {
-    for (const [k, b] of this.buckets) if (b.ts < now - KEEP) this.buckets.delete(k);
+    for (const [k, b] of this.buckets) if (b.ts < now - LONG) this.buckets.delete(k);
   }
   /** One answer from a model. The same request id is counted once. */
   request(r, loading) {
-    if (!r?.session || !Number.isFinite(r.ts) || r.ts < Date.now() - KEEP || r.ts > Date.now() + HOUR) return false;
+    if (!r?.session || !Number.isFinite(r.ts) || r.ts < Date.now() - LONG || r.ts > Date.now() + HOUR) return false;
     if (r.id) {
       const id = `${r.session} ${r.id}`;
       if (this.seen.has(id)) return false;
@@ -137,6 +138,23 @@ export class Usage {
     if (this.gate && s.via === this.gate) return 'litellm';
     return s.billing === 'plan' || s.billing === 'api' ? s.billing : 'unknown';
   }
+  /** Tokens per day and project, for the Work view. What LiteLLM counts is left out: it doesn't know projects. */
+  projects() {
+    const o = new Map();
+    for (const b of this.buckets.values()) {
+      const s = this.sessions.get(b.session) || {},
+        g = this.group(b.session),
+        d = new Date(b.ts).setHours(0, 0, 0, 0),
+        project = s.project || s.name || 'Session',
+        k = `${d} ${project}`;
+      if (g === 'litellm') continue;
+      if (!o.has(k)) o.set(k, { ts: d, project, groups: {} });
+      const t = (o.get(k).groups[g] ??= { tokens: 0, cost: 0 });
+      t.tokens += b.in + b.write + b.out;
+      if (g === 'api' && !s.via) t.cost += b.cost;
+    }
+    return [...o.values()];
+  }
   report(now = Date.now()) {
     const day = new Date(now);
     day.setHours(0, 0, 0, 0);
@@ -148,6 +166,7 @@ export class Usage {
       for (const k in from) if (b.ts >= from[k]) add(o[k], b);
     };
     for (const b of this.buckets.values()) {
+      if (b.ts < now - KEEP) continue;
       const s = this.sessions.get(b.session) || {},
         g = (groups[this.group(b.session)] ??= { total: span(), models: {}, sessions: {} });
       if (s.via && b.cost) b.cost = 0; // sent somewhere else, so Claude's list prices say nothing about it

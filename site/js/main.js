@@ -16,6 +16,8 @@ import { Screens } from './screens.js';
 import { free } from './nav.js';
 import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
+import { startWork } from './work.js';
+import { Alerts } from './alerts.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
@@ -803,6 +805,7 @@ async function start() {
   document.body.classList.toggle('live', live);
   header();
   startUsage(live);
+  startWork(live);
   const all = firstLooks(now || []);
   const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
@@ -905,6 +908,7 @@ async function start() {
         },
         onData: (d) => {
           offset = Date.now() - d.now;
+          alerts.take(d.agents);
           take(d);
           ok();
         },
@@ -929,6 +933,7 @@ async function start() {
     things,
     gear,
     who,
+    alerts,
     cast,
     take,
     openDay,
@@ -962,6 +967,7 @@ async function start() {
   frame(0, true);
   frame(16);
   document.body.classList.add('ready');
+  hello();
   if (!T.manual) requestAnimationFrame(loop);
 }
 let lib,
@@ -1418,6 +1424,31 @@ $('pico').onchange = (e) => {
   picked();
 };
 picture(true);
+const alerts = new Alerts({
+  button: $('alert'),
+  open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
+  say: (t) => ui.say(t),
+});
+/** Says once what this is for. About shows it again. */
+function hello() {
+  if (window.__test) return;
+  try {
+    if (localStorage.getItem('agent-office.hello')) return;
+    localStorage.setItem('agent-office.hello', '1');
+  } catch {
+    // then it shows each time
+  }
+  $('hello').showModal();
+}
+$('why').onclick = () => {
+  $('info').close();
+  $('hello').showModal();
+};
+$('hellox').onclick = () => $('hello').close();
+$('helloa').onclick = () => {
+  $('hello').close();
+  if (!alerts.on) alerts.set(true);
+};
 $('infox').onclick = () => $('info').close();
 start().catch((e) => {
   console.error(e);

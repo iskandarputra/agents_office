@@ -312,6 +312,8 @@ test(
 );
 
 import { Usage, hostOf } from '../server/usage.mjs';
+import { range, sum, summary, csv } from '../site/js/work.js';
+import { together, dayOf } from '../server/work.mjs';
 import { fromTelemetry } from '../server/sources/telemetry.mjs';
 import { fromLiteLLM, readLiteLLM } from '../server/sources/litellm.mjs';
 import { fromCodexAccount } from '../server/sources/codex-account.mjs';
@@ -462,7 +464,8 @@ test('usage: periods, old counts and a restart', () => {
   u.request(req({ id: '1' }));
   u.request(req({ id: '2', ts: Date.now() - 6 * h }));
   u.request(req({ id: '3', ts: Date.now() - 100 * h }));
-  assert.equal(u.request(req({ id: '4', ts: Date.now() - 300 * h })), false);
+  assert.equal(u.request(req({ id: '4', ts: Date.now() - 300 * h })), true, 'kept for the Work view');
+  assert.equal(u.request(req({ id: '5', ts: Date.now() - 2500 * h })), false);
   u.limits({ windows: { seven_day: { used: 3 } } });
   fs.appendFileSync(file, '{"r":{"ts":');
   for (const x of [u, new Usage({ file }), new Usage({ file })]) {
@@ -473,6 +476,113 @@ test('usage: periods, old counts and a restart', () => {
     );
   }
   assert.equal(fs.statSync(file).mode & 0o077, 0);
+});
+// two in the afternoon yesterday, so that no test runs across midnight
+const noon = () => new Date(Date.now() - 24 * 3600e3).setHours(14, 0, 0, 0),
+  MIN = 60e3;
+const shift = (o, list) => {
+  const t0 = noon();
+  o.take(list.map(([min, agent, type, x]) => ({ agent, type, ts: t0 + min * MIN, ...x })));
+};
+const row = (o, name) => o.work.report(o.usage.projects()).days[0].projects.find((p) => p.name === name);
+test('work: time per project, work side by side counted once, waiting apart', () => {
+  assert.equal(together([[0, 10], [5, 8], [20, 30], [9, 12]]), 22);
+  const o = createOffice({ token: 't' });
+  shift(o, [
+    [0, 'a', 'turn.start', { project: 'shop' }],
+    [0, 'b', 'turn.start', { project: 'shop' }],
+    [1, 'x', 'turn.start', { project: 'blog' }],
+    [4, 'x', 'turn.end'],
+    [5, 'a', 'input.needed', { text: 'May I?' }],
+    [6, 'b', 'turn.end'],
+    [25, 'a', 'input.cleared'],
+    [27, 'a', 'turn.end'],
+    [90, 'a', 'turn.start', { role: 'auto' }],
+    [91, 'a', 'turn.end'],
+  ]);
+  const p = row(o, 'shop');
+  assert.deepEqual([p.work / MIN, p.wait / MIN, p.asks, p.sessions], [9, 20, 2, 2]);
+  const d = o.work.report().days[0];
+  assert.deepEqual([d.day, d.work / MIN, d.asks], [dayOf(noon()), 9, 3], 'the day counts projects side by side once');
+});
+test('work: silence is not counted, and a helper counts for its session', () => {
+  const o = createOffice({ token: 't' });
+  shift(o, [
+    [0, 'a', 'turn.start', { project: 'shop' }],
+    [30, 'a', 'turn.start', { project: 'shop' }],
+    [31, 'a', 'turn.end'],
+    [31, 'a/h', 'agent.arrive', { parent: 'a', name: 'Explore' }],
+    [36, 'a/h', 'agent.leave', { parent: 'a' }],
+    [40, 'a', 'agent.leave'],
+  ]);
+  const p = row(o, 'shop');
+  assert.deepEqual([p.work / MIN, p.sessions], [6, 1]);
+});
+test('work: what is going on now counts at once, but not for longer than somebody can be silent', () => {
+  const o = createOffice({ token: 't' }),
+    ts = Date.now() - 5 * MIN,
+    all = (now) => o.work.report([], now).days.reduce((n, d) => n + d.work, 0) / MIN;
+  o.take([{ type: 'turn.start', agent: 'a', project: 'shop', ts }]);
+  near(all(ts + 5 * MIN), 5);
+  assert.equal(all(ts + 11 * MIN), 0);
+});
+test('work: a restart adds nothing twice, and nothing private is kept', () => {
+  const d = tmp(),
+    f = { token: 't', log: path.join(d, 'e.jsonl'), workFile: path.join(d, 'w.jsonl') },
+    t0 = Date.now() - 50 * MIN,
+    ev = (min, type, x) => ({ agent: 'a', project: 'shop', type, ts: t0 + min * MIN, ...x }),
+    first = [
+      ev(0, 'turn.start', { text: 'TOPSECRET' }),
+      ev(4, 'tool.start', { text: 'Editing TOPSECRET.ts', call: '1' }),
+      ev(6, 'tool.end', { call: '1' }),
+    ];
+  fs.writeFileSync(f.log, first.map((x) => JSON.stringify(x) + '\n').join(''));
+  const total = (o) => {
+    const l = o.work.report().days.flatMap((x) => x.projects);
+    return [l.reduce((n, p) => n + p.work, 0) / MIN, l.reduce((n, p) => n + p.asks, 0)];
+  };
+  const a = createOffice(f);
+  assert.deepEqual(total(a), [6, 1]);
+  a.work.end();
+  const b = createOffice(f);
+  assert.deepEqual(total(b), [6, 1]);
+  b.take([ev(9, 'turn.end')]);
+  assert.deepEqual(total(b), [9, 1]);
+  assert.deepEqual(total(createOffice({ ...f, log: null })), [9, 1], 'saved');
+  const kept = fs.readFileSync(f.workFile, 'utf8');
+  assert.ok(!kept.includes('TOPSECRET'));
+  assert.equal(fs.statSync(f.workFile).mode & 0o077, 0);
+});
+test('work: tokens stay apart by how they are paid, and unknown time is missing, not 0', () => {
+  const o = createOffice({ token: 't' }),
+    ts = noon();
+  o.usage.session('a', { billing: 'plan', project: 'shop' });
+  o.usage.session('b', { billing: 'api', project: 'shop' });
+  o.usage.request(req({ session: 'a', agent: 'a', ts, cost: 5 }));
+  o.usage.request(req({ session: 'b', agent: 'b', ts, cost: 2 }));
+  const p = row(o, 'shop');
+  assert.deepEqual([p.work, p.wait, p.asks], [null, null, null]);
+  assert.deepEqual([p.tokens.plan.cost, p.tokens.api.cost], [0, 2]);
+  assert.ok(p.tokens.plan.tokens > 0);
+});
+test('work: a summary or file for one project says nothing about another, and unknown stays empty', () => {
+  const p = (name, x) => ({ name, work: 90 * MIN, wait: 5 * MIN, asks: 4, sessions: 1, tokens: { api: { tokens: 10, cost: 1.5 } }, ...x }),
+    r = {
+      days: [
+        { day: '2026-03-02', work: 120 * MIN, wait: 10 * MIN, asks: 8, projects: [p('acme'), p('=cmd()')] },
+        { day: '2026-03-01', work: 0, wait: 0, asks: 0, projects: [p('acme', { work: null, wait: null, asks: null, sessions: null })] },
+      ],
+    },
+    d = ['2026-03-01', '2026-03-31'];
+  assert.deepEqual([sum(r, d).all.work / MIN, sum(r, d).all.days], [120, 1], 'side by side counts once');
+  const one = summary(r, d, 'acme') + csv(r, d, 'acme');
+  assert.ok(!one.includes('cmd'));
+  assert.match(one, /acme: AI agents worked 1 h 30 min on 1 day, 4 requests, about \$3\.00 for the API \(estimate\)/);
+  assert.match(one, /2026-03-01,acme,,,,,,10,,1\.5\r\n2026-03-02,acme,90,5,4,1,/);
+  assert.match(csv(r, d, ''), /,'=cmd\(\),/, 'a spreadsheet must not run a name');
+  assert.deepEqual(range('last', new Date(2026, 0, 31)), ['2025-12-01', '2025-12-31']);
+  assert.deepEqual(range('month', new Date(2026, 2, 9)), ['2026-03-01', '2026-03-09']);
+  assert.deepEqual(range('week', new Date(2026, 2, 3)), ['2026-02-25', '2026-03-03']);
 });
 test('paying per token is recognised without reading a key', () => {
   assert.equal(paidPerToken({}), undefined);

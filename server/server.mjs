@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { clean } from './events.mjs';
 import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
+import { Work } from './work.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
 import { readCodexAccount } from './sources/codex-account.mjs';
@@ -27,6 +28,7 @@ export function createOffice({
   token,
   usageToken = null,
   usageFile = null,
+  workFile = null,
   litellm = null,
   codex = [],
   codexCommand,
@@ -36,6 +38,7 @@ export function createOffice({
   site = SITE,
 } = {}) {
   const usage = new Usage({ file: usageFile, litellm: litellm?.url });
+  const work = new Work({ file: workFile, rules });
   const state = new State(rules),
     clients = new Set();
   let timer = null,
@@ -53,6 +56,7 @@ export function createOffice({
         const e = clean(JSON.parse(l));
         if (e && e.ts > from) {
           state.feed(e);
+          work.feed(e, state);
           keep.push(l);
           lastEvent = Math.max(lastEvent, e.ts);
         }
@@ -123,6 +127,7 @@ export function createOffice({
       record(e);
       count_(e);
       if (state.feed(e)) push();
+      work.feed(e, state);
     }
     return { accepted: n, rejected: bad };
   };
@@ -233,6 +238,7 @@ export function createOffice({
       ask.forEach((f) => f());
       return send(r, 200, usage.report());
     }
+    if (url.pathname === '/api/work') return send(r, 200, work.report(usage.projects()));
     if (url.pathname === '/api/stream') {
       r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       r.write('retry: 1500\n\n' + msg());
@@ -280,6 +286,7 @@ export function createOffice({
     server,
     state,
     usage,
+    work,
     take,
     listen: (port) =>
       new Promise((a, b) => {
@@ -293,6 +300,7 @@ export function createOffice({
       new Promise((a) => {
         clearInterval(tick);
         clearTimeout(timer);
+        work.end();
         for (const c of clients) c.end();
         server.close(a);
         server.closeAllConnections?.();

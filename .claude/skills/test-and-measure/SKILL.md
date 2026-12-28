@@ -8,7 +8,7 @@ description: Test the Agent office and measure how smoothly it runs. Use before 
 | After changing | Run |
 |---|---|
 | `server/`, `hook/`, `bin/`, `clients/` | `npm test` |
-| `site/index.html`, `main.js`, `feed.js`, `usage.js` | `node tools/ui.mjs` |
+| `site/index.html`, `main.js`, `feed.js`, `usage.js`, `work.js`, `alerts.js` | `node tools/ui.mjs` |
 | `sim.js`, `live.js`, `people.js`, `nav.js` | `node tools/soak.mjs` and `node tools/soak.mjs --live --seed 3` |
 | `cast.js`, `who.js`, `site/people/` | `npm test`, `node tools/ui.mjs people`, and `node tools/soak.mjs` with `--live` and with `--off` |
 | `fx.js`, `air.js`, `core.js` | `node tools/ui.mjs demo`, then pictures with `--quality 3`, by day and `--evening` |

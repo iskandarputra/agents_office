@@ -107,6 +107,24 @@ await part('demo', { test }, async (p) => {
     await step(p, 1);
     assert.ok(!(await shown(p, '#ask')));
   });
+  await check('demo: About says what this is for, and Work shows made-up numbers as made up', async () => {
+    assert.ok(!(await shown(p, '#alert')), 'nothing to be alerted about');
+    await p.click('#about');
+    await p.click('#why');
+    assert.match(await text(p, '#hello'), /Someone waves/);
+    assert.ok(await shown(p, '#hello .isdemo'));
+    await shot(p, 'hello');
+    await p.click('#hellox');
+    await p.click('#workv');
+    assert.match(await text(p, '#workb'), /numbers are made up/);
+    await p.click('#workper [data-p=month]');
+    await p.selectOption('#workp', 'website');
+    assert.equal(await p.locator('#workb tbody tr').count(), 1);
+    await shot(p, 'work');
+    const [f] = await Promise.all([p.waitForEvent('download'), p.click('#works')]);
+    assert.match(f.suggestedFilename(), /^sample-work-website-.*\.csv$/);
+    await p.click('#workx');
+  });
   await check('demo: Picture switches effects off, and remembers it', async () => {
     await p.click('#pic');
     await step(p, 0.2);
@@ -233,6 +251,53 @@ await part('live', { test, live: true }, async (p, office) => {
     await p.click('#views [data-v=meeting]');
     await step(p, 4);
     await shot(p, 'meeting-usage');
+  });
+  await check('live: Work counts time per project, and one project can be shown alone', async () => {
+    const t0 = Date.now() - 1000;
+    office.take([
+      { type: 'turn.start', agent: 'w1', project: 'client-a', ts: t0 },
+      { type: 'agent.leave', agent: 'w1', ts: t0 + 900 },
+    ]);
+    await p.click('#workv');
+    await p.waitForFunction(() => /client-a/.test(document.getElementById('workb').textContent));
+    assert.match(await text(p, '#workb'), /shop-api/);
+    await p.selectOption('#workp', 'client-a');
+    assert.doesNotMatch(await text(p, '#workb'), /shop-api/);
+    assert.match(await text(p, '#workb'), /under 1 min/);
+    await p.click('#workx');
+  });
+  await check('live: alerts come only when switched on and when you look elsewhere', async () => {
+    await p.evaluate(() => {
+      window.told = [];
+      window.Notification = class {
+        static permission = 'granted';
+        static requestPermission = async () => 'granted';
+        constructor(t) {
+          told.push(t);
+        }
+        close() {
+          told.push('closed');
+        }
+      };
+      document.hasFocus = () => false;
+    });
+    assert.match(await p.title(), /^\(1\) needs you/);
+    const ask = async (type) => {
+      office.take([{ type, agent: 's1', text: 'Needs permission: TOPSECRET' }]);
+      await p.waitForTimeout(400);
+      return p.evaluate(() => told.splice(0));
+    };
+    assert.deepEqual(await ask('input.needed'), [], 'off until you switch it on');
+    await ask('input.cleared');
+    await p.click('#alert');
+    assert.equal(await p.getAttribute('#alert', 'aria-pressed'), 'true');
+    assert.deepEqual(await ask('input.needed'), ['shop-api needs you']);
+    assert.match(await p.title(), /^\(2\) need you/);
+    assert.deepEqual(await ask('input.cleared'), ['closed']);
+    await p.evaluate(() => (document.hasFocus = () => true));
+    assert.deepEqual(await ask('input.needed'), [], 'not while you look at the office');
+    await ask('input.cleared');
+    await p.click('#alert');
   });
   await check('live: agents leave', async () => {
     office.take(gone());

@@ -68,6 +68,7 @@ try {
       usageToken: config().usageToken,
       log: path.join(ensureDir(), 'events.jsonl'),
       usageFile: path.join(ensureDir(), 'usage.jsonl'),
+      workFile: path.join(ensureDir(), 'work.jsonl'),
       litellm: process.env.LITELLM_BASE_URL && { url: process.env.LITELLM_BASE_URL, key: process.env.LITELLM_API_KEY },
       codex: linked()
         .filter((x) => x.tool === 'codex' && x.usage !== false)

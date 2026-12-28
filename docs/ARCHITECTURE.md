@@ -28,9 +28,10 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/events.mjs` | The event format. Unknown fields are dropped here |
 | `server/state.mjs` | Events to agents. `RULES` holds the time limits |
 | `server/usage.mjs`, `server/sources/telemetry.mjs`, `litellm.mjs`, `codex-account.mjs` | Limits and tokens, see `docs/USAGE.md` |
+| `server/work.mjs` | Time worked and waited per project, see `docs/USAGE.md` |
 | `server/server.mjs` | Web server, live stream, activity log |
 
-**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens. Everything else is a file from `site/`.
+**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. Everything else is a file from `site/`.
 
 **Protection.** The server listens on 127.0.0.1 only. It refuses other host names (so a website can't reach it through a trick address), and refuses `/api/` requests that a browser marks as coming from another site. Events need the token from `config.json`, which only your user account can read.
 
@@ -48,6 +49,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `live.js` | `Live`: real agents on top of `Office`. Door, seats, poses for each kind of work |
 | `people.js` | `Person`: model, animation, hands on the keyboard, gaze, blinking |
 | `usage.js` | Limits in the corner, and the Usage view |
+| `work.js` | The Work view: time per project, summary, CSV |
+| `alerts.js` | The tab's title and the browser's alerts |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |
 | `room.js` | Loads the room, glass, view outside, sunlight |
 | `core.js` | Reads the packed files, and the shared material code (light maps, probes, skin) |

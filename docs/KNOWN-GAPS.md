@@ -25,6 +25,10 @@
 
 ## Limits
 
+- Alerts need an open tab. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.
+- Work is counted only while the office program runs, on this computer, for one person. There's no team view.
+- Work with real sessions over days wasn't tested. The counting was checked with made-up events and a restart.
+- The browser's own alert window wasn't seen: the test replaces it with a stand-in.
 - LiteLLM calls the usage address a beta that will change. If it does, `fromLiteLLM()` is the place to adapt.
 - Someone signed in to Claude who pays per token looks the same as a subscription without limits, so they are listed as "plan not confirmed".
 - Claude Code doesn't always report a permission question at once. When its own check decides by itself, there is no question to show.

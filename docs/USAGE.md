@@ -56,12 +56,26 @@ That key sees one user's usage and can't call a model. An admin key sees everyon
 - **New input** is what was sent for the first time, including what is stored for reuse. **Reused from cache** was sent before and costs much less. Agents reuse a lot, so that number is large.
 - **Cost** is always an estimate. Claude Code calculates it from list prices, so it is shown only for Claude models on an API key.
 - A limit that has reset shows no number until the next answer.
-- Counts are kept for 8 days in `usage.jsonl`, in the office's own folder.
+- Counts are kept for 100 days in `usage.jsonl`, in the office's own folder. This view shows the last 7. The Work view shows them per project and day.
+
+## Work: time per project
+
+`server/work.mjs` turns the same events that move the people into times, and keeps them for 100 days in `work.jsonl`. `GET /api/work` returns them per day and project.
+
+- **Worked** runs from one event of a session to the next while it works or thinks. A helper's time belongs to its session. In a project, and in the total for all projects, time that overlaps counts once. So the total can be less than the projects added up.
+- **Waited** runs from a question to the answer. A question that stays open overnight counts for the whole night, up to 12 hours.
+- **Silence isn't counted:** more than 10 minutes without news, or 45 during a long step, adds nothing, and what showed until then goes away again. A session that was killed, or an office that was closed, can't add hours nobody worked. A real step longer than 45 minutes is missing for the same reason.
+- **Requests** are your messages. A helper's result that starts a turn by itself isn't one.
+- Tokens stay apart by how they're paid for, as above. A cost appears only for Claude models on an API key. What goes through LiteLLM isn't in this view, because LiteLLM doesn't know your projects.
+- A dash or an empty cell means not known, such as the time for days before this view existed.
+
+To start again, close the office and delete `work.jsonl`.
 
 ## In the code
 
 | File | Job |
 |---|---|
+| `server/work.mjs`, `site/js/work.js` | Time per project, and the Work view with its summary and CSV |
 | `server/usage.mjs` | Counts, sorts and keeps everything. `group()` decides who pays, `report()` makes what the page gets |
 | `server/sources/telemetry.mjs` | Claude Code telemetry to counts |
 | `server/sources/litellm.mjs`, `codex-account.mjs` | Ask LiteLLM and Codex |

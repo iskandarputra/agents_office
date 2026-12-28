@@ -62,11 +62,11 @@ dialog::backdrop{background:rgb(10 13 15/.34)}
 @supports not (backdrop-filter:blur(1px)){:root{--glass:light-dark(rgb(243 244 244/.94),rgb(28 33 36/.94))}}
 
 /* buttons */
-.btn,.acts button,#askb button,#follow,#usex,#infox{min-height:44px;padding:8px 16px;border-radius:14px;font-weight:550;font-size:14px;line-height:1.2;background:var(--well);transition:background .15s,transform .15s}
+.btn,.acts button,#askb button,#follow,#usex,#infox,#workx{min-height:44px;padding:8px 16px;border-radius:14px;font-weight:550;font-size:14px;line-height:1.2;background:var(--well);transition:background .15s,transform .15s}
 :is(.btn,.acts button,#askb button,#follow):hover{background:var(--press)}
-:is(.btn,.acts button,#askb button,#follow,#usex,#infox):active{transform:scale(.975)}
+:is(.btn,.acts button,#askb button,#follow,#usex,#infox,#workx):active{transform:scale(.975)}
 .acts button:disabled{opacity:.5;cursor:default;background:var(--well);transform:none}
-:is(.btn,.acts button).main,.acts button[aria-pressed=true],#follow[aria-pressed=true],#askb button:first-child,#usex,#infox{background:var(--solid);color:var(--onsolid)}
+:is(.btn,.acts button).main,.acts button[aria-pressed=true],#follow[aria-pressed=true],#askb button:first-child,#usex,#infox,#workx{background:var(--solid);color:var(--onsolid)}
 :is(.btn,.acts button).main:hover,.acts button[aria-pressed=true]:hover,#follow[aria-pressed=true]:hover,#askb button:first-child:hover{background:color-mix(in srgb,var(--solid),var(--plain) 16%)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acts button{padding:8px 10px}
@@ -84,7 +84,17 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 /* the list */
 #side{position:fixed;left:16px;top:16px;width:268px;max-height:calc(100% - 128px);display:flex;flex-direction:column;overflow:hidden}
-#side header,#pretend,#use,#need{flex:none}
+#side header,#pretend,#use,#needr,#workv{flex:none}
+#needr{display:flex;gap:6px;margin:0 12px 8px}
+#needr:not(:has(>:not([hidden]))){display:none}
+#alert{flex:none;display:grid;place-items:center;width:44px;border-radius:14px;background:var(--well);color:var(--soft)}
+#alert:hover{background:var(--press)}
+#alert svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#alert[aria-pressed=true]{background:var(--solid);color:var(--onsolid)}
+body:not(.live) #alert{display:none}
+#workv{display:flex;justify-content:space-between;align-items:center;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);font-size:13px;color:var(--ink);min-height:44px}
+#workv span{color:var(--soft)}
+#workv:hover{background:var(--press)}
 #side header{padding:18px 18px 12px}
 #side h2{margin:0;font-size:19px;line-height:1.2;font-weight:600;letter-spacing:-.015em}
 #side header p{margin:3px 0 0;font-size:13px;color:var(--soft)}
@@ -95,7 +105,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 body.live #day,#pretend{display:none}
 body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #pretend{grid-template-columns:1.7fr 1fr}
-#need{margin:0 12px 8px;padding:9px 14px;border-radius:14px;background:none;text-align:left;font-size:13.5px;color:var(--soft);min-height:40px;box-shadow:inset 0 0 0 1px var(--line)}
+#need{flex:1;margin:0;padding:9px 14px;border-radius:14px;background:none;text-align:left;font-size:13.5px;color:var(--soft);min-height:40px;box-shadow:inset 0 0 0 1px var(--line)}
 #need.on{min-height:46px;background:#ffb14f;color:#2a1600;font-weight:600;box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 6px 18px -8px rgb(214 122 0/.7)}
 #use{display:grid;gap:6px;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);text-align:left;font-size:13px;color:var(--soft);min-height:44px;align-content:center}
 #use:hover{background:var(--press)}
@@ -253,11 +263,11 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 .ubar{height:4px;border-radius:4px;background:var(--press);overflow:hidden}
 .ubar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
 .ubar.hot i{background:#f08a1d}
-#usage h2{margin:0}
-#usage h3{margin:22px 0 4px;font-size:16px;letter-spacing:-.01em}
-#usage p{margin:0 0 8px}
-#usage :is(.soft,small){color:var(--soft);font-size:13px}
-#uhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.sheet h2{margin:0}
+.sheet h3{margin:22px 0 4px;font-size:16px;letter-spacing:-.01em}
+.sheet p{margin:0 0 8px}
+.sheet :is(.soft,small){color:var(--soft);font-size:13px}
+.sheeth{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .ulim{display:grid;gap:8px;padding:10px 0}
 .ulim p{display:flex;justify-content:space-between;margin:0!important}
 .ulim .uw{grid-template-columns:76px 1fr 38px;font-size:14px}
@@ -266,13 +276,27 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 .usum div+div{border-left:1px solid var(--line)}
 .usum b{display:block;font-size:21px;line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .usum span{font-size:13px;color:var(--soft)}
-#usage table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 10px}
-#usage caption{text-align:left;color:var(--soft);font-size:13px;padding:6px 0 2px}
-#usage thead th{font-weight:400;font-size:12px;color:var(--soft);text-align:right}
-#usage td{text-align:right;width:74px;font-variant-numeric:tabular-nums}
-#usage tbody th{text-align:left;font-weight:500;overflow-wrap:anywhere}
-#usage tbody th small{margin-left:7px;font-weight:400}
-#usage tbody tr>*{padding:7px 0;border-top:1px solid var(--line)}
+.sheet table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 10px}
+.sheet caption{text-align:left;color:var(--soft);font-size:13px;padding:6px 0 2px}
+.sheet thead th{font-weight:400;font-size:12px;color:var(--soft);text-align:right}
+.sheet td{text-align:right;width:74px;font-variant-numeric:tabular-nums}
+.sheet tbody th{text-align:left;font-weight:500;overflow-wrap:anywhere}
+.sheet tbody th small{margin-left:7px;font-weight:400}
+.sheet tbody tr>*{padding:7px 0;border-top:1px solid var(--line)}
+#work{max-width:680px}
+#workper button{flex:auto;white-space:nowrap;padding-inline:13px}
+#work td{width:104px;padding-left:10px}
+#work tbody th small{display:block;margin:1px 0 0}
+#work .row{flex-wrap:wrap}
+#workp{min-height:44px;font:inherit;color:inherit;background:var(--well);border:0;max-width:100%;padding:0 12px;border-radius:14px;margin:12px 0 4px}
+#workx{padding-inline:22px}
+#work .btn:disabled{opacity:.45}
+#hello{max-width:560px}
+#hello ul{list-style:none;margin:16px 0;padding:0;display:grid;gap:14px}
+#hello li b{display:block;font-weight:600}
+#hello p{margin:0 0 8px}
+#hello .soft{color:var(--soft);font-size:14px}
+#hello code{overflow-wrap:anywhere}
 /* characters: the list scrolls, everything around it stays */
 #who{max-width:880px;padding:22px 0 0;overflow:hidden}
 #who[open]{display:flex;flex-direction:column}
@@ -323,6 +347,10 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   .pads{display:flex}
   #toast{top:72px}
   #who{padding-top:18px}
+  #work td{width:58px;padding-left:6px;font-size:13px}
+  #work thead th{font-size:11px;padding-left:4px}
+  #work .usum div{padding:10px 12px}
+  #work .usum b{font-size:17px}
   #who>:is(h2,#whos,#whob,.row){margin-inline:16px}
   #whol{grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:6px;padding-inline:12px}
   #views{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}
@@ -336,8 +364,9 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 <button id="rosterb" class="card ui" type="button">Agents</button>
 <section id="side" class="card ui" aria-label="Agents">
   <header><h2>Agent office</h2><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
-  <button id="need" type="button">Nobody is waiting on you</button>
+  <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <button id="use" type="button">Usage</button>
+  <button id="workv" type="button">Work<span>Time per project</span></button>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><p id="hook">Not connected yet? In the office folder, run <code>node bin/office.mjs connect</code></p><a href="?demo">See the demo</a></div>
   <div id="lists"><ul id="list"></ul>
@@ -387,11 +416,30 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
   <button id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11.300v4.700M12 8v.1"/></svg>About</button>
 </nav>
-<dialog id="usage" aria-labelledby="ut">
-  <div id="uhead"><h2 id="ut">Usage</h2><div id="uper" class="seg" role="group" aria-label="Period"></div></div>
+<dialog id="usage" class="sheet" aria-labelledby="ut">
+  <div id="uhead" class="sheeth"><h2 id="ut">Usage</h2><div id="uper" class="seg" role="group" aria-label="Period"></div></div>
   <div id="ubody"></div>
   <p id="unote" class="soft"></p>
   <button id="usex" type="button">Close</button>
+</dialog>
+<dialog id="work" class="sheet" aria-labelledby="workt">
+  <div class="sheeth"><h2 id="workt">Work</h2><div id="workper" class="seg" role="group" aria-label="Period"></div></div>
+  <select id="workp" aria-label="Project"></select>
+  <div id="workb"></div>
+  <p id="workn" class="soft"></p>
+  <div class="row"><button id="workx" type="button">Close</button><button id="workc" class="btn" type="button">Copy summary</button><button id="works" class="btn" type="button">Save as CSV</button><span id="workd" class="soft" role="status"></span></div>
+</dialog>
+<dialog id="hello" aria-labelledby="hellot">
+  <h2 id="hellot">See which AI agent needs you</h2>
+  <p>Run several AI coding sessions at once and it gets hard to tell which one is working, which is finished and which is stuck on a question. Here each session is a person, so one look is enough.</p>
+  <ul>
+    <li><b>Someone waves</b>That session needs an answer from you before it can go on.</li>
+    <li><b>Everyone is at a desk</b>They work. You can do something else.</li>
+    <li><b>Work, on the left</b>Hours and requests for each project, ready to copy into an invoice or a message to a client.</li>
+  </ul>
+  <p class="soft">It helps most with two or more sessions, or work for clients. It only watches: you still answer in the session itself, and nothing leaves this computer.</p>
+  <p class="soft isdemo">This is the demo, with invented people. To see your own sessions, get the office folder and run <code>node bin/office.mjs connect</code>, then <code>node bin/office.mjs start</code>.</p>
+  <div class="row"><button id="hellox" class="btn main" type="button">Look around</button><button id="helloa" class="btn islive" type="button">Alert me when one needs me</button></div>
 </dialog>
 <dialog id="arcd" aria-labelledby="arct">
   <h2 id="arct">Bean Drop</h2><p>Catch the beans, let the bugs fall. Use the mouse, your finger or the arrow keys.</p>
@@ -422,6 +470,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 </dialog>
 <dialog id="info">
   <h2>About this office</h2>
+  <p><button id="why" class="btn" type="button">What is this for?</button></p>
   <p class="islive">People stand for your Claude Code sessions, their helpers and anything else you connect. Names, states and activity are real. What's on their screens is only a picture. The office watches and can't change anything.</p>
   <p class="isdemo">This is the demo. Every person, task, message and number in it is invented.</p>
   <h3>Off duty</h3>

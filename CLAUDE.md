@@ -21,6 +21,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 - `server/sources/*.mjs` turn one tool's messages into events. `server/events.mjs` is the event format. `server/state.mjs` turns events into agents. `server/server.mjs` serves both.
 - `server/usage.mjs` counts tokens and holds plan limits. `hook/office-status.mjs` is the status line that brings the limits. `site/js/usage.js` shows them.
+- `server/work.mjs` keeps how long agents worked and waited per project, `site/js/work.js` shows it, `site/js/alerts.js` tells you when a session needs you. What all this is for: `docs/USE-CASES.md`.
 - `hook/office-hook.mjs` runs inside Claude Code and Codex. `server/connect.mjs` installs it.
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
@@ -36,6 +37,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - The hook must never print, block or fail. Claude Code reads what a hook prints.
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on. A new source needs a test for that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
+- Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen.
 - Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key.
 - Everything on the page is the same frosted glass: use the variables at the top of the styles. Colour is for states and for what needs the user, not for decoration.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
@@ -67,6 +69,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 ## More
 
+- `docs/USE-CASES.md`: who it's for and how they use it. Check a new feature against it
 - `docs/ARCHITECTURE.md`: how the parts fit together
 - `docs/OFF-DUTY.md`: what people do when no session needs them, and how to add to it (skill: `off-duty`)
 - `docs/ROBOTS.md`: the robots, the coffee service, roles, and how to connect real robots (skill: `robots-and-roles`)
