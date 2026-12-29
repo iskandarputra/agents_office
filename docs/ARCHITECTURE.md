@@ -33,7 +33,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/tray.mjs`, `tray-linux.js`, `pack/Tray.swift`, `pack/Start.cs` | The icon near the clock |
 | `server/autostart.mjs` | Starting with the computer |
 | `server/plugins.mjs`, `site/plugin/`, `site/js/plugins.js` | Plugins, see `docs/PLUGINS.md` |
-| `server/update.mjs` | Looks for a newer version on GitHub, every 15 minutes |
+| `server/update.mjs` | Looks for a newer version on GitHub, every 15 minutes, and notices when a newer one is installed than the one that runs |
+| `server/radio.mjs` | Plays one station's stream. The page may load only from the office, so the sound comes through here. Needs the page's key; the address it gives back is random and good for that station only |
 | `server/control.mjs` | Open questions and messages from the page, in memory only |
 | `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
 | `server/roles.mjs` | The role you chose for a folder. Runs in the hook, see `docs/ROBOTS.md` |
@@ -96,6 +97,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `main.js` | Renderer, picture effects, quality steps, camera, list, panel, name tags, start-up |
 | `opening.js` | What the page says while it loads. The picture is the room itself, taken by `tools/opening.mjs` from where the camera starts. The bar goes by how long the last start took on this browser |
 | `machine.js` | How busy the computer is, top right. Asks `/api/machine` every 3 seconds while the page is visible. `server/machine.mjs` measures only then, and keeps nothing |
+| `side.js` | Folds the sidebar away and back, and remembers it in the browser |
+| `clock.js` | Time and date in the same box, and the time in other cities |
 | `feed.js` | Live connection. Swap it to use another backend |
 | `sim.js` | `Office`: seats, walking, sitting, props. `Sim`: the invented day in the demo |
 | `live.js` | `Live`: real agents on top of `Office`. Door, seats, poses for each kind of work |

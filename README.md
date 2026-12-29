@@ -1,3 +1,5 @@
+<img src="site/icon.svg" width="76" alt="">
+
 # Agent office
 
 **See all your AI coding agents at once, as people in a 3D office. When one waves, it needs you.**

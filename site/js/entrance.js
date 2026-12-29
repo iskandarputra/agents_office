@@ -93,7 +93,7 @@ export function entrance(scene, probes) {
     F(c, 58, 600);
     c.fillStyle = '#ffb45c';
     c.textAlign = 'center';
-    c.fillText('4', 96, 60);
+    c.fillText('2', 96, 60);
   }, LIFT.x, LIFT.h + 0.2, -7.975, 0);
   face(0.036, 0.036, 64, 64, (c) => {
     c.strokeStyle = '#ffd9a6';

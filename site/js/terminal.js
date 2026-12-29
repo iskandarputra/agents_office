@@ -332,7 +332,7 @@ export class Terminal {
         fontWeight: 700, // the one that comes along
         fontWeightBold: 700,
         fontSize: this.look_.size,
-        lineHeight: 1.25,
+        lineHeight: 1, // more would leave gaps in pictures made of block letters
         scrollback: 5000,
         cursorBlink: !matchMedia('(prefers-reduced-motion:reduce)').matches,
         cursorStyle: 'bar',
@@ -353,6 +353,8 @@ export class Terminal {
     term.loadAddon(new L.WebLinksAddon((e, url) => this.follow(e, url), { hover: (e, url) => this.hint(url), leave: () => this.hint('') }));
     find.onDidChangeResults(({ resultIndex: i, resultCount: n }) => id === this.at && ($('termfn').textContent = !$('termfi').value ? '' : n ? `${i + 1 || '?'} of ${n}` : 'Nothing found'));
     term.open(box);
+    // a shell or a tool may choose its own background. xterm paints it after this, and the frame follows
+    for (const n of [11, 111]) term.parser.registerOscHandler(n, () => (setTimeout(() => this.tint(), 60), false));
     box.addEventListener('focusin', () => this.at !== id && this.panes.includes(id) && this.go(id));
     const low = el('button', 'tlow', 'Latest');
     low.type = 'button';
@@ -396,6 +398,7 @@ export class Terminal {
       },
       true,
     );
+    setTimeout(() => this.tint(), 60);
     return v;
   }
   /** Keys go out one after the other, however long each takes. */
@@ -415,7 +418,7 @@ export class Terminal {
   space() {
     const v = $('termv');
     const k = this.look_.size / 13;
-    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / 7.85 / k)), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 19 / k)) };
+    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / 7.85 / k)), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 16 / k)) };
   }
   /** again: it was drawn for another size, so whatever runs in it should draw itself afresh. */
   fit(again) {
@@ -535,13 +538,26 @@ export class Terminal {
     $('ysize').onchange = (e) => this.size(Number(e.target.value), true);
     this.dress();
   }
+  /** The frame has the background of the terminal in front, whoever chose it. */
+  tint() {
+    const t = THEMES[this.look_.theme],
+      s = $('term').style,
+      box = this.views.get(this.at)?.box;
+    let c = t.colours.background,
+      light = t.light;
+    for (const e of box?.querySelectorAll('.xterm-viewport,.xterm-scrollable-element') || []) {
+      const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(getComputedStyle(e).backgroundColor);
+      if (!m) continue;
+      c = m[0];
+      light = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3] > 140;
+    }
+    s.setProperty('--tbg', c);
+    s.setProperty('--tscheme', light ? 'light' : 'dark');
+  }
   /** Brings colours, letters and height up to date everywhere. */
   dress() {
     const l = this.look_,
-      t = THEMES[l.theme],
-      s = $('term').style;
-    s.setProperty('--tbg', t.colours.background);
-    s.setProperty('--tscheme', t.light ? 'light' : 'dark');
+      t = THEMES[l.theme];
     l.height ? document.body.style.setProperty('--th', `clamp(180px,${l.height}px,max(180px,100vh - 300px))`) : document.body.style.removeProperty('--th');
     $('ytheme').value = l.theme;
     $('ysize').value = l.size;
@@ -549,6 +565,8 @@ export class Terminal {
       v.term.options.theme = t.colours;
       v.term.options.fontSize = l.size;
     }
+    this.tint();
+    setTimeout(() => this.tint(), 60); // xterm paints a little later
     this.fit();
   }
   /** by: a step up or down, 0 for the usual size, or the size itself. */
@@ -647,6 +665,7 @@ export class Terminal {
   }
   draw() {
     const t = this.list.find((x) => x.id === this.at);
+    this.tint();
     numbered(this.list, this.nums);
     $('termtabs').replaceChildren(
       ...this.list.map((x) => {

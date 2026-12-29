@@ -2,7 +2,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { PORT, config, dataDir, ensureDir } from '../server/paths.mjs';
 import { createOffice } from '../server/server.mjs';
 import { TYPES } from '../server/events.mjs';
@@ -75,7 +75,14 @@ const there = async (port) => {
     return e.cause?.code === 'ECONNREFUSED' ? '' : 'other';
   }
 };
-const make = async (quit) => {
+const version = () => {
+  try {
+    return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  } catch {
+    return ''; // an update is just replacing it
+  }
+};
+const make = async (quit, restart = null) => {
   const agyThere = !!(await S.agyVersion());
   return createOffice({
     token: config().token,
@@ -98,24 +105,32 @@ const make = async (quit) => {
     agy: () => linked().some((x) => x.tool === 'agy' && x.usage !== false) || (!linked().some((x) => x.tool === 'agy') && agyThere),
     setup: S,
     quit,
+    restart,
     terminal: () => config().terminal !== false,
     tray: () => config().tray !== false && !has('--no-window'),
     pluginDir: path.join(dataDir(), 'plugins'),
-    updates: { version: JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, kind: packed()?.kind || null, on: () => config().updates !== false },
+    updates: { version: version(), installed: version, kind: packed()?.kind || null, on: () => config().updates !== false },
     web: openWeb,
     window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
 };
 const stopWith = (o) => {
-  let closing = false;
+  let closing = false,
+    after = null;
   const end = async () => {
     if (closing) process.exit(0);
     closing = true;
     await o().close();
+    after?.();
     process.exit(0);
   };
   process.on('SIGINT', end);
   process.on('SIGTERM', end);
+  /** Closes this office and starts the one that is installed now. Only after closing: the new one would leave to an office that is still there. */
+  end.again = () => {
+    after = () => spawn(process.execPath, [process.argv[1], 'app', ...rest.filter((x) => x !== '--background')], { detached: true, stdio: 'ignore' }).unref();
+    return end();
+  };
   return end;
 };
 const joined = () =>
@@ -154,7 +169,7 @@ async function app() {
   if (c.port && c.port !== port && (await there(c.port)) === 'office' && (await leave(c.port)) === 'opened') return;
   let o;
   const end = stopWith(() => o);
-  o = await make(end);
+  o = await make(end, has('--no-window') ? null : end.again);
   for (let i = 0; ; i++)
     try {
       await o.listen(port);

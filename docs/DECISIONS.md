@@ -41,7 +41,9 @@ What was chosen, why, and what would be a reason to change it.
 - **The lab is a room of its own, and its light is computed.** Soldering and solvents need extraction, and a bench among the desks looked like a prop. Instruments that stand still are part of the model, so their shadows are right and they cost almost nothing. Only the displays and the iron are drawn by the page.
 - **Effects use what is drawn already.** Light shafts and dust read the sun's shadow map. Reflections and motion blur read the depth and normals of the contact shadow pass. The room is never drawn an extra time for them.
 - **Every effect can be switched off** under Picture, and Automatic drops them first when a computer is slow.
-- **The sky is calculated, the buildings are a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
+- **The sky is calculated, the park is a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
+- **The office is on the second storey, over a park with a lake.** It was over a city before. Green and water are calmer to look at all day. The lawn slopes down to the lake, so the water shows from the windows.
+- **Rain on the windows is drawn in the glass, not as particles.** Each drop is a small lens that bends the view outside. Drops are measured in metres, so they keep their size from near and far, and those too small to see still mottle the glass.
 - **Smoke only where there's a reason:** over fresh coffee, at the soldering iron, at the running tap.
 - **Fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table.
 - **People come and go by lift.** Before, they appeared in an empty hallway. A lift explains where they come from, and its doors hide the moment they appear.
@@ -105,9 +107,15 @@ What was chosen, why, and what would be a reason to change it.
 | Not Tauri | Measured on an AMD laptop with the engine that it uses on Linux: 31 to 50 frames a second at Balanced and Full, where Chrome has 57 to 59, and three times as long to open. It needs half the memory. Electron would be as fast as Chrome, but brings 100 MB and browser updates that we'd have to release |
 | Other accounts are shown, not connected | Connecting changes a tool's settings, and an account can belong to an employer. That takes a click for each |
 | Links in a terminal open only with Ctrl, and show their address first | An agent can print any text over any address. A plain click there is usually meant for the terminal |
+| A line in the terminal is a little lower than its letters | Shells draw pictures and labels from block letters, which must touch from line to line. More space between the lines, as before, left gaps in them |
 | The terminal is drawn as text, not by the graphics card | xterm.js can use WebGL, but the room already does, and a browser allows only a few of those at once |
 | New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |
 | It tells about a new version and doesn't install it | A `.deb` needs your password, and the installers aren't signed, so a program that replaces itself would ask for trust it can't prove |
+| The logo is the letters a and o, the o in front | Chosen from four, and overlapped so that they become one sign. The orange o is the agent that needs you: near the clock it's grey, and orange only when a session waits. Figures looked childish, and an angle with a point looked like an eye in a pyramid |
+| Windows are glass too | Asked for. They're thicker than the panels, so that text stays readable. A running terminal stays solid, because its colours are chosen for one background |
+| Malaysian stations are links, not players | No Malaysian station was found that allows playing in other programs or has an open licence, and the terms of the large ones couldn't be read. A link to their own page is always fine. TheRadio.CC plays only Creative Commons music and may be played in any player |
+| The radio's sound goes through the office program | The page may load only from the office itself, and that rule is worth more than a radio |
+| The page knows its own version | After an update the files are new while the old program still runs, for example because of an open terminal. The page can then say so, also to a program that is too old to know |
 | No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
 | No Bun | Measured: of the 48 ms that a hook took, 17 were Node starting and 12 loading `node:http`. The second is gone now, which saves about a third in a direct comparison. Bun would also have to be installed, and it can't draw faster: that's the browser and the graphics card |
 | Only what you switched on in this run starts by itself | The board is in a file, and agents can write files. A task that somebody else put there waits for your click, and you see its words first |

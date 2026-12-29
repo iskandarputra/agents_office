@@ -38,6 +38,9 @@ import { browser, openWeb } from '../server/window.mjs';
 import { settle } from '../server/runtime.mjs';
 import { Machine, memLinux, memMac, gpuNvidia, gpuMac } from '../server/machine.mjs';
 import { rows } from '../site/js/machine.js';
+import { times } from '../site/js/clock.js';
+import { address, MALAYSIA } from '../site/js/fun/radio.js';
+import { VERSION, waiting, wait } from '../site/js/update.js';
 import { atWork } from '../site/js/opening.js';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
@@ -1923,6 +1926,97 @@ test('updates: finds a newer version without the limited API, and makes the addr
   await look(true);
   assert.equal(asked.length, n + 1);
   assert.deepEqual([fileFor(['a-mac-apple.dmg', 'a-mac-intel.dmg'], 'mac', 'x64'), fileFor(['a-setup.exe'], 'win'), fileFor(['a-setup.exe'], null)], ['a-mac-intel.dmg', 'a-setup.exe', '']);
+});
+test('new versions: one that is installed but does not run yet is said, and never offered again', async () => {
+  const pack = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  assert.equal(VERSION, pack, 'site/js/update.js has the version of package.json');
+  let there = '1.0.0';
+  const u = new Updates({ version: '1.0.0', kind: 'deb', installed: () => there });
+  u.found = { version: '1.2.0', news: [] };
+  assert.deepEqual([u.report().installed, u.report().next.version], ['', '1.2.0']);
+  there = ''; // the file is being replaced right now
+  assert.equal(u.report().installed, '');
+  there = '1.2.0';
+  assert.deepEqual([u.report().installed, u.report().next], ['1.2.0', null]);
+  assert.equal(waiting({ version: '1.0.0' }), VERSION, 'an old program that knows nothing of this, with the new page');
+  assert.deepEqual([waiting({ version: VERSION }), waiting({ version: '99.0.0' }), waiting(null)], ['', '', '']);
+  assert.match(wait({ version: '1.0.0', installed: '1.2.0', kind: 'deb', running: 1 }), /1\.2\.0 is installed, but 1\.0\.0 still runs\. A terminal is open.*Quit the office/);
+  assert.doesNotMatch(wait({ version: '1.0.0', installed: '1.2.0', kind: 'deb', restart: true, running: 0 }), /Quit|terminal/);
+  let again = 0;
+  const o = createOffice({ token: 't', restart: () => again++ }),
+    url = `http://127.0.0.1:${await o.listen(0)}/api/setup/restart`,
+    ask = (key, site = 'same-origin') => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-office-key': key, authorization: 'Bearer t', 'sec-fetch-site': site }, body: '{}' });
+  try {
+    assert.deepEqual([(await ask('t')).status, (await ask(o.control.key, 'cross-site')).status], [401, 403]);
+    assert.equal((await ask(o.control.key)).status, 200);
+    await new Promise((ok) => setTimeout(ok, 200));
+    assert.equal(again, 1);
+  } finally {
+    await o.close();
+  }
+});
+test('clock: the time here and in other cities, never this one twice', () => {
+  const t = times(new Date('2026-12-29T11:42:00Z'), 'en-US', 'Asia/Kuala_Lumpur');
+  assert.deepEqual([t.time.replace(/\s/g, ' '), t.date, t.long], ['7:42 PM', 'Tue, Dec 29', 'Tuesday, December 29, 2026']);
+  assert.deepEqual(t.there.map((x) => x[0]), ['London', 'San Francisco', 'Tokyo']);
+  assert.match(t.there[1][1], /Tue.*3:42/);
+  assert.equal(cleanYours({}).clock, true);
+  assert.equal(cleanYours({ clock: false }).clock, false);
+});
+test('radio: only with the key, only sound, through a list once, and it lets go', async () => {
+  const seen = [];
+  let open = 0;
+  const st = http.createServer((q, r) => {
+      seen.push(q.headers);
+      const is = (t, b) => (r.writeHead(200, { 'content-type': t }), r.end(b));
+      if (q.url === '/page') return is('text/html', '<p>hello');
+      if (q.url === '/a.m3u') return is('audio/x-mpegurl', `#EXTM3U\n${base}/live\n`);
+      if (q.url === '/loop.m3u') return is('audio/x-mpegurl', `${base}/loop.m3u`);
+      if (q.url === '/hls.m3u8') return is('application/vnd.apple.mpegurl', '#EXTM3U\n#EXT-X-VERSION:3\nhttp://x/1.ts');
+      if (q.url !== '/live') return r.writeHead(404).end();
+      open++;
+      r.on('close', () => open--);
+      r.writeHead(200, { 'content-type': 'audio/mpeg' });
+      r.write('sound');
+    }),
+    base = await new Promise((ok) => st.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${st.address().port}`))),
+    o = createOffice({ token: 't' }),
+    at = `http://127.0.0.1:${await o.listen(0)}`,
+    tune = async (url, key = o.control.key) => {
+      const r = await fetch(`${at}/api/setup/radio`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-office-key': key, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ url }) });
+      return [r.status, await r.json()];
+    },
+    till = async (f) => {
+      for (let i = 0; i < 100 && !f(); i++) await new Promise((ok) => setTimeout(ok, 20));
+      return f();
+    };
+  try {
+    assert.equal((await tune(`${base}/live`, 't'))[0], 401);
+    assert.equal(seen.length, 0, 'nothing is asked without the key');
+    for (const [url, why] of [['file:///etc/passwd', /starts with/], ['', /starts with/], [`${base}/page`, /web page/], [`${base}/hls.m3u8`, /HLS/], [`${base}/loop.m3u`, /no station/], [`${base}/none`, /doesn’t answer/]]) {
+      const [s, j] = await tune(url);
+      assert.deepEqual([s, why.test(j.error), j.id], [409, true, undefined], `${url}: ${j.error}`);
+    }
+    const [, { id }] = await tune(`${base}/a.m3u`);
+    assert.equal((await fetch(`${at}/api/radio/wrong`)).status, 404);
+    const stop = new AbortController(),
+      r = await fetch(`${at}/api/radio/${id}`, { signal: stop.signal });
+    assert.deepEqual([r.headers.get('content-type'), Buffer.from((await r.body.getReader().read()).value).toString()], ['audio/mpeg', 'sound']);
+    stop.abort();
+    assert.ok(await till(() => open === 0), 'the station is left when the page stops');
+    await tune(`${base}/live`);
+    assert.equal(open, 1);
+    await tune(`${base}/live`);
+    assert.ok(await till(() => open === 1), 'one station at a time');
+    for (const h of seen) assert.deepEqual([h['user-agent'], h.cookie, h.referer, h.origin], ['agent-office', undefined, undefined, undefined]);
+  } finally {
+    await o.close();
+    assert.ok(await till(() => open === 0), 'closing the office ends the radio');
+    st.closeAllConnections();
+    await new Promise((ok) => st.close(ok));
+  }
+  assert.deepEqual([address(' https://a.example/x '), address('javascript:alert(1)'), address('a.example')], ['https://a.example/x', '', '']);
+  for (const [name, url] of MALAYSIA) assert.ok(name && url.startsWith('https://'));
 });
 test('terminal: a clean start for what runs in it, folders to choose, and the last ones used', async () => {
   const e = surroundings('0123456789ab', { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', ANTHROPIC_API_KEY: 'k', LANG: 'en_GB.UTF-8' });

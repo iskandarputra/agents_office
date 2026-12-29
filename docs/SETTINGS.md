@@ -36,6 +36,10 @@ Terminals in the office are on, for the page with the key only. **Settings**, **
 
 Every 15 minutes the office asks GitHub which version is the newest, and shows a line at the left when it isn't yours. **Settings**, **About** has what's new, the file for your computer and **Check now**. It installs nothing. Like any visit to a web page, GitHub sees your internet address, and nothing about you or your sessions is added. The switch there turns it off; that is `"updates": false` in `config.json`.
 
+## Radio
+
+Nothing is asked until you press Play. Then the office program connects to that station and to nothing else, and says only that it is `agent-office`. The station sees your internet address. The address of your own station stays in the browser.
+
 ## Your phone
 
 `phone new` makes an address at [ntfy.sh](https://ntfy.sh) that nobody can guess. Follow it in the ntfy app. When a session has waited a minute for you, or may be stuck, you get "A session needs you." It never says which one, because the message leaves this computer and passes through somebody else's server. Whoever knows the address can read along. Your own ntfy server works too: `phone https://ntfy.example.com/something-long`. It works while the office program runs, also without an open page.

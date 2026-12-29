@@ -28,9 +28,9 @@ export function news(text) {
     .slice(0, 6);
 }
 export class Updates {
-  /** version: this one. kind: how it was installed, null when it runs from its folder. on(): whether the user wants this. */
-  constructor({ version, kind = null, arch, on = () => true, get = fetch } = {}) {
-    Object.assign(this, { version, kind, arch, on, get });
+  /** version: the one that runs. installed(): the one on the disk, which is newer after an update until the office starts again. kind: how it was installed, null when it runs from its folder. on(): whether the user wants this. */
+  constructor({ version, kind = null, arch, on = () => true, get = fetch, installed = () => '' } = {}) {
+    Object.assign(this, { version, kind, arch, on, get, installed });
     this.found = null;
     this.at = null; // the last answer
     this.tried = 0;
@@ -89,7 +89,9 @@ export class Updates {
     }
   }
   report() {
-    const { read, tried, ...next } = this.found || {};
-    return { version: this.version || '', kind: this.kind, on: this.on(), at: this.at, error: this.error, next: newer(next.version, this.version) ? next : null };
+    const { read, tried, ...next } = this.found || {},
+      there = this.installed(),
+      installed = newer(there, this.version) ? there : '';
+    return { version: this.version || '', installed, kind: this.kind, on: this.on(), at: this.at, error: this.error, next: newer(next.version, installed || this.version) ? next : null };
   }
 }

@@ -33,7 +33,7 @@ export function options(defaults) {
   }
   return o;
 }
-async function start(real) {
+export async function start(real) {
   if (real)
     return chromium.launch({
       channel: process.env.CHROME ? undefined : 'chrome',

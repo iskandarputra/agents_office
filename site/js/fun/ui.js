@@ -1,5 +1,6 @@
 // The off-duty part of the page: the Off duty card with its settings, your own games, the photo, and a camera that follows the fun.
 import { TUNES } from './sound.js';
+import { Radio } from './radio.js';
 import { TABLE } from './things.js';
 import { PHOTO } from './fun.js';
 const $ = (i) => document.getElementById(i),
@@ -30,6 +31,22 @@ export class FunUI {
     this.follow = false;
     this.sceneT = 0;
     this.keys = {};
+    this.radio = new Radio({
+      key: page.key,
+      set: this.set,
+      save: () => this.save(),
+      start: () => {
+        this.quietBefore = !sound.on;
+        sound.radio = true;
+        this.setSound(true);
+        this.radio.volume(this.set.volume);
+      },
+      stopped: () => {
+        const back = sound.radio && this.quietBefore;
+        sound.radio = false;
+        if (back) this.setSound(false); // as it was before
+      },
+    });
     this.wire();
     this.show();
   }
@@ -88,6 +105,7 @@ export class FunUI {
     $('vol').oninput = (e) => {
       this.set.volume = +e.target.value / 100;
       this.sound.setVolume(this.set.volume);
+      this.radio.volume(this.set.volume);
       this.save();
     };
     $('hudx').onclick = () => this.stop();
@@ -163,6 +181,7 @@ export class FunUI {
     }
   }
   setSound(on) {
+    if (!on && this.radio.on) this.radio.stop();
     this.sound.volume = this.set.volume;
     this.sound.enable(on);
     this.show();
