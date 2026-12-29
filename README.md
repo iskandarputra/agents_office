@@ -246,7 +246,7 @@ node bin/office.mjs computers add laptop   # sessions of another computer in thi
 
 | You use | What to do |
 |---|---|
-| **More than one Claude Code account** | `node bin/office.mjs connect --dir ~/.claude-work --account work` |
+| **More than one Claude Code account** | Folders such as `~/.claude-work` show under **Set up** by themselves, each with its own **Connect**. Any other: `node bin/office.mjs connect --dir FOLDER --account NAME`. **New task** then has a button for each account |
 | **DeepSeek or another service through Claude Code** | Nothing extra. The panel shows the service and model. |
 | **Codex** | `node bin/office.mjs connect codex`, then type `/hooks` in Codex and trust the entries that end in `office-hook.mjs` |
 | **Antigravity CLI (`agy`)** | `node bin/office.mjs connect agy`, then restart `agy`. Shows live sessions and steps (1.5.30+) plus automatic 5-hour & weekly quota tracking via `agy usage --json`. See [known gaps](docs/KNOWN-GAPS.md) |

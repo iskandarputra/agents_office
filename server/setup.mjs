@@ -1,11 +1,12 @@
 // Everything there is to set up, for the page and for the commands. It changes the office's config.json and the settings of the
 // tools you connect, and nothing else. Whoever can call this could also run the commands: it opens no way to answer a session.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import * as C from './connect.mjs';
-import { config } from './paths.mjs';
+import { config, accountOf, short } from './paths.mjs';
 import { canSeeSteps } from './sources/antigravity.mjs';
 import { phoneUrl, newTopic, hours, post } from './phone.mjs';
 import { isRepo } from './github.mjs';
@@ -30,6 +31,36 @@ const now = (x) => {
   }
   return { usage: x.usage !== false };
 };
+/** The accounts of a tool on this computer, one for each settings folder: { dir, name, main, connected, broken }. */
+export function accounts(tool) {
+  const t = C.TOOLS[tool],
+    main = path.join(os.homedir(), t.home),
+    l = linked().filter((x) => x.tool === tool).map((x) => x.dir),
+    seen = new Set(),
+    real = (d) => {
+      try {
+        return fs.realpathSync(d);
+      } catch {
+        return '';
+      }
+    },
+    all = (t.signs ? [main, C.defaultDir(tool), ...l, ...C.besides(tool)] : l.length ? l : [C.defaultDir(tool)]).map(C.folder).filter((d) => {
+      const r = real(d);
+      return r && !seen.has(r) && seen.add(r);
+    });
+  return (all.length ? all : [C.defaultDir(tool)]).map((dir) => {
+    let on = false,
+      name,
+      broken = '';
+    try {
+      on = C.connected(dir, tool);
+      name = on && C.chosen(dir, tool).account;
+    } catch (e) {
+      broken = e.message;
+    }
+    return { dir, main: dir === main, name: name || (dir === main ? 'main' : on ? accountOf(dir, t.home) : accountOf(dir, t.home).replace(new RegExp(`^${t.home.slice(1)}[-_.]`), '')), connected: on, broken };
+  });
+}
 const remember = (tool, dir, o) => {
   const at = C.folder(dir),
     l = linked().filter((x) => !(x.tool === tool && x.dir === at));
@@ -108,22 +139,16 @@ export async function view() {
   return {
     tools: Object.entries(C.TOOLS).map(([id, t]) => {
       const l = linked().filter((x) => x.tool === id),
-        dirs = l.length ? l.map((x) => x.dir) : [C.defaultDir(id)],
-        on = [];
-      let broken = '';
-      for (const d of dirs)
-        try {
-          if (C.connected(d, id)) on.push(d);
-        } catch (e) {
-          broken = e.message;
-        }
+        all = accounts(id),
+        on = all.filter((x) => x.connected).map((x) => x.dir);
       return {
         id,
         name: t.name,
-        found: dirs.some((d) => C.found(d, id)),
+        found: all.some((x) => C.found(x.dir, id)),
         connected: on.length > 0,
         accounts: on.length,
-        broken,
+        broken: all.find((x) => x.broken)?.broken || '',
+        list: all.length > 1 ? all.map((x) => ({ ...x, broken: !!x.broken, dir: short(x.dir) })) : [],
         ...Object.fromEntries(['control', 'detail', 'usage'].map((k) => [k, on.length > 0 && on.every((d) => now({ tool: id, ...l.find((x) => x.dir === d), dir: d })[k])])),
       };
     }),
@@ -140,10 +165,19 @@ const words = (x) => (Array.isArray(x) ? x.filter((y) => typeof y === 'string') 
 /** What the page may ask for. Returns something to show, or nothing. */
 export async function change(what, j) {
   const tool = Object.hasOwn(C.TOOLS, j.tool || '') ? j.tool : null,
-    dirs = tool && (linked().some((x) => x.tool === tool) ? linked().filter((x) => x.tool === tool) : [{ tool, dir: C.defaultDir(tool) }]);
+    all = tool && j.dir ? accounts(tool) : [],
+    one = all.find((x) => x.dir === C.folder(String(j.dir)));
+  if (tool && j.dir && !one) throw new Wrong('That account isn’t on this computer any more.');
+  const dirs = one ? [{ ...linked().find((x) => x.tool === tool && x.dir === one.dir), tool, dir: one.dir }] : tool && (linked().some((x) => x.tool === tool) ? linked().filter((x) => x.tool === tool) : [{ tool, dir: C.defaultDir(tool) }]);
   if (what === 'connect' || what === 'options') {
     if (!tool) throw new Wrong('I don’t know that tool.');
     const o = {};
+    if (one && !one.connected) {
+      // the switches on the page are for all accounts of a tool, so a new one begins with what they say
+      const on = all.filter((x) => x.connected).map((x) => now({ ...linked().find((y) => y.tool === tool && y.dir === x.dir), tool, dir: x.dir }));
+      if (on.length) for (const k of ['usage', 'control', 'detail']) o[k] = on.every((x) => x[k]);
+      if (!one.main) o.account = one.name;
+    }
     for (const k of ['usage', 'control', 'detail']) if (typeof j[k] === 'boolean') o[k] = j[k];
     const skipped = [];
     for (const x of dirs) skipped.push(...(await connect(tool, x.dir, { ...now(x), ...o })).skipped);

@@ -22,6 +22,8 @@ Everything from `connect` to `computers` is also on the page, under **Set up**. 
 
 Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, `OPENCODE_CONFIG_DIR` or `~/.config/opencode`, `~/.gemini` (`gemini`), `COPILOT_HOME` or `~/.copilot`, `QWEN_HOME` or `~/.qwen`, and `~/.gemini/config` for `agy`. OpenCode and Copilot get a file of their own there; the others get entries in their settings.
 
+Other accounts of Claude Code and Codex are found by their folder's name, such as `~/.claude-work`, and by a settings or sign-in file in it, which isn't read. `status` lists those that aren't connected. The switches under Claude Code in **Set up** are for all its accounts; `connect --dir` sets one apart.
+
 `--detail` also shows your messages and task names. They stay on this computer, and they are written to the activity log.
 
 `--control` lets you answer and write to sessions on the page. Open the link with `#key=` that `start` prints; the key stays in that tab until the office closes. Running `connect` again without it takes it away.

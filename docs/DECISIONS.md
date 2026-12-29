@@ -101,6 +101,7 @@ What was chosen, why, and what would be a reason to change it.
 | OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |
 | The page chooses folders itself, not the system's window | The browser gives a page a folder's name, never its path, and a terminal needs the path |
 | MesloLGSDZ Nerd Font Bold in the terminal | Asked for. It has the symbols that many shells and tools draw. It comes along (1 MB) and loads when the terminal first opens |
+| Other accounts are shown, not connected | Connecting changes a tool's settings, and an account can belong to an employer. That takes a click for each |
 | Links in a terminal open only with Ctrl, and show their address first | An agent can print any text over any address. A plain click there is usually meant for the terminal |
 | The terminal is drawn as text, not by the graphics card | xterm.js can use WebGL, but the room already does, and a browser allows only a few of those at once |
 | New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |

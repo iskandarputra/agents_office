@@ -430,6 +430,24 @@ await part('demo', { test }, async (p) => {
         assert.ok(!(await shown(p, '#upd')));
         await p.click('#setupb');
       });
+      await check('setup: another account shows by itself, connects on its own, and can be chosen for a task', async () => {
+        const at = path.join(d, '.claude-work');
+        fs.mkdirSync(at);
+        fs.writeFileSync(path.join(at, 'settings.json'), '{}');
+        await p.evaluate(() => (document.getElementById('setup').close(), window.office.setup.show()));
+        await p.waitForSelector('#stools [aria-label="Connect Claude Code, work"]');
+        await p.locator('#stools').scrollIntoViewIfNeeded();
+        await shot(p, 'setup-accounts');
+        await p.click('#stools [aria-label="Connect Claude Code, work"]');
+        await said(p, 'Connected. Start Claude Code');
+        assert.match(fs.readFileSync(path.join(at, 'settings.json'), 'utf8'), /--account \\"work\\"/);
+        await p.click('#stools [aria-label="Disconnect Claude Code, work"]');
+        await said(p, 'Claude Code, work is disconnected');
+        assert.match(settings(), /office-hook/, 'the other account stays connected');
+        fs.rmSync(at, { recursive: true });
+        await p.evaluate(() => (document.getElementById('setup').close(), window.office.setup.show()));
+        await p.waitForSelector('#stools [aria-label="Disconnect Claude Code"]');
+      });
       await check('setup: disconnecting takes everything out again, and Quit closes the office', async () => {
         await p.click('#stools [aria-label="Disconnect Claude Code"]');
         await said(p, 'is disconnected');

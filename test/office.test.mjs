@@ -2146,6 +2146,81 @@ test('OpenCode: the whole request reaches the page, and only your answer goes ba
     fs.rmSync(d, { recursive: true, force: true });
   }
 });
+test('more accounts: found by their folder, connected one by one, and a task runs with the one you chose', async () => {
+  const h = fs.realpathSync.native(tmp()),
+    keys = ['HOME', 'USERPROFILE', 'AGENT_OFFICE_DIR', 'CLAUDE_CONFIG_DIR', 'SHELL'],
+    old = keys.map((k) => process.env[k]),
+    bin = C.TOOLS.claude.bin,
+    at = (...x) => path.join(h, ...x),
+    settings = (d) => fs.readFileSync(at(d, 'settings.json'), 'utf8'),
+    list = () => S.accounts('claude').map((x) => [x.name, x.connected]);
+  let o;
+  try {
+    Object.assign(process.env, { HOME: h, USERPROFILE: h, AGENT_OFFICE_DIR: at('data') });
+    delete process.env.CLAUDE_CONFIG_DIR;
+    for (const d of ['.claude', '.claude-work', '.claude-extra', '.claude-old', '.claudette']) fs.mkdirSync(at(d));
+    for (const d of ['.claude', '.claude-work', '.claude-extra', '.claudette']) fs.writeFileSync(at(d, 'settings.json'), '{"theme":"dark"}');
+    fs.mkdirSync(at('.claude-old', 'projects')); // only old conversations
+    assert.deepEqual(list(), [['main', false], ['extra', false], ['work', false]]);
+    await S.change('connect', { tool: 'claude', dir: '~/.claude' });
+    await S.change('options', { tool: 'claude', control: true });
+    assert.equal(settings('.claude-work'), '{"theme":"dark"}', 'the others stay as they are');
+    await assert.rejects(S.change('connect', { tool: 'claude', dir: '~/.claudette' }), /isn’t on this computer/);
+    await assert.rejects(S.change('connect', { tool: 'claude', dir: h }), /isn’t on this computer/);
+    await S.change('connect', { tool: 'claude', dir: '~/.claude-work' });
+    assert.match(settings('.claude-work'), /--account \\"work\\"/);
+    assert.match(settings('.claude-work'), /office-answer/, 'it begins with the switches of the others');
+    assert.doesNotMatch(settings('.claude-work'), /--detail/);
+    assert.deepEqual(list(), [['main', true], ['work', true], ['extra', false]]);
+    const v = (await S.view()).tools.find((t) => t.id === 'claude');
+    assert.deepEqual([v.accounts, v.control, v.list.map((x) => x.dir)], [2, true, ['~/.claude', '~/.claude-work', '~/.claude-extra'].map((x) => x.replace('/', path.sep))]);
+    if (!missing() && process.platform !== 'win32') {
+      if (fs.existsSync('/bin/bash')) process.env.SHELL = '/bin/bash';
+      fs.writeFileSync(at('.bash_profile'), 'export CLAUDE_CONFIG_DIR=/from/the/shell\n');
+      fs.writeFileSync(at('tool'), `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(at('got'))},(process.env.CLAUDE_CONFIG_DIR??'none')+'\\n')`, { mode: 0o755 });
+      C.TOOLS.claude.bin = at('tool');
+      o = createOffice({ token: 't', terminal: () => true });
+      const got = () => (fs.existsSync(at('got')) ? fs.readFileSync(at('got'), 'utf8').split('\n').filter(Boolean) : []);
+      for (const [account, want] of [['~/.claude-work', at('.claude-work')], ['~/.claude', 'none']]) {
+        const n = got().length;
+        assert.ok(o.terminals.open({ tool: 'claude', account, cwd: h }).id);
+        for (let i = 0; i < 100 && got().length === n; i++) await new Promise((ok) => setTimeout(ok, 50));
+        assert.equal(got().at(-1), want);
+      }
+      assert.match(o.terminals.open({ tool: 'claude', account: '~/.claudette', cwd: h }).error, /isn’t on this computer/);
+      assert.deepEqual(o.terminals.list().map((t) => t.account), ['work', 'main']);
+    }
+    await S.change('disconnect', { tool: 'claude', dir: '~/.claude-work' });
+    assert.deepEqual([JSON.parse(settings('.claude-work')), S.accounts('claude').filter((x) => x.connected).length], [{ theme: 'dark' }, 1]);
+  } finally {
+    C.TOOLS.claude.bin = bin;
+    o?.terminals.end();
+    keys.forEach((k, i) => (old[i] === undefined ? delete process.env[k] : (process.env[k] = old[i])));
+  }
+});
+test('the board: a task keeps its account, also when it hands over to the same tool, and waits for that account’s limit', async () => {
+  const d = tmp(),
+    opened = [],
+    held = [],
+    mine = [{ dir: '~/.claude', name: 'main', connected: true }, { dir: '~/.claude-work', name: 'work', connected: true }, { dir: '~/.claude-new', name: 'new', connected: false }],
+    all = new Map(),
+    b = new Tasks({
+      terminals: { all, tools: () => [{ id: 'claude', connected: true, accounts: mine }, { id: 'codex', connected: true }], list: () => [], open: (x) => (all.set(`${opened.push(x)}`, {}), { id: `${opened.length}` }) },
+      agents: () => [],
+      hold: (...x) => (held.push(x), 'full'),
+    }),
+    add = (x) => b.add({ text: 'Do it', tool: 'claude', dir: d, ...x });
+  assert.match((await add({ account: '/etc' })).error, /isn’t on this computer/);
+  assert.match((await add({ account: '~/.claude-new' })).error, /Connect Claude Code, new/);
+  const { ids } = await add({ account: '~/.claude-work', then: [{ tool: 'claude', text: 'b' }, { tool: 'codex', text: 'c' }] }),
+    t = b.all.get(ids[0]);
+  assert.deepEqual([(await b.view()).list[0]].map((x) => [x.name, ...x.then.map((y) => y.name)]), [['Claude Code, work', 'Claude Code, work', 'Codex']]);
+  b.night({ percent: 80 });
+  await b.next(Date.now() + 1);
+  assert.deepEqual(held, [['claude', 80, 'work']]);
+  for (const s of [0, 1, 2]) (t.step = s), b.go(t);
+  assert.deepEqual(opened.map((x) => x.account), ['~/.claude-work', '~/.claude-work', '']);
+});
 test('a new task: its words reach the tool unchanged, and a message is typed only when nothing is asked', async (t) => {
   if (missing() || process.platform === 'win32') return t.skip('no terminal here');
   const d = tmp(),

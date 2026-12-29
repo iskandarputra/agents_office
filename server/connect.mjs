@@ -11,6 +11,7 @@ import { AGY_HOOKS } from './sources/antigravity.mjs';
 import { GEMINI_HOOKS } from './sources/gemini.mjs';
 import { QWEN_HOOKS } from './sources/qwen.mjs';
 import { COPILOT_HOOKS } from './sources/copilot.mjs';
+// signs: what a settings folder of another account has in it, such as ~/.claude-work. Only old conversations don't make an account.
 // bin: the program. mark: a file that shows the tool is there, when its folder also belongs to something else
 export const TOOLS = {
   claude: {
@@ -18,6 +19,7 @@ export const TOOLS = {
     bin: 'claude',
     env: 'CLAUDE_CONFIG_DIR',
     home: '.claude',
+    signs: ['settings.json', '.claude.json', '.credentials.json'],
     file: 'settings.json',
     events: HOOKS,
     sync: ['SessionEnd'],
@@ -27,6 +29,7 @@ export const TOOLS = {
     bin: 'codex',
     env: 'CODEX_HOME',
     home: '.codex',
+    signs: ['config.toml', 'auth.json'],
     file: 'hooks.json',
     events: CODEX_HOOKS,
     sync: ['SessionEnd', 'Interrupt'],
@@ -180,6 +183,21 @@ export const defaultDir = (t = 'claude') =>
   (TOOLS[t].env && process.env[TOOLS[t].env]) ||
   (t === 'opencode' && process.env.XDG_CONFIG_HOME && path.join(process.env.XDG_CONFIG_HOME, 'opencode')) ||
   path.join(os.homedir(), TOOLS[t].home);
+/** Settings folders of other accounts, by the usual way to name them: ~/.claude-work next to ~/.claude. */
+export function besides(t) {
+  const { signs, home } = TOOLS[t],
+    h = os.homedir();
+  if (!signs) return [];
+  try {
+    return fs
+      .readdirSync(h)
+      .filter((n) => n.startsWith(home) && /^[-_.][\p{L}\p{N}][\p{L}\p{N} _.-]{0,30}$/u.test(n.slice(home.length)) && signs.some((s) => fs.existsSync(path.join(h, n, s))))
+      .sort()
+      .map((n) => path.join(h, n));
+  } catch {
+    return [];
+  }
+}
 const onPath = (bin) =>
   (process.env.PATH || '').split(path.delimiter).some((d) => d && ['', '.exe', '.cmd'].some((x) => fs.existsSync(path.join(d, bin + x))));
 /** Whether the tool seems to be on this computer. */

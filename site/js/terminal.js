@@ -146,14 +146,14 @@ export class Terminal {
   }
   /** What can be started. */
   start() {
-    const go = (tool) => async () => {
+    const go = (tool, account) => async () => {
       for (const b of $('termt').children) b.disabled = true;
       const cwd = this.cwd || '~',
         task = tool ? $('termask').value.trim() : '',
         again = !!tool && $('termag').checked,
         later = $('termlater').checked,
         more = later || $('termcopy').checked || $('termalso').value || $('termthen').value,
-        known = this.now.tools.find((t) => t.id === tool),
+        known = account || this.now.tools.find((t) => t.id === tool),
         // a task with words goes over the board, which sees when it's done. A tool that nobody shows can't be seen there
         board = tool && (more || (task && !again && known?.connected && tool !== 'agy'));
       if (board && again) {
@@ -161,8 +161,8 @@ export class Terminal {
         return ($('termsaid').textContent = 'Going on with a session doesn’t work together with the other ways to start.');
       }
       const r = board
-        ? await this.page.add({ tool, dir: cwd, text: task, start: !later, copy: $('termcopy').checked, also: $('termalso').value, then: $('termthen').value ? [{ tool: $('termthen').value, text: $('termthent').value }] : [] })
-        : await this.ask('/open', { tool, cwd, task, again, ...this.space() });
+        ? await this.page.add({ tool, account: account?.dir, dir: cwd, text: task, start: !later, copy: $('termcopy').checked, also: $('termalso').value, then: $('termthen').value ? [{ tool: $('termthen').value, text: $('termthent').value }] : [] })
+        : await this.ask('/open', { tool, account: account?.dir, cwd, task, again, ...this.space() });
       if (r.term) r.id = r.term;
       for (const b of $('termt').children) b.disabled = false;
       $('termsaid').textContent = r.error || '';
@@ -186,7 +186,11 @@ export class Terminal {
       this.go(r.id);
     };
     $('termt').replaceChildren(
-      ...(this.now.tools || []).map((t) => button('', go(t.id), el('b', '', t.name), el('small', '', t.connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings'))),
+      ...(this.now.tools || []).flatMap((t) =>
+        (t.accounts?.length ? t.accounts : [null]).map((a) =>
+          button('', go(t.id, a), el('b', '', a ? `${t.name}, ${a.name}` : t.name), el('small', '', (a || t).connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings')),
+        ),
+      ),
       button('', go(''), el('b', '', 'Just a terminal'), el('small', '', 'Your own shell')),
     );
     const can = (this.now.tools || []).filter((t) => t.connected && t.id !== 'agy');
@@ -596,7 +600,7 @@ export class Terminal {
       a = this.who.get(this.at);
     $('termfoot').hidden = !t;
     if (!t) return;
-    $('termdir').textContent = this.link ? `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+click opens ${this.link}` : t.dir;
+    $('termdir').textContent = this.link ? `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+click opens ${this.link}` : t.account ? `${t.dir}, account ${t.account}` : t.dir;
     $('termdoes').textContent = t.over ? (t.over.code ? 'Ended with an error' : 'Ended') : a ? (a.state === 'work' && a.text) || DOES[a.state] || '' : '';
     $('termdoes').className = t.over ? '' : mood(a);
     $('termwho').hidden = !a;

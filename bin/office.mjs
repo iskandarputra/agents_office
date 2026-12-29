@@ -298,6 +298,8 @@ try {
       }
       console.log(`${C.TOOLS[x.tool].name}: ${on ? 'connected' : 'not connected any more'}${may ? ', and you can answer from the page' : ''} (${C.file(x.dir, x.tool)})`);
     }
+    for (const t of ['claude', 'codex'])
+      for (const x of S.accounts(t)) if (!x.main && !x.connected && !linked().some((y) => y.tool === t && y.dir === x.dir)) console.log(`${C.TOOLS[t].name}: another account in ${x.dir}, not connected`);
     try {
       const s = await (await fetch(`http://127.0.0.1:${c.port}/api/state`, { signal: AbortSignal.timeout(1500) })).json();
       console.log(

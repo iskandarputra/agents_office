@@ -323,10 +323,10 @@ export function createOffice({
     agents: () => [...state.agents.values()],
     busy: (dir) => busyAt(dir),
     // what a plan's limit or your budget says. A limit that nobody has told us can't hold anything back
-    hold(tool, percent) {
+    hold(tool, percent, account) {
       const now = Date.now();
       for (const l of usage.limitsBy.values())
-        for (const w of Object.values(l.windows)) if (TOOL[l.source] === tool && w.used >= percent && (w.resets || 0) * 1000 > now) return `Waiting: ${Math.round(w.used)}% of a plan’s limit is used.`;
+        for (const w of Object.values(l.windows)) if (TOOL[l.source] === tool && (!account || (l.account || 'default') === (account === 'main' ? 'default' : account)) && w.used >= percent && (w.resets || 0) * 1000 > now) return `Waiting: ${Math.round(w.used)}% of a plan’s limit is used.`;
       return costs.notices().some((n) => n.kind === 'budget' && n.level >= 100) ? 'Waiting: your budget is used up.' : '';
     },
     changed: () => push(),

@@ -38,7 +38,7 @@ Don't send agent hours as if you had worked them. The API cost is an estimate fr
 
 ## More than one account or tool
 
-Connect each settings folder with a name, for example one account for work and one of your own:
+Folders like `~/.claude-work` or `~/.codex-work` show under **Set up**, each with its own **Connect**. **New task** then lets you choose the account. As a command, also for folders with other names:
 
 ```bash
 node bin/office.mjs connect --dir ~/.claude-work --account work

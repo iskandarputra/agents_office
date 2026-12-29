@@ -145,13 +145,13 @@ export class Setup {
       open = s.tools.find((t) => t.id === 'opencode');
     for (const b of document.querySelectorAll('#setup :is(button,input)')) b.disabled = false;
     $('stools').replaceChildren(
-      ...s.tools.map((t) => {
+      ...s.tools.flatMap((t) => (t.list.length ? t.list.map((x) => ({ ...t, ...x, id: t.id, name: `${t.name}, ${x.name}`, found: true, accounts: 1, where: x.dir })) : [t])).map((t) => {
         const b = t.connected
-          ? button('Disconnect', () => this.send('disconnect', { tool: t.id }, `${t.name} is disconnected. Its own settings stay as they are.`))
-          : button('Connect', () => this.send('connect', { tool: t.id }, AFTER[t.id]), t.found);
+          ? button('Disconnect', () => this.send('disconnect', { tool: t.id, dir: t.where }, `${t.name} is disconnected. Its own settings stay as they are.`))
+          : button('Connect', () => this.send('connect', { tool: t.id, dir: t.where }, AFTER[t.id]), t.found);
         b.disabled = !t.connected && (!t.found || !!t.broken);
         b.setAttribute('aria-label', `${b.textContent} ${t.name}`);
-        const li = el('li', t.connected ? 'on' : '', el('b', '', t.name), el('small', '', what(t)), b);
+        const li = el('li', t.connected ? 'on' : '', el('b', '', t.name), el('small', '', t.where ? `${what(t)}, ${t.where}` : what(t)), b);
         return li;
       }),
     );
