@@ -27,7 +27,11 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 
 ## Terminal
 
-Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes.
+Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes.
+
+## New versions
+
+Every 15 minutes the office asks GitHub which version is the newest, and shows a line at the left when it isn't yours. **Settings**, **About** has what's new, the file for your computer and **Check now**. It installs nothing. Like any visit to a web page, GitHub sees your internet address, and nothing about you or your sessions is added. The switch there turns it off; that is `"updates": false` in `config.json`.
 
 ## Your phone
 
@@ -82,7 +86,7 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 
 | File | Holds |
 |---|---|
-| `config.json` | Port, whether terminals are on, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
+| `config.json` | Port, whether terminals are on, whether to look for new versions, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
 | `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |

@@ -2,7 +2,7 @@
 
 ## Not tested
 
-- **Speed on more than one graphics card.** Measured on one, a laptop's Radeon 860M at 1920×1080 in Chrome: about 40 ms a frame at full quality, 17 ms on Balanced, 13 ms on Light. The office's own code takes about 1 ms of that, the rest is drawing. The first opening took 8.6 s, later ones 3 to 4 s. Run `node tools/speed.mjs --chrome` on yours.
+- **Speed on more than one graphics card.** Measured on one, a laptop's Radeon 860M at 1920×1080 in Chrome: the graphics card needs about 20 ms for a picture at full quality. The office's own code takes about 1 ms. The first opening takes 3.4 to 4.6 s. Run `node tools/gpu.mjs` on yours.
 - **The coffee robot on a real graphics card.** It adds about 12 draw calls and at most 90,000 triangles to a view that has about 1.1 million. How smooth that is has to be seen on yours.
 - **Roles with a real session.** The hook was run with recorded messages and a real `roles.json`, not from a signed-in Claude Code or Codex.
 - **A feed from real robots.** Only the simulated one exists. The format is in `docs/ROBOTS.md`.
@@ -34,7 +34,7 @@
 ## The app
 
 - The installers aren't signed, so Windows and macOS warn the first time. Signing needs a paid certificate for each.
-- It doesn't start with the computer, has no tray icon and doesn't update itself. A new version is installed over the old one.
+- It doesn't start with the computer, has no tray icon and doesn't install a new version itself. It tells you when there is one and gives you the file. The words for Windows, macOS and the AppImage weren't tried on those systems.
 - The graphics card's load shows for AMD on Linux, NVIDIA on Linux and Windows, and Macs. Others leave it out. NVIDIA and Mac were only tried with made-up answers.
 - LiteLLM can't be set up in the app: it needs `LITELLM_BASE_URL` and `LITELLM_API_KEY` in the environment the office starts from.
 - On macOS, moving the app to the bin leaves its entries in the tools' settings. Click **Disconnect** first. The Windows and `.deb` versions take them out themselves.

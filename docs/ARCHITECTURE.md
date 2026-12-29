@@ -28,6 +28,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/sources/gemini.mjs`, `qwen.mjs`, `copilot.mjs` | The same for these. `tools.mjs` has the words for steps they share |
 | `server/sources/opencode.mjs`, `hook/office-opencode.mjs` | OpenCode has plugins instead of hooks: ours runs inside it and sends events itself |
 | `server/terminal.mjs` | The terminals in the office |
+| `server/update.mjs` | Looks for a newer version on GitHub, every 15 minutes |
 | `server/control.mjs` | Open questions and messages from the page, in memory only |
 | `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
 | `server/roles.mjs` | The role you chose for a folder. Runs in the hook, see `docs/ROBOTS.md` |
@@ -46,7 +47,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **Answering.** Only with `connect --control`. `office-answer.mjs ask` is a `PermissionRequest` hook. It posts the question to `/api/control/ask`, which stays open until you answer; if you answer in the terminal first, Claude Code ends the hook and the question goes from the page. `office-answer.mjs wait` starts in the background after each turn (`asyncRewake`) and holds `/api/control/wait` open; a message ends it with exit code 2, which wakes the session. Both use the token. The page reads `GET /api/control` and posts to `/answer` and `/say` with the header `x-office-key`. The stream carries only a string that changes when there is something new to fetch. If the office is closed, both hooks try again every 2 seconds.
 
-**Terminals.** `server/terminal.mjs` starts them: with `script`, which Linux and macOS have, or with node-pty in the Windows app. `/api/terminal` answers only with `x-office-key`, for reading too, so the token isn't enough. `GET /stream` sends what they show, `/folders` helps to choose a folder, `POST /open`, `/write`, `/size` and `/close` do the rest. The last 400 kB of each stay in memory for a page that opens later. A terminal has `AGENT_OFFICE_TERMINAL` in its environment; the hooks pass it on as `term`, and that is how a person leads to their terminal. When one ends, its sessions leave.
+**Terminals.** `server/terminal.mjs` starts them: with `script`, which Linux and macOS have, or with node-pty in the Windows app. `/api/terminal` answers only with `x-office-key`, for reading too, so the token isn't enough. `GET /stream` sends what they show, `/folders?at=` lists a folder's folders and `/folders?find=` searches your own files by folder name (kept in memory for a minute), `POST /open`, `/write`, `/size` and `/close` do the rest. The last 400 kB of each stay in memory for a page that opens later. A terminal has `AGENT_OFFICE_TERMINAL` in its environment; the hooks pass it on as `term`, and that is how a person leads to their terminal. When one ends, its sessions leave.
 
 **What the page may run.** The page comes with a Content-Security-Policy: only its own files, and the inline scripts by their hash. A name from the feed can't become code that uses the key.
 
@@ -82,6 +83,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `yours.js` | Moods, presenting (`Mask`), walls, pictures, alert rules, saving and loading choices |
 | `alerts.js` | The tab's title and the browser's alerts |
 | `control.js` | Answering and writing in the panel |
+| `update.js` | Says that there's a newer version, and what to do with its file. Asks `/api/update`, never GitHub |
 | `terminal.js` | The terminals, drawn with xterm.js, which loads on first use |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |

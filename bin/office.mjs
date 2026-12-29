@@ -97,6 +97,7 @@ const make = async (quit) => {
     setup: S,
     quit,
     terminal: () => config().terminal !== false,
+    updates: { version: JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, kind: packed()?.kind || null, on: () => config().updates !== false },
     window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
 };

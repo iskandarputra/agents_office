@@ -17,7 +17,8 @@ import { fromGemini } from '../server/sources/gemini.mjs';
 import { fromQwen } from '../server/sources/qwen.mjs';
 import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
-import { missing, surroundings, folders as subfolders } from '../server/terminal.mjs';
+import { Updates, newer, fileFor } from '../server/update.mjs';
+import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
 import { recent } from '../site/js/terminal.js';
 import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
@@ -1849,15 +1850,64 @@ test('connect: the new tools keep other settings, and take only their own things
   }
   fs.rmSync(d, { recursive: true, force: true });
 });
-test('terminal: a clean start for what runs in it, folders to choose, and the last ones used', () => {
+test('updates: finds a newer version without the limited API, and makes the addresses itself', async () => {
+  assert.deepEqual([newer('1.10.0', '1.9.9'), newer('v2.0.0', '1.99.0'), newer('1.2.3', '1.2.3'), newer('1.2.2', '1.2.3'), newer('9.0.0-beta', '1.0.0'), newer(undefined, '1.0.0')], [true, true, false, false, false, false]);
+  const P = 'https://github.com/iskandarputra/agents_office/releases';
+  let to = `${P}/tag/v1.12.0`,
+    api = 200;
+  const asked = [],
+    get = async (url, o) => {
+      asked.push([url, o.headers]);
+      if (url.endsWith('/latest')) return { status: 302, headers: new Headers({ location: to }) };
+      return { ok: api === 200, status: api, json: async () => ({ html_url: 'https://evil.example', body: '# x\n## New\n- **A thing.** See [this](https://x.example)\n- Two\n\n## Fixed\n- Not this', assets: [{ name: 'agent-office-1.13.0-amd64.deb', browser_download_url: 'https://evil.example/x' }, { name: '../../x-amd64.deb' }, { name: 'agent-office-1.13.0-setup.exe' }] }) };
+    },
+    u = new Updates({ version: '1.12.0', kind: 'deb', arch: 'x64', get });
+  let now = 1e12;
+  const look = (x) => u.check(x, (now += 20 * 60e3));
+  await look();
+  assert.deepEqual([u.report().next, u.report().error, asked.length], [null, false, 1]);
+  to = `${P}/tag/v1.13.0`;
+  api = 403; // GitHub asks to wait: the page of the version still works
+  await look();
+  assert.deepEqual([u.report().next.version, u.report().next.page, u.report().next.get], ['1.13.0', `${P}/tag/v1.13.0`, '']);
+  api = 200;
+  await look();
+  assert.equal(asked.filter(([x]) => x.includes('api.')).length, 1, 'asks the API again only after an hour');
+  now += 3600e3;
+  await look();
+  await look();
+  assert.deepEqual(u.report().next, { version: '1.13.0', page: `${P}/tag/v1.13.0`, file: 'agent-office-1.13.0-amd64.deb', get: `${P}/download/v1.13.0/agent-office-1.13.0-amd64.deb`, news: ['A thing. See this', 'Two'] });
+  assert.equal(asked.filter(([x]) => x.includes('api.')).length, 2);
+  for (const [, h] of asked) assert.deepEqual(Object.keys(h).filter((k) => !['user-agent', 'accept'].includes(k)), []);
+  to = 'https://evil.example/tag/v9.0.0';
+  await look();
+  assert.deepEqual([u.report().error, u.report().next.version], [true, '1.13.0']);
+  // switched off, nothing is asked, unless somebody clicks
+  const n = asked.length;
+  u.on = () => false;
+  await look();
+  assert.equal(asked.length, n);
+  await look(true);
+  assert.equal(asked.length, n + 1);
+  assert.deepEqual([fileFor(['a-mac-apple.dmg', 'a-mac-intel.dmg'], 'mac', 'x64'), fileFor(['a-setup.exe'], 'win'), fileFor(['a-setup.exe'], null)], ['a-mac-intel.dmg', 'a-setup.exe', '']);
+});
+test('terminal: a clean start for what runs in it, folders to choose, and the last ones used', async () => {
   const e = surroundings('0123456789ab', { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', ANTHROPIC_API_KEY: 'k', LANG: 'en_GB.UTF-8' });
   assert.deepEqual([e.CLAUDECODE, e.CLAUDE_CODE_SESSION_ID, e.AGENT_OFFICE_TERMINAL, e.ANTHROPIC_API_KEY, e.PATH], [undefined, undefined, '0123456789ab', 'k', '/bin']);
   const d = tmp();
   for (const x of ['shop-api', 'shop-web', 'other', '.hidden']) fs.mkdirSync(path.join(d, x));
   fs.writeFileSync(path.join(d, 'shop.txt'), '');
-  assert.deepEqual(subfolders(`${d}/sho`), [`${d}/shop-api`, `${d}/shop-web`]);
-  assert.equal(subfolders(`${d}/`).length, 3);
-  assert.deepEqual(subfolders(`${d}/nowhere/x`), []);
+  const names = (r) => r.list.map((x) => x.name);
+  fs.mkdirSync(path.join(d, 'shop-api', '.git'));
+  fs.mkdirSync(path.join(d, 'other', 'deep', 'shop-old'), { recursive: true });
+  fs.mkdirSync(path.join(d, 'other', 'node_modules', 'shop-lib'), { recursive: true });
+  assert.deepEqual(names(subfolders(`${d}/sho`)), ['shop-api', 'shop-web']);
+  assert.deepEqual([names(subfolders(d)), subfolders(d).list[1].project, subfolders(d).half], [['other', 'shop-api', 'shop-web'], true, false]);
+  assert.deepEqual(subfolders(`${d}/nowhere/x`).list, []);
+  assert.equal(subfolders('~').at, '~');
+  assert.deepEqual(names(await find('shop', d)), ['shop-api', 'shop-web', 'shop-old']);
+  assert.deepEqual(names(await find('deep old', d)), ['shop-old']);
+  assert.deepEqual((await find('  ', d)).list, []);
   assert.deepEqual(recent(['~/a', '~/b'], '~/b'), ['~/b', '~/a']);
   fs.rmSync(d, { recursive: true, force: true });
 });
@@ -1871,7 +1921,7 @@ test('terminal: only with the key of the page, really a terminal, nothing kept, 
       return [r.status, r.status === 200 && p === '/stream' ? r : await r.json()];
     };
   try {
-    for (const p of ['', '/stream', '/folders?at=/']) assert.equal((await call(p, null, 'wrong'))[0], 401, p);
+    for (const p of ['', '/stream', '/folders?at=/', '/folders?find=a']) assert.equal((await call(p, null, 'wrong'))[0], 401, p);
     for (const p of ['/open', '/write', '/size', '/close']) assert.equal((await call(p, {}, 't'))[0], 401, p);
     if (missing()) return t.skip(missing());
     assert.match((await call('/open', { cwd: path.join(d, 'nowhere') }))[1].error, /no folder/);

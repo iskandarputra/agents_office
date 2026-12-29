@@ -96,7 +96,11 @@ What was chosen, why, and what would be a reason to change it.
 | Terminals only with the page's key | A terminal can do everything you can. Agents can read the token's file, so the token mustn't open one |
 | A terminal goes on when the window closes | Losing a long session to a closed window would be worse than one that goes on |
 | OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |
-| No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a 40 ms frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
+| The page chooses folders itself, not the system's window | The browser gives a page a folder's name, never its path, and a terminal needs the path |
+| MesloLGSDZ Nerd Font Bold in the terminal | Asked for. It has the symbols that many shells and tools draw. It comes along (1 MB) and loads when the terminal first opens |
+| New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |
+| It tells about a new version and doesn't install it | A `.deb` needs your password, and the installers aren't signed, so a program that replaces itself would ask for trust it can't prove |
+| No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
 
 ## Tried and dropped

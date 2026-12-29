@@ -11,6 +11,7 @@ Read the table in `docs/PICTURE.md` first. It says where each effect is and at w
 
 - **Draw the room once.** Use what is there: the sun's shadow map, and the depth and normals of the contact shadow pass (`ao`).
 - Something that costs time belongs to Full (`Q.level > 2`), and gets a switch: a name in `LOOK` in `main.js` and a line in `#pico` in `index.html`.
+- New materials and lights change what `prepare()` in `main.js` has to get ready before the first picture. If `renderer.info.programs.length` jumps (it was 76), materials are made twice and the opening gets slow.
 - No flashing. Nothing that moves by itself for somebody who asked for less motion (`calm`).
 - A new pass goes in before `bloom`, with `composer.insertPass`. It must work with bright values above 1.
 - A new opaque material needs `patch()`, or it leaves 1 in the picture's alpha and gets no reflections. Glass, tags and particles are hidden while `ao` draws: add new ones to `ao.render` in `main.js`.

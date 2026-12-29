@@ -224,7 +224,10 @@ await part('demo', { test }, async (p) => {
       settings = () => fs.readFileSync(path.join(d, 'claude', 'settings.json'), 'utf8'),
       said = (p, r) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('setupsaid').textContent), r, { timeout: 15000 });
     let gone = 0;
-    await part('setup', { test, live: true, server: { setup: S, quit: () => gone++ } }, async (p, office) => {
+    const R = 'https://github.com/iskandarputra/agents_office/releases/tag/v',
+      github = async (url) =>
+        url.endsWith('/latest') ? { status: 302, headers: new Headers({ location: `${R}9.1.0` }) } : { ok: true, status: 200, json: async () => ({ body: '## New\n- **Something** you will like\n- <b>Not</b> markup\n', assets: [{ name: 'agent-office-9.1.0-amd64.deb' }, { name: 'agent-office-9.1.0-arm64.deb' }] }) };
+    await part('setup', { test, live: true, server: { setup: S, quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
         await p.waitForSelector('#setupno:not([hidden])');
@@ -273,6 +276,23 @@ await part('demo', { test }, async (p) => {
         await said(p, "can't report here");
         await p.uncheck('#sphone');
         await p.waitForSelector('#sphoneo', { state: 'hidden' });
+      });
+      await check('setup: a newer version is offered, with the right file, and can wait', async () => {
+        await p.click('#about');
+        assert.match(await text(p, '#updbox'), /1\.0\.0/); // it may have looked by itself already
+        await p.click('#updk');
+        await p.waitForFunction(() => document.getElementById('updt').textContent === 'Version 9.1.0 is here');
+        assert.match(await p.getAttribute('#updg', 'href'), /download\/v9\.1\.0\/agent-office-9\.1\.0-(amd|arm)64\.deb$/);
+        assert.match(await text(p, '#updl'), /Something you will like.*<b>Not<\/b> markup/s);
+        assert.match(await text(p, '#updc'), /^sudo apt install \.\/agent-office-9/);
+        await shot(p, 'update');
+        await p.click('#infox');
+        assert.ok(await shown(p, '#upd'));
+        await shot(p, 'update-side');
+        await p.click('#upd');
+        await p.click('#upds');
+        assert.ok(!(await shown(p, '#upd')));
+        await p.click('#setupb');
       });
       await check('setup: disconnecting takes everything out again, and Quit closes the office', async () => {
         await p.click('#stools [aria-label="Disconnect Claude Code"]');
@@ -1271,15 +1291,26 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await p.click('#termb');
     await p.waitForSelector('#termt button');
     assert.match(await text(p, '#termt'), /Just a terminal/);
+    // type half a path, click a folder, and go back up
     await p.fill('#termf', path.join(dir, 'sho'));
-    await p.waitForFunction(() => /shop-api/.test(document.getElementById('termfl').innerHTML));
-    await shot(p, 'terminal-new');
-    await p.fill('#termf', path.join(dir, 'nowhere'));
-    await p.click('#termt button:last-child');
-    await p.waitForFunction(() => /no folder/.test(document.getElementById('termsaid').textContent));
+    await p.waitForFunction(() => /shop-api/.test(document.getElementById('termd').textContent));
+    await p.click('#termd button:has-text("shop-api")');
+    await p.waitForFunction(() => document.getElementById('termin').textContent === 'shop-api' && !document.getElementById('termf').value);
+    assert.match(await text(p, '#termd'), /No folders in here/);
+    await p.click('#termc button:nth-last-of-type(2)');
+    await p.waitForFunction(() => /^office-term-/.test(document.getElementById('termin').textContent));
+    assert.match(await text(p, '#termd'), /shop-api/);
+    // your own folders, and a search that finds nothing
+    await p.fill('#termf', '~');
+    await p.press('#termf', 'Enter');
+    await p.waitForFunction(() => document.getElementById('termin').textContent === 'your home folder');
+    await p.fill('#termf', 'no folder has this name');
+    await p.waitForFunction(() => /No folder with that name/.test(document.getElementById('termd').textContent), null, { timeout: 9000 });
   });
   await check('terminal: a shell answers, and its keys do nothing in the room', async () => {
     await p.fill('#termf', path.join(dir, 'shop-api'));
+    await p.press('#termf', 'Enter');
+    await p.waitForFunction(() => document.getElementById('termin').textContent === 'shop-api');
     await p.click('#termt button:last-child');
     await p.waitForSelector('.tscreen .xterm-rows');
     const tags = await p.evaluate(() => office.LOOK.tags);

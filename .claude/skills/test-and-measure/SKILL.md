@@ -35,6 +35,7 @@ They go to `tools/out/`. Before a risky change, copy the folder to compare after
 
 ```bash
 node tools/speed.mjs --chrome      # opens your own Chrome, uses your graphics card
+node tools/gpu.mjs                 # the same card without a window: what each effect costs, and what the opening waits for
 ```
 
 - The aim is under 16 ms a frame at quality 3 on a computer with its own graphics card, and at quality 1 or 2 on a laptop.

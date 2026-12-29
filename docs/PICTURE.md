@@ -6,7 +6,7 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 |---|---|---|---|---|
 | Textures | Wood, carpet, plaster, concrete, marble, felt and fabric, calculated from noise in Blender | `pipeline/textures.py`, `site/tex/` | all | |
 | Light of the room | Calculated ahead in Blender as light maps for sky, sun and lamps, mixed by time of day | `pipeline/lightmaps.py`, `patch()` in `core.js` | all | |
-| Ambient occlusion | Large corners are in the light maps. Where people, chairs and small things touch, it's calculated for each frame (GTAO) | `ao` in `main.js` | 3 | |
+| Ambient occlusion | Large corners are in the light maps. Where people, chairs and small things touch, it's calculated for each frame at half size (GTAO), and `LightPass` puts it into the picture | `ao` in `main.js` | 3 | |
 | HDR sky | Calculated with the sky's real range of brightness and drifting clouds. It isn't a photo (HDRI). The buildings are a picture | `sky()` in `room.js` | all | |
 | Soft shadows | Sharper near the thing that casts them, softer further away | top of `patch` in `core.js` | 3, below that a small even blur | Soft shadows |
 | Translucency | Leaves glow with the sun behind them | `leaf()` in `core.js` | all | |
@@ -22,12 +22,14 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 
 They are drawn in this order: room, contact shadows, light shafts and reflections, motion blur, bloom, color grade with noise.
 
-Automatic starts at Full and steps down when frames are slow: first fewer people off duty, then no shafts, table reflections and motion blur, then a lower level, which also ends the contact shadows.
+Automatic starts at Full and steps down when frames are slow: first a picture of 85% size, then no shafts, table reflections and motion blur, then a lower level, which also ends the contact shadows, then fewer people off duty. While you work in another window it draws half as often.
+
+Sunbeams are calculated at a third of the size and the floor's mirror picture is at most 640 pixels wide, because both are blurred afterwards.
 
 ## What it can't do
 
 - Screen space reflections show only what is in the picture already.
 - Particles, screens and glass get no reflections of their own on tables.
-- Speed was never measured on a real graphics card.
+- Speed was measured on one graphics card, see `docs/KNOWN-GAPS.md`. `node tools/gpu.mjs` says what each effect costs on yours.
 
 `node tools/ui.mjs demo` checks that every effect draws at Full. How they look has to be seen: skill `change-picture`.

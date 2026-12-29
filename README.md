@@ -135,7 +135,7 @@ Open that link. When somebody waves, click them: you see the whole command, file
 
 ## Terminal
 
-Click **Terminal** at the bottom of the page. Choose a folder, then one of your AI tools or just a shell. You can have up to 12, each on its own tab.
+Click **Terminal** at the bottom of the page. Choose a folder (click through them, search by name, or type a path), then one of your AI tools or just a shell. You can have up to 12, each on its own tab.
 
 - When a session in it needs you, its tab gets an orange dot. Click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
@@ -228,6 +228,8 @@ node bin/office.mjs status       # what is connected, and who is in the office
 If you move this folder, run `connect` again. Its own files are in `~/.local/share/agent-office`.
 
 ## Update
+
+The office looks for a new version every 15 minutes and tells you at the left. **Settings**, **About** has the file for your computer and what to do with it. You can switch the look off there.
 
 With git, run `git pull`, start the office again and reload the page.
 
