@@ -29,5 +29,5 @@ node pack/smoke.mjs FOLDER     # opens it, connects, sends a session, closes it.
 A tag makes a release as a draft, which nobody sees until you publish it:
 
 1. Set the version in `package.json` and `CITATION.cff`.
-2. `git tag v1.10.0 && git push origin v1.10.0`
+2. `git tag v1.11.0 && git push origin v1.11.0`
 3. When the run is done, open the draft under Releases, try the files, and publish.

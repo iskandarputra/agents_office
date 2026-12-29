@@ -305,6 +305,33 @@ await part('live', { test, live: true }, async (p, office) => {
     }));
     assert.deepEqual(s, { stats: 0, ids: 0, tied: 0 });
   });
+  await check('live: how busy the computer is, with details, and it can be switched off', async () => {
+    await p.waitForSelector('#mach:not([hidden])', { timeout: 15000 });
+    await p.waitForFunction(() => /CPU/.test(document.getElementById('machb').textContent), null, { timeout: 15000 });
+    assert.match(await text(p, '#machb'), /Memory\d+%/);
+    await p.click('#machb');
+    assert.match(await text(p, '#machl'), /GB of \d+ GB/);
+    await shot(p, 'machine');
+    await p.click('#machb');
+    await p.click('#gear');
+    await p.click('#yoursb');
+    await p.click('#ymachine');
+    await p.waitForSelector('#mach', { state: 'hidden', timeout: 8000 });
+    await p.click('#ymachine');
+    await p.waitForSelector('#mach:not([hidden])', { timeout: 8000 });
+    await p.click('#yoursx');
+  });
+  await check('live: the opening greets, says what it does, and when something fails offers to try again', async () => {
+    const q = await p.context().newPage();
+    await q.route('**/js/main.js', (r) => new Promise((ok) => setTimeout(ok, 1500)).then(() => r.abort()).catch(() => {}));
+    await q.goto(p.url(), { waitUntil: 'commit' });
+    await q.waitForSelector('#hi:not(:empty)');
+    assert.match(await text(q, '#hi'), /^Good (morning|afternoon|evening)|^Hello/);
+    assert.doesNotMatch(await text(q, '#load'), /\bMB\b|%/);
+    await q.waitForSelector('#again:not([hidden])', { timeout: 15000 });
+    assert.match(await text(q, '#msg'), /could not load/);
+    await q.close();
+  });
   await check('live: agents come in', async () => {
     office.take(crowd());
     await p.waitForTimeout(700);

@@ -61,6 +61,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | File | Job |
 |---|---|
 | `main.js` | Renderer, picture effects, quality steps, camera, list, panel, name tags, start-up |
+| `opening.js` | What the page says while it loads. The picture is the room itself, taken by `tools/opening.mjs` from where the camera starts. The bar goes by how long the last start took on this browser |
+| `machine.js` | How busy the computer is, top right. Asks `/api/machine` every 3 seconds while the page is visible. `server/machine.mjs` measures only then, and keeps nothing |
 | `feed.js` | Live connection. Swap it to use another backend |
 | `sim.js` | `Office`: seats, walking, sitting, props. `Sim`: the invented day in the demo |
 | `live.js` | `Live`: real agents on top of `Office`. Door, seats, poses for each kind of work |

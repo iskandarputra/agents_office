@@ -24,6 +24,9 @@ import { weekly, weeklyText, weeklyCsv } from '../site/js/work.js';
 import * as S from '../server/setup.mjs';
 import { browser } from '../server/window.mjs';
 import { settle } from '../server/runtime.mjs';
+import { Machine, memLinux, memMac, gpuNvidia, gpuMac } from '../server/machine.mjs';
+import { rows } from '../site/js/machine.js';
+import { atWork } from '../site/js/opening.js';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
@@ -1645,7 +1648,7 @@ test('the window: Chrome, Edge or the usual browser, on every system', () => {
   assert.equal(b('darwin', { HOME: '/h' }, '/Applications/Microsoft Edge.app').args[1], 'Microsoft Edge');
   assert.equal(b('darwin', { HOME: '/h' }).own, false);
   const edge = 'C:\\P\\Microsoft\\Edge\\Application\\msedge.exe';
-  assert.deepEqual(b('win32', { 'ProgramFiles(x86)': 'C:\\P' }, edge), { cmd: edge, args: ['--app=http://x/'], own: true });
+  assert.deepEqual(b('win32', { 'ProgramFiles(x86)': 'C:\\P' }, edge), { cmd: edge, args: ['--start-maximized', '--app=http://x/'], own: true });
   assert.equal(b('win32', {}).cmd, 'rundll32.exe');
 });
 test('setup on the page: only the own window, no token in it, and a switch keeps the other choices', async () => {
@@ -1716,4 +1719,42 @@ test('the installed app: hooks get a place that stays where the app has none, an
   mark('appimage', 'b');
   settle({ root, node, data });
   assert.equal(fs.readFileSync(hook, 'utf8'), 'two');
+});
+
+test('the computer: what each system says, and nothing instead of 0 when it says nothing', async () => {
+  assert.equal(memLinux('MemTotal: 100 kB\nMemAvailable:   40 kB\n'), 40960);
+  assert.equal(memLinux(''), null);
+  assert.equal(memMac('Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:   10.\nPages active:  99.\nPages inactive:  5.\n'), 15 * 16384);
+  assert.equal(memMac(''), null);
+  assert.deepEqual(gpuNvidia('NVIDIA RTX A, 37, 1024, 8192\n'), { name: 'NVIDIA RTX A', used: 37, mem: { used: 2 ** 30, total: 2 ** 33 } });
+  assert.equal(gpuNvidia(''), null);
+  assert.equal(gpuNvidia('X, [N/A], 1, 2'), null);
+  assert.deepEqual(gpuMac('"model" = "Apple M9"\n"PerformanceStatistics" = {"Device Utilization %"=12,"x"=1}'), { name: 'Apple M9', used: 12 });
+  assert.equal(gpuMac(''), null);
+  let idle = 0,
+    asked = 0;
+  const cpus = () => [{ times: { user: 100 - idle, nice: 0, sys: 0, idle: 1000 + idle * 2, irq: 0 } }],
+    m = new Machine({ cpus, platform: 'win32', ask: async () => (asked++, '') });
+  assert.equal((await m.report(1000)).cpu, null, 'one look is not enough');
+  idle = 75; // 150 idle, 75 less at work: made-up clocks, the sum moves on by 75
+  const r = await m.report(4000);
+  assert.ok(r.cpu >= 0 && r.cpu <= 100);
+  assert.equal(r.gpu, null);
+  await m.report(9000);
+  assert.equal(asked, 1, 'a graphics card that cannot be asked is not asked all the time');
+});
+test('the computer on the page: a warning in words, and no row for what is unknown', () => {
+  const m = { cpu: null, cores: 8, mem: { used: 95e9, total: 100e9 }, gpu: null, disk: null };
+  assert.deepEqual(rows(m).l.map((x) => [x.k, x.p]), [['Memory', 95]]);
+  assert.match(rows(m).full, /Memory is nearly full/);
+  const all = rows({ ...m, cpu: 12, mem: { used: 8e9, total: 32e9 }, gpu: { used: 5, name: 'AMD' }, disk: { free: 4e9, total: 5e11 } });
+  assert.deepEqual(all.l.map((x) => x.k), ['CPU', 'Memory', 'GPU', 'Disk']);
+  assert.match(all.full, /disk is nearly full/);
+});
+test('the opening says how many sessions there are, never which', () => {
+  const a = (...l) => l.map((state) => ({ state, project: 'secret' }));
+  assert.equal(atWork([]).text, '');
+  assert.equal(atWork(a('work')).text, '1 session is at work');
+  assert.equal(atWork(a('work', 'think', 'idle')).text, '2 sessions are at work');
+  assert.deepEqual(atWork(a('need', 'work')), { need: 1, text: '1 session needs you, 1 at work' });
 });

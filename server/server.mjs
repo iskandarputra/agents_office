@@ -8,6 +8,7 @@ import { clean } from './events.mjs';
 import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
+import { Machine } from './machine.mjs';
 import { Control, LIMIT } from './control.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
@@ -56,6 +57,7 @@ export function createOffice({
   const codexDirs = typeof codex === 'function' ? codex : () => codex,
     agyOn = typeof agy === 'function' ? agy : () => agy;
   const usage = new Usage({ file: usageFile, litellm: litellm?.url });
+  const machine = new Machine();
   const work = new Work({ file: workFile, rules });
   const costs = new Costs({
     file: costsFile,
@@ -280,7 +282,9 @@ export function createOffice({
   };
 
   /** Budgets and "Refresh now": only from the office's own page, never from another site or a plain form. */
-  const OPEN = 'This window can only watch. Close it and open the office again.';
+  const OPEN = quit
+    ? 'This window can only watch. Close it and open the office again.'
+    : 'This window can only watch, because the office was started in a terminal. Close it there with Ctrl+C, then open the office again.';
   const ours = (q, r, what) => {
     if (q.headers['sec-fetch-site'] !== 'same-origin' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
       q.resume();
@@ -410,6 +414,7 @@ export function createOffice({
       if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
       return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url }), (e) => send(r, 500, { error: e.message }));
     }
+    if (url.pathname === '/api/machine') return machine.report().then((x) => send(r, 200, x));
     if (url.pathname === '/api/github') {
       pulls.check();
       return send(r, 200, pulls.report());

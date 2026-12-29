@@ -6,7 +6,7 @@ const onPath = (names, env, exists) =>
   names.flatMap((n) => (env.PATH || '').split(path.delimiter).map((d) => d && path.join(d, n))).find((f) => f && exists(f));
 /** The command that opens an address, and whether it gives the office its own window. */
 export function browser(url, { platform = process.platform, env = process.env, exists = fs.existsSync } = {}) {
-  const app = [`--app=${url}`];
+  const app = ['--start-maximized', `--app=${url}`]; // counts only when the browser isn't open yet, so the page enlarges its window too
   if (platform === 'darwin') {
     const l = ['Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium'],
       n = l.find((x) => exists(`/Applications/${x}.app`) || exists(path.join(env.HOME || '', 'Applications', `${x}.app`)));

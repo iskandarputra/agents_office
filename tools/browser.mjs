@@ -98,7 +98,7 @@ export async function open({
   );
   if (!(await page.evaluate(() => document.body.classList.contains('ready'))))
     throw new Error(`The office didn't open: ${await page.textContent('#msg')} ${errors.join(' | ')}`);
-  await page.waitForTimeout(1300); // the loading cover fades out
+  await page.waitForTimeout(1900); // the opening picture fades out
   return {
     page,
     office,
