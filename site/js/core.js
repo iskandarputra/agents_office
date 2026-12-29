@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 export const RD = 3.0,
   RL = 3.0; // range of the two light-map layers (value stored / range, sRGB encoded)
+/** The light outside, set by outside.js: from six directions like cube6(), by the street and on the ground floor. */
+export const OUT = { day: null, warm: null };
 export const U = {
   // uniforms shared by all patched materials
   uDay: { value: 1 },
@@ -287,6 +289,12 @@ export class Probes {
   }
   sample(x, y, z, out) {
     // three.js coordinates; out = array of 6 Vector3: +x -x +y -y +z -z
+    if (OUT.day && (z > 0.1 || y < -0.5)) {
+      // out in the street, or on the ground floor on the way there (outside.js)
+      const t = Math.min(1, Math.max(0, (z + 1.2) / 1.6));
+      for (let f = 0; f < 6; f++) out[f].copy(OUT.warm[f]).lerp(OUT.day[f], t);
+      return;
+    }
     const i = this.i,
       fx = Math.min(i.nx - 1.001, Math.max(0, (x - i.x0) / i.dx)),
       fy = Math.min(i.ny - 1.001, Math.max(0, (-z - i.y0) / i.dy));

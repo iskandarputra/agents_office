@@ -6,17 +6,12 @@
 // fine: 1 at Full with "Drops on the windows" on. Below that the drops are shaded from the wet glass around them, which saves
 // a second look outside, and running drops don't take the beads with them.
 export const RAIN = `
-      uniform float rain,time,day,cloud,fine; uniform sampler2D dayT,duskT,skyT; uniform vec3 from;
+      uniform float rain,time,day,fine; uniform samplerCube outT;
       float rh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       vec2 rh2(vec2 p){ return vec2(rh(p),rh(p+57.31)); }
       float rn2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y); }
-      // what is outside in one direction, as in the view (room.js). lod: how blurred
-      vec3 street(vec3 at, vec3 d, float lod){ vec3 n=normalize(at+d*68.-from);
-        vec2 uv=vec2(.5-atan(n.x,max(n.z,.02))/3.14159265,asin(clamp(n.y,-.7,.7))/1.57079633+.5);
-        vec3 k=textureLod(duskT,uv,lod).rgb*1.15, c=mix(k,textureLod(dayT,uv,lod).rgb*mix(3.2,1.65,cloud),day);
-        c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(.92,.96,1.03),cloud*.45);
-        vec3 s=mix(k*1.05+vec3(.05,.035,.04),mix(vec3(1.25,1.34,1.45),vec3(1.75,1.83,1.95),smoothstep(0.,.6,n.y)),day);
-        return mix(c,s,smoothstep(.01,.4,textureLod(skyT,uv,lod).r)); }
+      // what is outside in one direction: a small picture all around, taken in front of the building (main.js). lod: how blurred
+      vec3 street(vec3 at, vec3 d, float lod){ return min(textureLod(outT,d,max(lod-1.2,0.)).rgb,vec3(5.)); }
       // o: where on the drop (xy, -1 to 1, y up) and how much of the drop covers this point (z). A drop smaller than a pixel covers less
       void put(inout vec3 o, vec2 q, float r, float px){ float l=length(q)/r; if(l<1.3){ float e=min(px/r,.6), m=(1.-smoothstep(1.-e,1.+e*.5,l))*min(1.,r/px); if(m>o.z) o=vec3(q/r,m); } }
       float way(float y, float s){ return sin(y*3.1+s*6.3)*.012+sin(y*8.7+s*17.)*.005+sin(y*23.+s*31.)*.0018+sin(y*61.+s*43.)*.0007; }
@@ -70,7 +65,7 @@ export const RAIN = `
           // looking through its upper half you see down, and the other way round
           if(fine>.5) q=street(w,normalize(v+vec3(-t*vec2(.95,.8),0.)),clamp(log2(1100.*px/.004),1.,6.));
           else q=c*(1.05-.25*o.y)+vec3(.16,.18,.2)*mix(.2,1.,day)*smoothstep(.1,-.7,o.y);
-          // a bright light right behind it is gathered in its middle, as the lamps in the park after dark
+          // a bright light right behind it is gathered in its middle, as the lamps in the street after dark
           q+=max(c-.3,0.)*1.5*smoothstep(.55,0.,l)*(1.-.75*day);
           q*=mix(1.06,.3,smoothstep(.62,1.,l)); q+=vec3(.5,.54,.6)*mix(.12,1.,day)*smoothstep(.34,.0,length(o.xy-vec2(-.34,.42)))*.55;
           k=mix(k,vec4(q,.94),o.z); }

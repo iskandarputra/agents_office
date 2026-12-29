@@ -1,125 +1,21 @@
-// People in the room: walking, sitting, standing and simple errands (Office), and the invented day of the demo (Sim).
+// People in the room: walking, sitting, standing and simple errands (Office).
 // live.js puts real agents in the same room.
 import * as THREE from 'three';
 import { Person, damp, wrap } from './people.js';
-import { cast } from './cast.js';
 import { route, free, blockDisc } from './nav.js';
-import { solder, stop as leaveBench, SPOT as BENCHSPOT } from './robot/bench.js';
-import { PROBE, TABLE as LABTABLE } from './robot/lab.js';
+import { GROUND, BENCHES, DOOR as ENTRY } from './street.js';
+import { SPOT as BENCHSPOT } from './robot/bench.js';
+import { PROBE } from './robot/lab.js';
 
 const R = Math.random,
   U = (a, b) => a + R() * (b - a),
   pick = (a) => a[Math.floor(R() * a.length)];
-export const ROSTER = [
-  {
-    name: 'Mira',
-    role: 'Research',
-    av: 'Female_Adult_09',
-    desk: 0,
-    tasks: [
-      ['Compare vector databases', 'reading docs'],
-      ['Summarise user interviews', 'tagging quotes'],
-    ],
-  },
-  {
-    name: 'Idris',
-    role: 'Backend',
-    av: 'Male_Adult_12',
-    desk: 1,
-    tasks: [
-      ['Add retry logic to the job queue', 'editing queue.ts'],
-      ['Speed up the search endpoint', 'profiling queries'],
-    ],
-  },
-  {
-    name: 'Hana',
-    role: 'Frontend',
-    av: 'Female_Adult_14',
-    desk: 2,
-    tasks: [
-      ['Rebuild the settings screen', 'editing Settings.tsx'],
-      ['Fix focus order in the menu', 'running the browser'],
-    ],
-  },
-  {
-    name: 'Tom',
-    role: 'Embedded software',
-    job: 'embedded',
-    av: 'Male_Adult_08',
-    desk: 3,
-    tasks: [
-      ['Fix the motor controller timeout', 'stepping through the firmware'],
-      ['Bring up the new sensor board', 'flashing the dev board'],
-    ],
-  },
-  {
-    name: 'Lena',
-    role: 'Design',
-    av: 'Female_Adult_05',
-    desk: 4,
-    tasks: [
-      ['Draw the empty states', 'exporting frames'],
-      ['Tidy the icon set', 'comparing versions'],
-    ],
-  },
-  {
-    name: 'Omar',
-    role: 'Fleet management',
-    job: 'fleet',
-    av: 'Male_Adult_02',
-    desk: 5,
-    tasks: [
-      ['Plan the robots\' charging times', 'comparing battery curves'],
-      ['Look into a blocked route', 'replaying the robot\'s path'],
-    ],
-  },
-  {
-    name: 'Priya',
-    role: 'Review',
-    av: 'Female_Adult_15',
-    desk: 6,
-    tasks: [
-      ['Review the job queue change', 'reading the diff'],
-      ['Check the release notes', 'leaving comments'],
-    ],
-  },
-  {
-    name: 'Ben',
-    role: 'Electronics',
-    job: 'electronics',
-    av: 'Male_Adult_14',
-    desk: 7,
-    tasks: [
-      ['Design the battery monitor board', 'routing the power traces'],
-      ['Find the noise on the sensor line', 'comparing scope captures'],
-    ],
-  },
-  {
-    name: 'Noor',
-    role: 'Documentation',
-    av: 'Female_Adult_06',
-    desk: null,
-    tasks: [
-      ['Write the quick-start guide', 'drafting section 3'],
-      ['Update the API reference', 'checking examples'],
-    ],
-  },
-  {
-    name: 'Theo',
-    role: 'Planning',
-    av: 'Business_Male_06',
-    desk: null,
-    tasks: [
-      ['Plan the next release', 'ordering the backlog'],
-      ['Split the import project', 'writing tickets'],
-    ],
-  },
-];
-const ASK = {
-  Omar: { q: 'The new charging plan works in the simulation. Should both robots use it?', yes: 'Use it', no: 'Not yet' },
-  Idris: { q: 'This change edits a shared table. Should I run the migration?', yes: 'Run it', no: 'Hold off' },
-  Ben: { q: 'The board layout is ready. Should I order five samples?', yes: 'Order them', no: 'Wait' },
-};
+/** The glass door upstairs, and the way through it: in the office, in the lobby, in the lift. Then the step in front of the entrance. */
+export const DOOR = { x: 18, z: -5.44, w: 1.04, h: 2.16 },
+  IN = [17.3, DOOR.z],
+  OUT = [18.95, DOOR.z],
+  HALL = [18.95, -8.72], // see entrance.js, and outside.js for the lift below it
+  STEP = [ENTRY.x, 2.1];
 export const STATE = {
   work: ['Working', '#1f8f6b'],
   think: ['Thinking', '#3b7dd8'],
@@ -238,6 +134,7 @@ export class Office {
       { x: 4.5, y: 3.43, f: [-0.93, 0.34] },
       { x: 12.98, y: 9.3, f: [0.33, -0.94] },
     ].map((s) => ({ ...s, z: -s.y, yaw: yawOf(...s.f), who: null }));
+    this.benches = BENCHES.map((s) => ({ ...s, who: null })); // in front of the building
     this.agents = [];
     this.busy = {};
     this.gear = this.coffee = this.tray = null; // benches and cups, the coffee robot, the tray robot: see robot/
@@ -296,11 +193,12 @@ export class Office {
     while (t < s) t += yield;
   }
   *walk(a, x, z, yaw = null) {
+    yield* this.across(a, z);
     const p = a.p;
     a.set('walk');
     const still = () =>
       (this.bodies || this.agents)
-        .filter((o) => o !== a && !o.seat && o.spd < 0.15 && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) > 0.5)
+        .filter((o) => o !== a && !o.seat && o.spd < 0.15 && this.level(a, o) && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) > 0.5)
         .map((o) => o.p.pos);
     let pts = route(p.pos.x, p.pos.z, x, z, still()),
       k = 1,
@@ -338,7 +236,7 @@ export class Office {
       let block = 1,
         side = 0;
       for (const o of this.bodies || this.agents)
-        if (o !== a) {
+        if (o !== a && this.level(a, o)) {
           const dx = o.p.pos.x - p.pos.x,
             dz = o.p.pos.z - p.pos.z,
             r = Math.hypot(dx, dz);
@@ -377,7 +275,7 @@ export class Office {
       }
       // around the coffee robot, not through it
       const c = this.coffee?.g.pos,
-        rc = c ? Math.hypot(nx - c.x, nz - c.z) : 9;
+        rc = c && p.pos.y > -1 ? Math.hypot(nx - c.x, nz - c.z) : 9;
       if (rc < 0.46 && rc > 0.01 && !(last && d < 0.45)) {
         const e = Math.min(0.46 - rc, 0.5 * dt) / rc,
           // sideways too, so that nobody pushes straight against it
@@ -411,6 +309,140 @@ export class Office {
     a.spd = 0;
     if (yaw !== null) yield* this.face(a, yaw);
     else p.play('idle', { fade: 0.3 });
+  }
+  /** The place in the lift with the most room around it. */
+  inLift(a) {
+    const L = [[0, 0], [-0.36, -0.32], [0.36, -0.32], [-0.36, 0.3], [0.36, 0.3]],
+      room = ([x, z]) => Math.min(0.5, ...this.all.filter((o) => o !== a && this.level(a, o)).map((o) => Math.hypot(o.p.pos.x - HALL[0] - x, o.p.pos.z - HALL[1] - z))),
+      [x, z] = L.reduce((b, q) => (room(q) > room(b) + 0.01 ? q : b));
+    return [HALL[0] + x, a.p.pos.y, HALL[1] + z];
+  }
+  /** Into the lift, and gone once its doors have closed. */
+  *ride(a) {
+    yield* this.go(a, HALL[0], HALL[1] + 0.75);
+    const [x, , z] = this.inLift(a);
+    yield* this.go(a, x, z);
+    a.spd = 0;
+    yield* this.face(a, 0);
+    for (let t = 0; t < 1.1 && !a.back; t += yield);
+  }
+  *go(a, x, z) {
+    // a straight line, for the doorway, where the floor grid has no paths
+    const p = a.p;
+    p.lookT = 0;
+    p.ikT = 0;
+    p.typing = false;
+    p.play('walk', { fade: 0.25 });
+    const ref = p.C.walk.speed;
+    let dt = yield,
+      t = 0;
+    for (;;) {
+      const dx = x - p.pos.x,
+        dz = z - p.pos.z,
+        d = Math.hypot(dx, dz);
+      if (d < 0.12 || t > 8) break;
+      t += dt;
+      const e = wrap(Math.atan2(dx, dz) - p.yaw);
+      let v = 1.15 * Math.max(0.1, 1 - Math.abs(e) * 0.8);
+      for (const o of this.all)
+        if (o !== a && !o.seat && o.i < a.i && this.level(a, o)) {
+          const ox = o.p.pos.x - p.pos.x,
+            oz = o.p.pos.z - p.pos.z,
+            r = Math.hypot(ox, oz);
+          if (r < 0.7 && (ox * dx + oz * dz) / (r * d + 1e-6) > 0.5) v *= 0.1;
+        }
+      a.spd = damp(a.spd, v, 5, dt);
+      p.setYaw(p.yaw + THREE.MathUtils.clamp(e, -3.2 * dt, 3.2 * dt));
+      const s = Math.min(d, a.spd * dt);
+      p.pos.x += (Math.sin(p.yaw) * 0.4 + (dx / d) * 0.6) * s;
+      p.pos.z += (Math.cos(p.yaw) * 0.4 + (dz / d) * 0.6) * s;
+      p.play('walk', { rate: Math.max(0.55, a.spd / ref) });
+      dt = yield;
+    }
+  }
+  // ---- between the office and the street
+  /** Whether somebody is downstairs, on the terrace or on the ground floor. */
+  below(a) {
+    return a.p.pos.y < -1;
+  }
+  /** Whether two people are on the same storey. */
+  level(a, o) {
+    return Math.abs(a.p.pos.y - o.p.pos.y) < 1;
+  }
+  /** Down with the lift and out through the entrance. */
+  *down(a) {
+    a.trip = true; // until they're back, no session gets this person: whoever is upstairs is quicker
+    if (a.p.pos.x < 18 || a.p.pos.z > -4.85) {
+      yield* this.walk(a, ...IN);
+      yield* this.go(a, ...OUT);
+    }
+    yield* this.ride(a);
+    yield* this.wait(1.6);
+    a.p.pos.y = GROUND;
+    this.sound?.fx('lift', { x: HALL[0], y: GROUND, z: -8.0 });
+    yield* this.go(a, HALL[0], -6.2);
+    yield* this.go(a, HALL[0], -2.6);
+    yield* this.go(a, ...STEP);
+  }
+  /** From the terrace into the lift. */
+  *inside(a) {
+    if (a.p.pos.z > 0.3) yield* this.walk(a, ...STEP);
+    if (a.p.pos.z > -2.6) yield* this.go(a, HALL[0], -2.6);
+    if (a.p.pos.z > -7) yield* this.go(a, HALL[0], -7.2);
+    yield* this.ride(a);
+  }
+  /** Surroundings were switched off: whoever is outside, or on the way, does the rest of the trip at once, unseen. */
+  callIn() {
+    for (const a of this.all) {
+      if (a.you && this.below(a)) this.onIn?.();
+      for (let i = 0; i < 4000 && (a.trip || this.below(a)); i++) {
+        step(a, a.over ? 'over' : 'run', 0.1);
+        a.p.update(0.1);
+      }
+    }
+  }
+  /** Back up into the office. */
+  *up(a) {
+    yield* this.inside(a);
+    yield* this.wait(1.6);
+    a.p.pos.y = 0;
+    this.sound?.fx('lift', { x: HALL[0], z: -8.0 });
+    yield* this.go(a, ...OUT);
+    yield* this.go(a, ...IN);
+    a.trip = false;
+  }
+  /** On the way to a place on the other storey, or out of the lobby, where the map has no paths. */
+  *across(a, z) {
+    const p = a.p.pos;
+    if (this.below(a)) {
+      if (z <= 0.3) yield* this.up(a);
+      else if (p.z < 0.3) yield* this.go(a, ...STEP);
+    } else if (z > 0.3) yield* this.down(a);
+    else if (p.x > 18.1 && p.z < -4.85) {
+      yield* this.go(a, ...OUT);
+      yield* this.go(a, ...IN);
+      a.trip = false;
+    }
+  }
+  /** The doors open for whoever comes near: the glass door and the lift upstairs, the entrance and the lift downstairs. */
+  doors(dt) {
+    const d = this.R.door,
+      o = this.R.out,
+      up = this.all.filter((a) => !a.seat && !this.below(a)),
+      down = this.all.filter((a) => !a.seat && this.below(a)),
+      moves = (a) => a.p.pos.x > 18.1 && a.p.pos.z < -6.6 && a.spd > 0.05,
+      go = (k, on, a, b) => damp(k || 0, on ? 1 : 0, on ? a : b, dt);
+    if (d) {
+      d.k = go(d.k, up.some((a) => Math.hypot(a.p.pos.x - 18.1, a.p.pos.z - DOOR.z) < 1.55 && Math.abs(a.p.pos.z - DOOR.z) < 1.5), 5, 2.2);
+      d.badge?.(d.k);
+      d.leaf.rotation.y = d.k * 1.45;
+      // the lift opens for whoever walks out of it or up to it
+      d.open(go(d.lift, up.some(moves), 7, 3.2));
+    }
+    if (o) {
+      o.open(go(o.lift, down.some(moves), 7, 3.2));
+      o.door(go(o.k, down.some((a) => Math.abs(a.p.pos.x - ENTRY.x) < 1.6 && Math.abs(a.p.pos.z - ENTRY.z) < 2.1), 6, 2));
+    }
   }
   *face(a, yaw) {
     const p = a.p;
@@ -616,11 +648,11 @@ export class Office {
     if (dt > 0) {
       this.tray?.update(dt);
       this.coffee?.update(dt);
-      step(this, 'meeting', dt);
       for (const a of [...this.all]) {
         step(a, a.over ? 'over' : 'run', dt);
       }
     }
+    this.doors(dt);
     for (const a of this.all) if (a.want) this.change(a);
     const M = new THREE.Matrix4(),
       v = new THREE.Vector3();
@@ -649,13 +681,13 @@ export class Office {
       const lum = 1;
       for (const f of ['L_Foot', 'R_Foot']) {
         p.B[f].getWorldPosition(v);
-        const h = Math.max(0, v.y - 0.09);
+        const h = Math.max(0, v.y - p.pos.y - 0.09);
         const s = 0.34 + h * 0.8;
         v.x += Math.sin(p.yaw) * 0.06;
         v.z += Math.cos(p.yaw) * 0.06;
-        this.blob.setMatrixAt(n++, M.makeScale(s * lum, 1, s * lum).setPosition(v.x, 0.0185, v.z));
+        this.blob.setMatrixAt(n++, M.makeScale(s * lum, 1, s * lum).setPosition(v.x, p.pos.y + 0.0185, v.z));
       }
-      this.blob.setMatrixAt(n++, M.makeScale(a.seat ? 0.01 : 0.8, 1, a.seat ? 0.01 : 0.8).setPosition(p.pos.x, 0.0175, p.pos.z));
+      this.blob.setMatrixAt(n++, M.makeScale(a.seat ? 0.01 : 0.8, 1, a.seat ? 0.01 : 0.8).setPosition(p.pos.x, p.pos.y + 0.0175, p.pos.z));
     }
     const c = this.coffee;
     if (c) {
@@ -666,435 +698,6 @@ export class Office {
     this.blob.instanceMatrix.needsUpdate = true;
   }
 }
-// ---- the demo: ten invented agents with invented work
-/** The looks of the demo's ten people, with your choices in place. Nobody appears twice. */
-export function rosterLooks() {
-  const out = ROSTER.map((r) => cast.wanted('demo:' + r.name)),
-    left = ROSTER.map((r) => r.av).filter((x) => !out.includes(x));
-  return out.map((x, i) => x || (left.includes(ROSTER[i].av) ? left.splice(left.indexOf(ROSTER[i].av), 1)[0] : null)).map((x) => x || left.shift());
-}
-export class Sim extends Office {
-  constructor(lib, room, scene) {
-    super(lib, room, scene);
-    this.demo = true;
-    const av = rosterLooks();
-    this.agents = ROSTER.map((o, i) => new Agent({ ...o, usual: o.av, av: lib.has(av[i]) ? av[i] : Object.keys(lib.avatars)[0] }, i, this));
-    for (const a of this.agents) a.run = this.brain(a);
-    this.place();
-    this.meeting = this.meetings();
-  }
-  // ---- starting positions: the office is already mid-morning when you arrive
-  place() {
-    const A = (n) => this.agents.find((a) => a.name === n),
-      sitIn = (a, s) => {
-        s.who = a;
-        a.seat = s;
-        s.slide = s.slideT = 0;
-        a.p.pos.set(s.x, 0, s.z);
-        a.p.setYaw(s.yaw);
-        a.p.play('sit', { at: R(), fade: 0 });
-        a.p.keys = s.keys;
-      };
-    for (const n of ['Mira', 'Idris', 'Lena', 'Priya', 'Omar']) sitIn(A(n), this.seats[A(n).desk]);
-    sitIn(A('Hana'), this.seats[8]);
-    sitIn(A('Tom'), this.seats[13]);
-    for (const n of ['Hana', 'Tom', 'Theo']) A(n).set('meet', 'joining the meeting');
-    const t = A('Theo');
-    t.p.pos.set(4.12, 0, -10.2);
-    t.p.setYaw(yawOf(-0.35, -1));
-    t.p.play('present', { at: 0.1, fade: 0 });
-    A('Omar').first = true; // shows the fleet screen early
-    const n = A('Noor');
-    n.p.pos.set(12.9, 0, -10.2);
-    n.p.setYaw(yawOf(0, 1));
-    n.p.play('think', { at: 0.3, fade: 0 });
-    const b = A('Ben');
-    b.p.pos.set(BENCHSPOT[0], 0, -BENCHSPOT[1]);
-    b.p.setYaw(yawOf(BENCHSPOT[2], BENCHSPOT[3]));
-    b.p.play('idle', { at: 0.2, fade: 0 });
-    for (const a of this.agents) {
-      a.emit('task.start', `Started: ${a.task}`);
-      a.emit('tool.start', cap(a.doing));
-    }
-  }
-  // ---- what each agent does with its day
-  *deskWork(a, secs) {
-    const p = a.p,
-      s = a.seat;
-    let left = secs;
-    p.look.copy(s.screen);
-    p.lookT = 0.55;
-    while (left > 0 && !a.inMeet) {
-      const mode = R();
-      if (mode < 0.68) {
-        a.set('work', a.tasks[a.tn % 2][1]);
-        p.play('sit', { fade: 0.5 });
-        p.ikT = 1;
-        p.typing = true;
-        p.mouse = R() < 0.3;
-        const t = U(7, 14);
-        let e = 0;
-        a.emit('tool.start', cap(a.doing));
-        while (e < t) {
-          const dt = yield;
-          e += dt;
-          a.prog = Math.min(1, a.prog + dt * 0.006);
-          if (R() < dt * 0.25) {
-            const dual = [0, 3, 5, 6].includes(s.id),
-              side = dual ? pick([-0.32, -0.26, 0.26, 0.32]) : U(-0.28, 0.28);
-            p.look.copy(s.screen).addScaledVector(s.keys.right, side);
-            p.look.y += U(-0.08, 0.08);
-          }
-          if (R() < dt * 0.12) p.mouse = !p.mouse;
-        }
-        left -= t;
-      } else {
-        a.set('think', 'planning the next step');
-        p.ikT = 0;
-        p.typing = false;
-        const c = pick(['sitThink', 'sitFace', 'sitLook']);
-        p.play(c, { fade: 0.6 });
-        p.lookT = c === 'sitLook' ? 0 : 0.35;
-        a.emit('model.thinking', 'Thinking');
-        const t = p.C[c].dur * 0.97;
-        yield* this.wait(t);
-        left -= t;
-        p.lookT = 0.55;
-      }
-      if (a.prog >= 1) a.nextTask();
-      p.typing = false;
-    }
-  }
-  *errand(a) {
-    const own = { electronics: ['bench', 'bench', 'bench', 'probe'], embedded: ['probe', 'probe', 'bench'], fleet: ['fleet', 'fleet', 'fleet', 'fleet'] }[a.job] || [],
-      kind = a.first ? own[0] : pick(['coffee', 'shelf', 'board', 'visit', 'coffee', 'shelf', 'window', ...own]);
-    a.first = false;
-    const p = a.p;
-    if (kind === 'visit') {
-      const o = pick(this.agents.filter((x) => x !== a && x.seat?.keys && x.state === 'work' && !x.guest && !x.inMeet));
-      if (!o) return;
-      const s = o.seat,
-        side = [1, -1]
-          .map((k) => ({
-            x: s.x + s.keys.right.x * 0.98 * k - s.keys.fwd.x * 0.2,
-            z: s.z + s.keys.right.z * 0.98 * k - s.keys.fwd.z * 0.2,
-          }))
-          .filter((q) => free(q.x, q.z) && !this.agents.some((b) => Math.hypot(b.p.pos.x - q.x, b.p.pos.z - q.z) < 0.5))[0];
-      if (!side) return;
-      o.guest = a;
-      a.emit('message.send', `Going over to ${o.name}`);
-      yield* this.stand(a);
-      yield* this.walk(a, side.x, side.z, Math.atan2(s.x - side.x, s.z - side.z));
-      if (!o.seat || o.seat !== s) {
-        o.guest = null;
-        a.set('think', 'planning the next step');
-        return;
-      }
-      a.set('talk', `talking with ${o.name}`);
-      a.emit('message.send', `Handing notes to ${o.name}`);
-      o.emit('message.receive', `Got notes from ${a.name}`);
-      let t = 0;
-      p.play(pick(['talk', 'talk2']), { at: R() * 0.5 });
-      p.talking = true;
-      while (t < 13) {
-        t += yield;
-        o.p.B.Head.getWorldPosition(p.look);
-        p.lookT = 0.7;
-      }
-      p.talking = false;
-      p.play('listen', { at: R() * 0.4 });
-      yield* this.wait(5);
-      o.guest = null;
-      p.lookT = 0;
-      return;
-    }
-    const s = this.spot(kind);
-    if (!s) return;
-    a.emit(
-      'tool.start',
-      {
-        coffee: 'Taking a short break',
-        shelf: 'Looking something up',
-        board: 'Checking the task board',
-        bench: 'Working in the electronics lab',
-        probe: 'Checking signals in the lab',
-        fleet: 'Checking the robots on the fleet screen',
-        window: 'Taking a short break',
-      }[kind],
-    );
-    yield* this.stand(a);
-    yield* this.walk(a, s.x, s.z, s.yaw);
-    if (kind === 'coffee') {
-      a.set('rest', 'getting coffee');
-      p.play('idle2', { fade: 0.4 });
-      yield* this.wait(6);
-      this.busy[s.key] = false;
-      const i = this.spot('island') || this.spot('window');
-      this.hold(a, 'mug');
-      if (i) {
-        yield* this.walk(a, i.x, i.z, i.yaw);
-        a.set('rest', 'coffee break');
-        p.play('drink', { fade: 0.5, at: R() * 0.5 });
-        yield* this.wait(U(9, 15));
-        this.busy[i.key] = false;
-      }
-      this.hold(a, null);
-      return;
-    }
-    if (kind === 'shelf') {
-      a.set('work', 'looking something up');
-      p.play('think', { fade: 0.5 });
-      yield* this.wait(U(9, 13));
-    }
-    if (kind === 'bench') {
-      a.set('work', a.job === 'embedded' ? 'soldering a debug connector' : 'soldering a sensor board');
-      const end = this.clock + U(28, 50);
-      try {
-        yield* solder(this, a, () => this.clock > end);
-      } finally {
-        leaveBench(this, a);
-      }
-      yield* this.wait(0.5);
-    }
-    if (kind === 'probe') {
-      a.set('work', a.job === 'embedded' ? 'reading the logic analyser' : 'measuring a signal');
-      p.look.set(LABTABLE.x - 0.46, 1.08, -LABTABLE.y);
-      p.lookT = 0.7;
-      p.play('look', { fade: 0.5 });
-      yield* this.wait(5);
-      p.play('think', { fade: 0.5 });
-      yield* this.wait(U(12, 22));
-      p.lookT = 0;
-    }
-    if (kind === 'fleet') {
-      a.set('work', 'checking the robots');
-      p.look.set(5.75, 1.45, -8.15);
-      p.lookT = 0.5;
-      p.play('look', { fade: 0.5 });
-      yield* this.wait(5);
-      p.play('think', { fade: 0.5 });
-      yield* this.wait(U(10, 18));
-      p.lookT = 0;
-    }
-    if (kind === 'board') {
-      a.set('work', 'checking the task board');
-      p.play('look', { fade: 0.5 });
-      yield* this.wait(4);
-      p.play('think', { fade: 0.5 });
-      yield* this.wait(8);
-    }
-    if (kind === 'window') {
-      a.set('rest', 'taking a break');
-      p.play('phone', { fade: 0.5, at: R() * 0.5 });
-      this.hold(a, 'phone');
-      yield* this.wait(U(10, 15));
-      this.hold(a, null);
-    }
-    this.busy[s.key] = false;
-  }
-  *needInput(a) {
-    const q = ASK[a.name];
-    a.prog = Math.max(a.prog, 0.6);
-    yield* this.stand(a);
-    const s = this.seats[a.desk],
-      back = s.keys.fwd.clone().multiplyScalar(-1.0),
-      side = s.keys.right.clone().multiplyScalar(-0.55);
-    yield* this.walk(a, s.x + back.x + side.x, s.z + back.z + side.z, null);
-    a.q = { ...q, answer: null };
-    a.set('need', 'waiting for your answer');
-    a.emit('input.needed', q.q);
-    let t = 0,
-      w = 0;
-    const p = a.p;
-    p.play('wait', { at: 0.05 });
-    while (!a.q.answer) {
-      const dt = yield;
-      t += dt;
-      w -= dt;
-      const c = this.camPos,
-        want = Math.atan2(c.x - p.pos.x, c.z - p.pos.z),
-        e = wrap(want - p.yaw);
-      if (Math.abs(e) > 0.5) a.turn = true;
-      if (Math.abs(e) < 0.08) a.turn = false;
-      if (a.turn) p.setYaw(p.yaw + THREE.MathUtils.clamp(e * 2.2, -1.6, 1.6) * dt);
-      p.look.copy(c);
-      p.lookT = 0.8;
-      if (w < 0) {
-        p.play('wave', { loop: false, fade: 0.3 });
-        w = 14;
-      } else if (p.cur === 'wave' && w < 14 - p.C.wave.dur) p.play('wait', { fade: 0.4 });
-    }
-    a.emit('input.given', `You answered: ${a.q.answer}`);
-    const yes = a.q.answer === q.yes;
-    a.q = null;
-    p.lookT = 0;
-    p.play('nod', { fade: 0.3 });
-    a.set('think', yes ? 'carrying on' : 'holding, moving to other work');
-    yield* this.wait(1.8);
-    if (!yes) a.nextTask();
-  }
-  *brain(a) {
-    yield* this.wait(a.i * 0.13);
-    const again = a.begun;
-    a.begun = true;
-    if (!again && ['Theo', 'Hana', 'Tom'].includes(a.name)) a.inMeet = true;
-    if (!again && a.name === 'Ben') {
-      a.set('work', 'soldering a sensor board');
-      this.busy.bench0 = true;
-      yield* solder(this, a, () => this.clock > 40);
-      leaveBench(this, a);
-      this.busy.bench0 = false;
-    }
-    if (!again && a.name === 'Noor') {
-      a.set('work', 'looking something up');
-      this.busy.shelf0 = true;
-      yield* this.wait(9);
-      this.busy.shelf0 = false;
-    }
-    let first = !again && a.name === 'Omar';
-    for (;;) {
-      while (a.guest && a.seat) {
-        a.p.ikT = 0;
-        a.p.play('sit');
-        yield;
-      }
-      while (a.inMeet) {
-        a.ready = true;
-        if (a.state === 'walk') {
-          a.set('rest', 'about to join a meeting');
-          if (!a.seat) a.p.play('idle', { fade: 0.3 });
-        }
-        yield;
-      }
-      a.ready = false;
-      if (a.desk === null) {
-        yield* this.roam(a);
-        continue;
-      }
-      const s = this.seats[a.desk];
-      if (a.seat !== s) {
-        yield* this.stand(a);
-        yield* this.sit(a, s);
-      }
-      yield* this.deskWork(a, first ? 9 : U(18, 46));
-      if (a.inMeet || a.guest) continue;
-      if (ASK[a.name] && !this.agents.some((o) => o.q || o.asking) && (first || R() < 0.4)) {
-        first = false;
-        a.asking = true;
-        yield* this.needInput(a);
-        a.asking = false;
-        continue;
-      }
-      if (this.out < 3 && !a.guest) {
-        this.out++;
-        yield* this.errand(a);
-        this.out--;
-      }
-    }
-  }
-  *roam(a) {
-    const p = a.p,
-      k = R(),
-      s = pick(this.sofas.filter((x) => !x.who));
-    if (k < 0.55 && s) {
-      yield* this.lounge(a, s);
-      a.set('work', a.tasks[a.tn % 2][1]);
-      a.emit('tool.start', cap(a.doing));
-      let t = 0;
-      const T = U(22, 40);
-      while (t < T && !a.inMeet) {
-        const dt = yield;
-        t += dt;
-        a.prog = Math.min(1, a.prog + dt * 0.007);
-        if (a.prog >= 1) a.nextTask();
-      }
-      yield* this.stand(a);
-    } else {
-      this.out++;
-      const x = p.pos.x,
-        z = p.pos.z;
-      yield* this.errand(a);
-      this.out--;
-      if (Math.hypot(p.pos.x - x, p.pos.z - z) < 0.1) {
-        a.set('rest', 'between tasks');
-        yield* this.wait(1);
-      }
-    }
-  }
-  *meetings() {
-    const A = (n) => this.agents.find((a) => a.name === n),
-      sets = [
-        ['Theo', 'Hana', 'Tom'],
-        ['Noor', 'Lena', 'Ben'],
-        ['Theo', 'Mira', 'Priya'],
-      ],
-      topics = ['Release 2.4 plan', 'Quick-start guide review', 'Search quality'];
-    let n = 0;
-    const host = function* (S, a, topic) {
-      const p = a.p;
-      if (a.seat) yield* S.stand(a);
-      if (Math.hypot(p.pos.x - 4.12, p.pos.z + 10.2) > 0.3) {
-        while (S.agents.some((o) => o !== a && Math.hypot(o.p.pos.x - 4.12, o.p.pos.z + 10.2) < 0.6)) yield;
-        yield* S.walk(a, 4.12, -10.2, yawOf(-0.35, -1));
-      }
-      a.set('meet', `presenting: ${topic}`);
-      p.talking = true;
-      for (;;) {
-        p.play(pick(['present', 'talk', 'talk2']), { fade: 0.6, at: R() * 0.5 });
-        yield* S.wait(U(8, 14));
-      }
-    };
-    const guest = function* (S, a, seat) {
-      const p = a.p;
-      if (a.seat !== seat) {
-        if (a.seat) yield* S.stand(a);
-        yield* S.sit(a, seat);
-      }
-      a.set('meet', 'listening');
-      p.ikT = 0;
-      p.lookT = 0.6;
-      p.look.set(4.1, 1.6, -10.2);
-      for (;;) {
-        p.play(pick(['sit', 'sitThink', 'sit', 'sitFace']), { fade: 0.6, at: R() * 0.4 });
-        yield* S.wait(U(5, 10));
-      }
-    };
-    for (;;) {
-      const g = sets[n % 3].map(A),
-        topic = topics[n % 3];
-      this.topic = topic;
-      this.topicN = n % 3;
-      for (const a of g) a.inMeet = true;
-      while (g.some((a) => !a.ready)) yield;
-      const runs = [host(this, g[0], topic), guest(this, g[1], this.seats[8]), guest(this, g[2], this.seats[13])];
-      g.forEach((a, i) => {
-        a.over = runs[i];
-        a.emit('meeting.join', `Joined: ${topic}`);
-      });
-      yield* this.wait(n ? 62 : 55);
-      for (const a of g) {
-        while (a.p.mv || a.state === 'walk') yield;
-        a.over = null;
-        a.ready = false;
-        a.p.talking = false;
-        a.p.lookT = 0;
-        a.inMeet = false;
-        a.emit('meeting.leave', `Left: ${topic}`);
-        a.run = this.brain2(a);
-        yield* this.wait(2.2);
-      }
-      yield* this.wait(45);
-      n++;
-    }
-  }
-  *brain2(a) {
-    if (a.desk === null && a.seat) yield* this.stand(a);
-    yield* this.brain(a);
-  }
-  answer(a, text) {
-    if (a.q) a.q.answer = text;
-  }
-}
 function step(o, k, dt) {
   const g = o[k];
   if (!g) return;
@@ -1103,4 +706,3 @@ function step(o, k, dt) {
     g.next();
   } else g.next(dt);
 }
-const cap = (s) => s[0].toUpperCase() + s.slice(1);

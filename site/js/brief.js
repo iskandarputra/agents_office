@@ -1,5 +1,6 @@
 // The brief: what happened since you last looked. Somebody who's off duty walks up as the office manager while it's open. The card
 // is there at once and doesn't wait for them, and every number comes from the server's counts (server/brief.mjs).
+import { call } from './office.js';
 import { time } from './work.js';
 import { usd, costs } from './costs.js';
 import { face, nameOf } from './cast.js';
@@ -80,7 +81,7 @@ export class Brief {
   }
   async get() {
     if (this.page.demo()) return sample();
-    const r = await fetch(`api/brief?since=${this.mem.since || ''}`, { cache: 'no-store' });
+    const r = await call(`api/brief?since=${this.mem.since || ''}`, { cache: 'no-store' });
     if (!r.ok) throw 0;
     return r.json();
   }

@@ -44,10 +44,10 @@ export class Tray {
     this.moodT = 3;
     this.sound?.fx('robot', this.p);
   }
-  /** Whoever has nothing to do and stands or sits still. */
+  /** Whoever has nothing to do and stands or sits still. It has no way down to people outside. */
   hosts() {
     const S = this.sim;
-    if (S.fun) return S.fun.off().filter((a) => a.there && !['tennis', 'dance', 'film', 'photo'].includes(a.kind));
+    if (S.fun) return S.fun.off().filter((a) => a.there && !a.trip && !S.below(a) && !['tennis', 'dance', 'film', 'photo'].includes(a.kind));
     return S.agents.filter((a) => a.state === 'rest' || (a.seat?.soft && !a.p.mv));
   }
   errand() {
@@ -61,7 +61,7 @@ export class Tray {
         an = R() * 6.28,
         x = q.x + Math.cos(an) * 0.85,
         z = q.z + Math.sin(an) * 0.85;
-      if (free(x, z) && !S.agents.some((o) => Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 0.5)) return { x, z, a };
+      if (z < 0 && free(x, z) && !S.agents.some((o) => Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 0.5)) return { x, z, a };
     }
     const x = U(5.6, 16.5),
       z = -U(4.7, 9.8);

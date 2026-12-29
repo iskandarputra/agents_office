@@ -33,7 +33,7 @@
 
 ## Simulated
 
-- The demo: every person, task, message and number.
+- The demo: every person, task, message and number. Its terminals know a few commands and run nothing. Plugins, a phone and other computers can't be connected in it.
 - Off duty: everything. These people don't stand for sessions.
 - Both robots: where they are, batteries, jobs, faults, orders and the battery history on the monitors.
 - Code and charts on desk monitors, the whiteboard and the pictures, also in the live office.
@@ -97,8 +97,11 @@
 - Light shafts come from the sun only, not from lamps.
 - The new effects (light shafts, reflections, soft shadows, steam) were looked at in pictures, but their speed wasn't measured on a real graphics card.
 - Blurred glass over a moving picture costs time on the graphics card. In a hidden Chrome on an AMD laptop the difference was lost in the noise, but everything ran slowly there, so it says little about a real window. On the lowest quality the glass is solid.
-- The light maps were computed with a grey ground and stand-in buildings 14 metres below the windows (`light.py`). The view outside is now a green park 4 metres down. Running `bake split light denoise room` would let a little green light bounce onto the ceiling.
-- The lake in the view outside is a still picture: its ripples and reflections don't move.
+- The light maps were computed with a grey ground and stand-in buildings 14 metres below the windows (`light.py`). The street is now 4 metres down with a plaza across it. Running `bake split light denoise room` would let that light bounce onto the ceiling.
+- The city stands still: no traffic, and nobody walks on the far side of the street. Its towers cast no shadow on the terrace.
+- The light of the ground floor isn't computed like upstairs. It has one even warm light, soft dark spots under furniture, and the sun.
+- You can go down and out to the terrace while you walk around, but not into the café or the lounge. Use the Ground floor view for those.
+- What the city costs was not measured on many graphics cards. Automatic draws fewer leaves on slow ones, and Surroundings switches it off.
 
 ## Next steps for realism
 

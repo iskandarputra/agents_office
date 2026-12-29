@@ -1,4 +1,5 @@
 // The task board (server/tasks.mjs): what is to do, what runs, what is done. Tasks come from the New task form in terminal.js.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -44,7 +45,7 @@ export class Board {
   async ask(what = '', body) {
     let j;
     try {
-      const r = await fetch(`api/tasks${what && `/${what}`}`, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': this.page.key() || '', ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store' });
+      const r = await call(`api/tasks${what && `/${what}`}`, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': this.page.key() || '', ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store' });
       j = await r.json();
       if (r.ok) return j;
     } catch {

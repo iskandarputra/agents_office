@@ -1,6 +1,7 @@
 // Real agents in the room. What an agent is doing always comes from the feed; the body only catches up with it.
 import * as THREE from 'three';
-import { Office, Agent, PLACES, yawOf } from './sim.js';
+import { Office, Agent, PLACES, yawOf, IN, OUT, HALL } from './sim.js';
+import { GROUND } from './street.js';
 import { damp, wrap } from './people.js';
 import { cast, keyOf } from './cast.js';
 
@@ -8,11 +9,7 @@ const R = Math.random,
   U = (a, b) => a + R() * (b - a),
   pick = (a) => a[Math.floor(R() * a.length)],
   cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
-export const ROOM_FOR = 13,
-  DOOR = { x: 18, z: -5.44, w: 1.04, h: 2.16 };
-const IN = [17.3, DOOR.z],
-  OUT = [18.95, DOOR.z],
-  HALL = [18.95, -8.72]; // in the lift, see entrance.js
+export const ROOM_FOR = 13;
 const MAP = { need: 'need', work: 'work', think: 'think', idle: 'rest', failed: 'failed', quiet: 'quiet' };
 const active = (d) => d.state === 'work' || d.state === 'think' || d.state === 'quiet';
 
@@ -167,13 +164,15 @@ export class Live extends Office {
       }
       old.return();
     }
-    for (const s of [...this.seats, ...this.sofas])
+    for (const s of [...this.seats, ...this.sofas, ...this.benches])
       if (s.who === a && a.seat !== s) {
         s.who = null;
         if (s.slideT !== undefined) s.slideT = 1;
       }
     a.spd = 0;
     a.p.due = null;
+    // cut off on the way out or just back: they are in the office, so a session can have them again. The lift and the street end in across()
+    if (a.trip && !this.below(a) && a.p.pos.x < 18.1) a.trip = false;
     yield* next;
   }
   /** The look you chose for a session, if no other session has it already. */
@@ -182,11 +181,14 @@ export class Live extends Office {
   }
   /** A session has started: the one you chose for it, or the nearest person who's free, gets up and becomes its person. */
   call(d, seat) {
-    const L = this.fun ? this.agents.filter((a) => a.off && !a.going && !(a.kind === 'tennis' && this.fun.my === 'tennis')) : [];
+    const L = this.fun ? this.agents.filter((a) => a.off && !a.going && !a.trip && !(a.kind === 'tennis' && this.fun.my === 'tennis')) : [];
     if (!L.length) return null;
     const far = (a) => Math.hypot(a.p.pos.x - seat.x, a.p.pos.z - seat.z) + (a.seat ? 2.5 : 0) + (a.p.mv ? 2 : 0),
       id = this.wanted(d),
       a = L.find((x) => id && x.av === id) || (L.includes(seat.who) ? seat.who : L.sort((x, y) => far(x) - far(y))[0]);
+    // the one you chose is down in the street and can't be here at once: they go home, and nobody is there twice
+    const twin = id && this.agents.find((x) => x.off && x.trip && !x.going && x.av === id);
+    if (twin) this.fun.dismiss(twin);
     a.off = false;
     a.sync(d);
     if (id) this.look(a, id); // whoever is nearest starts walking now, and looks as you chose a moment later
@@ -218,31 +220,20 @@ export class Live extends Office {
   }
   *exit(a) {
     if (a.seat) yield* this.stand(a);
+    if (this.below(a)) {
+      // from the terrace straight home, through the entrance
+      yield* this.inside(a);
+      return this.remove(a);
+    }
     yield* this.walk(a, ...IN);
     yield* this.go(a, ...OUT);
     yield* this.ride(a);
     this.remove(a);
   }
-  /** The place in the lift with the most room around it. */
-  inLift(a) {
-    const L = [[0, 0], [-0.36, -0.32], [0.36, -0.32], [-0.36, 0.3], [0.36, 0.3]],
-      room = ([x, z]) => Math.min(0.5, ...this.agents.filter((o) => o !== a).map((o) => Math.hypot(o.p.pos.x - HALL[0] - x, o.p.pos.z - HALL[1] - z))),
-      [x, z] = L.reduce((b, q) => (room(q) > room(b) + 0.01 ? q : b));
-    return [HALL[0] + x, 0, HALL[1] + z];
-  }
-  /** Into the lift, and gone once its doors have closed. */
-  *ride(a) {
-    yield* this.go(a, HALL[0], HALL[1] + 0.75);
-    const [x, , z] = this.inLift(a);
-    yield* this.go(a, x, z);
-    a.spd = 0;
-    yield* this.face(a, 0);
-    for (let t = 0; t < 1.1 && !a.back; t += yield);
-  }
   // the first picture of an office off duty shows everyone in the middle of something, so nobody has to walk there
   *walk(a, x, z, yaw = null) {
     if (!a.instant) return yield* super.walk(a, x, z, yaw);
-    a.p.pos.set(x, 0, z);
+    a.p.pos.set(x, z > 0.3 ? GROUND : 0, z);
     if (yaw !== null) a.p.setYaw(yaw);
     a.p.play('idle', { fade: 0, at: R() });
     a.instant = false;
@@ -252,7 +243,7 @@ export class Live extends Office {
     s.who = a;
     s.soft = true;
     a.seat = s;
-    a.p.pos.set(s.x, 0, s.z);
+    a.p.pos.set(s.x, s.y === GROUND ? GROUND : 0, s.z);
     a.p.setYaw(s.yaw);
     a.p.play('sofa2', { fade: 0, at: R() });
     a.instant = false;
@@ -355,40 +346,6 @@ export class Live extends Office {
         a.playing = true;
         yield* this.fun.life(a);
       }
-    }
-  }
-  *go(a, x, z) {
-    // a straight line, for the doorway, where the floor grid has no paths
-    const p = a.p;
-    p.lookT = 0;
-    p.ikT = 0;
-    p.typing = false;
-    p.play('walk', { fade: 0.25 });
-    const ref = p.C.walk.speed;
-    let dt = yield,
-      t = 0;
-    for (;;) {
-      const dx = x - p.pos.x,
-        dz = z - p.pos.z,
-        d = Math.hypot(dx, dz);
-      if (d < 0.12 || t > 8) break;
-      t += dt;
-      const e = wrap(Math.atan2(dx, dz) - p.yaw);
-      let v = 1.15 * Math.max(0.1, 1 - Math.abs(e) * 0.8);
-      for (const o of this.agents)
-        if (o !== a && !o.seat && o.i < a.i) {
-          const ox = o.p.pos.x - p.pos.x,
-            oz = o.p.pos.z - p.pos.z,
-            r = Math.hypot(ox, oz);
-          if (r < 0.7 && (ox * dx + oz * dz) / (r * d + 1e-6) > 0.5) v *= 0.1;
-        }
-      a.spd = damp(a.spd, v, 5, dt);
-      p.setYaw(p.yaw + THREE.MathUtils.clamp(e, -3.2 * dt, 3.2 * dt));
-      const s = Math.min(d, a.spd * dt);
-      p.pos.x += (Math.sin(p.yaw) * 0.4 + (dx / d) * 0.6) * s;
-      p.pos.z += (Math.cos(p.yaw) * 0.4 + (dz / d) * 0.6) * s;
-      p.play('walk', { rate: Math.max(0.55, a.spd / ref) });
-      dt = yield;
     }
   }
   *atDesk(a) {
@@ -638,17 +595,5 @@ export class Live extends Office {
       this.fun.update(dt);
     }
     super.update(dt, cam);
-    const d = this.R.door;
-    if (d) {
-      let near = false;
-      for (const a of this.agents)
-        if (!a.seat && Math.hypot(a.p.pos.x - 18.1, a.p.pos.z - DOOR.z) < 1.55 && Math.abs(a.p.pos.z - DOOR.z) < 1.5) near = true;
-      d.k = damp(d.k || 0, near ? 1 : 0, near ? 5 : 2.2, dt);
-      d.badge?.(d.k);
-      d.leaf.rotation.y = d.k * 1.45;
-      // the lift opens for whoever walks out of it or up to it
-      const ride = this.agents.some((a) => a.p.pos.x > 18.1 && a.p.pos.z < -6.6 && a.spd > 0.05);
-      d.open(damp(d.lift, ride ? 1 : 0, ride ? 7 : 3.2, dt));
-    }
   }
 }

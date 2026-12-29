@@ -1,5 +1,6 @@
 // Set up: connect the AI tools on this computer and switch on what you want, without any command. The server does it
 // (server/setup.mjs). Everything it can change is also a command, see docs/SETTINGS.md.
+import { call } from './office.js';
 import { picture } from './qr.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
@@ -86,7 +87,7 @@ export class Setup {
   async load() {
     await this.page.opening();
     try {
-      const r = await fetch('api/setup', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' }),
+      const r = await call('api/setup', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' }),
         j = await r.json();
       if (!r.ok) return r.status === 401 ? j.error : 'This office can’t be set up from the page. Restart the office program.';
       this.now = j;
@@ -126,7 +127,7 @@ export class Setup {
     for (const b of document.querySelectorAll('#setup :is(button,input):not(#setupx)')) b.disabled = true;
     let j = null;
     try {
-      const r = await fetch(`api/setup/${path}`, { method: 'POST', headers: { 'x-office-key': this.page.key() || '', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await call(`api/setup/${path}`, { method: 'POST', headers: { 'x-office-key': this.page.key() || '', 'content-type': 'application/json' }, body: JSON.stringify(body) });
       j = await r.json();
       if (!r.ok) {
         this.said(j.error);

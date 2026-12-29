@@ -1,5 +1,6 @@
 // What LiteLLM says work has cost: a view with blocks of a few hours, budgets and projects, and the same on a wall. The server
 // collects it (server/costs.mjs), so there are no gaps when this page is closed. Never added to a subscription.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -125,7 +126,7 @@ export function compared(r) {
 async function post(what, body) {
   if (demo) return;
   try {
-    const r = await fetch(`api/costs/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const r = await call(`api/costs/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
     if (!r.ok) throw 0;
     now = await r.json();
     $('costsaid').textContent = what === 'check' ? (now.message ? '' : 'Up to date.') : 'Saved.';
@@ -217,7 +218,7 @@ export function startCosts(live, changed) {
     },
     read = async () => {
       try {
-        const r = await fetch('api/costs', { cache: 'no-store' });
+        const r = await call('api/costs', { cache: 'no-store' });
         if (!r.ok) return;
         now = await r.json();
         show();

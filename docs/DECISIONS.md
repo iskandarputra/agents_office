@@ -41,8 +41,12 @@ What was chosen, why, and what would be a reason to change it.
 - **The lab is a room of its own, and its light is computed.** Soldering and solvents need extraction, and a bench among the desks looked like a prop. Instruments that stand still are part of the model, so their shadows are right and they cost almost nothing. Only the displays and the iron are drawn by the page.
 - **Effects use what is drawn already.** Light shafts and dust read the sun's shadow map. Reflections and motion blur read the depth and normals of the contact shadow pass. The room is never drawn an extra time for them.
 - **Every effect can be switched off** under Picture, and Automatic drops them first when a computer is slow.
-- **The sky is calculated, the park is a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
-- **The office is on the second storey, over a park with a lake.** It was over a city before. Green and water are calmer to look at all day. The lawn slopes down to the lake, so the water shows from the windows.
+- **Everything outside is made by our own code, with no pictures and no models.** The sky, the city, the trees and the paving are calculated when the page starts. That gives real depth when the camera moves, light that follows the time of day, and nothing to download. A photo of a street was tried: things close to the camera lay flat on the ground, and the user wanted everything to be ours.
+- **The office is the upper floor of a two-storey building in a city.** A park with a lake, a meadow and an old street of brick houses were tried before. A green plaza across the road keeps the view calm, and the towers behind it show that this is a place of work.
+- **No cars.** They drew the eye more than anything else in the street and looked the least real.
+- **Surroundings can be switched off, and then they aren't built at all.** Hiding them would save drawing but no memory. When they're on, they're drawn only through a window or from the street. With the roof off, the building stands alone, as a model. Its ground floor always stays: without it the office would float.
+- **The people on the ground floor belong to the building.** They have no name tag and are in no list or count, so nobody takes them for agents. They aren't in `sim.all` either: they are updated only while the ground floor can be seen.
+- **Clay Engine isn't used.** It makes games for the desktop, can't make a page for a browser, is closed, and its runtime can't be passed on under MIT.
 - **Rain on the windows is drawn in the glass, not as particles.** Each drop is a small lens that bends the view outside. Drops are measured in metres, so they keep their size from near and far, and those too small to see still mottle the glass.
 - **Smoke only where there's a reason:** over fresh coffee, at the soldering iron, at the running tap.
 - **Fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table.
@@ -140,5 +144,6 @@ What was chosen, why, and what would be a reason to change it.
 | Environment reflections on rough surfaces | Bright patches where the light doesn't reach. Rough surfaces now reflect the stored light around them |
 | Shiny hair | Grey strips. Hair is now nearly matte |
 | Lamps that move for the party | Every extra lamp makes every material slower. Tinting the stored lamp light costs almost nothing |
+| A demo with its own acting and its own card | It fell behind: no terminal, no board, no Set up. The demo now runs the live office's code against an invented office program |
 | Leg movements from a recording for table tennis | None fits. The feet are planted by calculation and step when the body moves too far |
 | Rendering at the frame rate of a slow computer | Everyone moved in slow motion. Time now catches up in steps of 50 ms |

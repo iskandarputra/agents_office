@@ -7,7 +7,9 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 | Textures | Wood, carpet, plaster, concrete, marble, felt and fabric, calculated from noise in Blender | `pipeline/textures.py`, `site/tex/` | all | |
 | Light of the room | Calculated ahead in Blender as light maps for sky, sun and lamps, mixed by time of day | `pipeline/lightmaps.py`, `patch()` in `core.js` | all | |
 | Ambient occlusion | Large corners are in the light maps. Where people, chairs and small things touch, it's calculated for each frame at half size (GTAO), and `LightPass` puts it into the picture | `ao` in `main.js` | 3 | |
-| HDR sky | Calculated with the sky's real range of brightness and drifting clouds. It isn't a photo (HDRI). The park outside is a picture | `sky()` in `room.js` | all | |
+| HDR sky | Calculated with the sky's real range of brightness and drifting clouds. It isn't a photo (HDRI). | `sky()` in `room.js` | all | |
+| The city outside | Offices, towers, street, plaza and trees, made from numbers when the page starts. Windows, the rooms behind them, stone and paving are worked out in the shader. Shadows on the ground and the light of lamps after dark are worked out once into a small map | `town.js`, places in `street.js` | all, with fewer leaves at 1 and 2, only while a window is in the picture or you're outside | Surroundings |
+| The building from outside | Ground floor, terrace, roof. Drops on the glass and reflections on the front use a small picture of the city taken in all directions (`around()`) | `outside.js`, `ground.js`, `main.js` | all | |
 | Soft shadows | Sharper near the thing that casts them, softer further away | top of `patch` in `core.js` | 3, below that a small even blur | Soft shadows |
 | Translucency | Leaves glow with the sun behind them | `leaf()` in `core.js` | all | |
 | Screen space reflections | On tables, counters and metal | `LightPass` in `fx.js` | 3 | Reflections on tables |
@@ -20,6 +22,8 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 | Subsurface scattering | Skin only: red light reaches further into the shade than blue. This is an approximation, not a simulation of light inside the skin | `skin()` in `core.js` | all | |
 | Volumetric light | Sunbeams in the air, from the sun's shadow map | `LightPass` in `fx.js` | 3 | Light shafts |
 | Color grade | AgX tone curve, cooler shadows, warmer lights, a little darker towards the edges | `grade` in `main.js` | all | |
+
+The city is cut into pieces of 45 metres (`pieces()` in `town.js`). From inside, only those that can be seen through the windows of that floor are drawn, and nothing beside or behind the office (`cull()`). Of those, and of the sky, only the points whose line to the camera goes through the windows are worked out (`HOLE`). The room is drawn first, then the city, the sky last, so what walls and furniture hide costs next to nothing.
 
 They are drawn in this order: room, contact shadows, light shafts and reflections, motion blur, bloom, color grade with noise.
 

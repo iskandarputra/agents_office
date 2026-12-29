@@ -27,6 +27,12 @@ Desk monitors display live project status and activity telemetry, the wall Opera
 
 Start from the roofless **Overview** cutaway to see the entire floorplan at once, then drag, scroll-zoom, or jump to any space from the bottom dock: **Desks**, **Meeting** room, **Kitchen** (with espresso bar and table tennis), **Lounge** (sofas and Bean Drop arcade), **Board** (live Operations wall, blinking 42U server rack, and world-clock bar), **Lobby** (elevator, RFID door reader, and custom brand wall), **Lab** (electronics workbench, oscilloscope, probe station, and fume hood), **Robots** (live fleet telemetry screen and humanoid coffee robot), and **CCTV** (`CAM-01 · FL-02` overhead floor feed).
 
+### Outside and the ground floor
+
+The office is the upper floor of a building in the city. **Ground floor** shows the café, the front desk and the lounge. **Outside** shows it from the street. The staff and guests there belong to the building: they are never agents, and they aren't in any list. People who are off duty go down for some fresh air, and so can you while you walk around: go to the lift in the lobby. After dark the street lamps and the windows of the city light up.
+
+To save memory and graphics, switch off **Surroundings** in **Settings**, **Picture**. Then there is only the building and the sky: no city, street or terrace is made, and nobody goes out. While it's on, the city is drawn only when you're outside or a window is in the picture, and not in the overview.
+
 ## Work from the office
 
 In the office's own window, **New task** at the left starts one: choose a folder, write what to do, and click a tool. Its terminal shows until someone walks in for it, in case it asks something first, such as whether you trust the folder. **Go on with the last session** carries on where one stopped.

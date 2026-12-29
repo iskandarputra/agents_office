@@ -100,7 +100,9 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `side.js` | Folds the sidebar away and back, and remembers it in the browser |
 | `clock.js` | Time and date in the same box, and the time in other cities |
 | `feed.js` | Live connection. Swap it to use another backend |
-| `sim.js` | `Office`: seats, walking, sitting, props. `Sim`: the invented day in the demo |
+| `office.js` | `call()`: every request to the office program goes through it |
+| `demo.js` | `DemoOffice`: the demo's invented office program. It has the feed, the terminals, the board, questions, conversations and settings, and answers like `server.mjs`. The rest of the page can't tell the difference |
+| `sim.js` | `Office`: seats, walking, sitting, props |
 | `live.js` | `Live`: real agents on top of `Office`. Door, seats, poses for each kind of work |
 | `people.js` | `Person`: model, animation, hands on the keyboard, gaze, blinking |
 | `usage.js` | Limits in the corner, and the Usage view |

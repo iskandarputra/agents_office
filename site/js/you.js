@@ -5,6 +5,7 @@ import { Agent, PLACES, yawOf } from './sim.js';
 import { damp, wrap } from './people.js';
 import { cast, known } from './cast.js';
 import { free, nearest } from './nav.js';
+import { GROUND, DOOR } from './street.js';
 import { solder, stop as leaveBench, SPOT as BENCHSPOT } from './robot/bench.js';
 import { PROBE } from './robot/lab.js';
 import { END } from './fun/tennis.js';
@@ -109,7 +110,7 @@ export class You {
     const a = (this.a = S.you = new Body(id, S)),
       { cam } = this.page,
       at = this.clear(...nearest(cam.t.x, cam.t.z), 1.3);
-    a.p.pos.set(at[0], 0, at[1]);
+    a.p.pos.set(at[0], at[1] > 0.3 ? GROUND : 0, at[1]);
     a.p.setYaw(wrap(cam.az + Math.PI));
     a.p.play('idle', { fade: 0 });
     this.sim = S;
@@ -156,7 +157,8 @@ export class You {
   }
   /** The nearest place with room for a person. */
   clear(x, z, r = 0.6) {
-    const L = this.page.sim().bodies || this.page.sim().agents,
+    const S = this.page.sim(),
+      L = (this.page.sim().bodies || this.page.sim().agents).filter((o) => !this.a || S.level(o, this.a)),
       ok = (x, z) => free(x, z) && !L.some((o) => o !== this.a && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < r);
     for (let d = 0; d < 3; d += 0.25)
       for (let k = 0; k < 12; k++) {
@@ -253,7 +255,7 @@ export class You {
       }
       old.return();
     }
-    for (const s of [...this.sim.seats, ...this.sim.sofas])
+    for (const s of [...this.sim.seats, ...this.sim.sofas, ...this.sim.benches])
       if (s.who === a && a.seat !== s) {
         s.who = null;
         if (s.slideT !== undefined) s.slideT = 1;
@@ -330,7 +332,7 @@ export class You {
       ok = (x, z) =>
         free(x, z) &&
         !(this.sim.bodies || []).some((o) => {
-          if (o === this.a) return false;
+          if (o === this.a || !this.sim.level(o, this.a)) return false;
           const d = Math.hypot(o.p.pos.x - x, o.p.pos.z - z);
           return d < 0.4 && d < Math.hypot(o.p.pos.x - p.x, o.p.pos.z - p.z);
         });
@@ -369,6 +371,19 @@ export class You {
     if (this.first) this.yaw = this.a.p.yaw;
     if (typeof then === 'function') then();
     else if (then) yield* then;
+  }
+  /** The words and the way for the other storey. */
+  trip(way) {
+    return way === 'up' ? ['Go up to the office', () => this.run(this.ride('up'))] : ['Go down to the street', () => this.run(this.ride('down'))];
+  }
+  *ride(way) {
+    const S = this.sim,
+      a = this.a;
+    if (a.seat) yield* S.stand(a);
+    this.to = way === 'up' ? [DOOR.x, 0.6] : [17.3, -5.44];
+    yield* way === 'up' ? S.up(a) : S.down(a);
+    this.to = null;
+    if (this.first) this.yaw = a.p.yaw;
   }
   *gesture(what) {
     const a = this.a,
@@ -474,15 +489,20 @@ export class You {
     const o = ray.origin,
       d = ray.direction,
       q = new V(),
-      s = [...this.sim.seats, ...this.sim.sofas]
-        .filter((s) => s.who !== this.a && ray.distanceToPoint(q.set(s.x, s.kind ? 0.5 : 0.42, s.z)) < (s.kind ? 0.27 : 0.42))
+      below = this.sim.below(this.a),
+      level = below ? GROUND : 0,
+      s = [...this.sim.seats, ...this.sim.sofas, ...this.sim.benches]
+        .filter((s) => s.who !== this.a && (s.y === GROUND) === below && ray.distanceToPoint(q.set(s.x, level + (s.kind ? 0.5 : 0.42), s.z)) < (s.kind ? 0.27 : 0.42))
         .sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0];
-    if (s) return { seat: s, name: s.kind ? 'Chair' : 'Sofa' };
-    const x = SPOTS.find((x) => ray.distanceToPoint(q.set(x.at[0], x.h, -x.at[1])) < x.r);
+    if (s) return { seat: s, name: s.kind ? 'Chair' : s.y === GROUND ? 'Bench' : 'Sofa' };
+    const x = !below && SPOTS.find((x) => ray.distanceToPoint(q.set(x.at[0], x.h, -x.at[1])) < x.r);
     if (x) return { spot: x.id, name: x.name };
     if (d.y > -0.02) return null;
-    const k = -o.y / d.y;
-    return { floor: [o.x + d.x * k, o.z + d.z * k] };
+    const k = (level - o.y) / d.y,
+      at = [o.x + d.x * k, o.z + d.z * k];
+    if (below && at[1] < 0.3) return Math.abs(at[0] - DOOR.x) < 1.6 ? { trip: 'up', name: 'Entrance' } : null;
+    if (!below && at[1] > 0.1) return this.sim.R.country.full ? { trip: 'down', name: 'The street' } : null;
+    return { floor: at };
   }
   click(a, thing, ray, x, y) {
     if (a) return this.person(a, x, y);
@@ -494,6 +514,7 @@ export class You {
       if (free(u, w) && Math.hypot(u - h.floor[0], w - h.floor[1]) < 1.3) this.run(this.walkTo(u, w));
       return;
     }
+    if (h.trip) return this.page.ui.card(h.name, h.trip === 'up' ? 'The office is upstairs.' : 'Take the lift down and get some air.', [this.trip(h.trip)], x, y);
     if (h.spot) return this.page.ui.card(h.name, '', this.acts(h.spot), x, y);
     const s = h.seat,
       why = this.taken(s);
@@ -565,18 +586,22 @@ export class You {
           f = (dx * Math.sin(y) + dz * Math.cos(y)) / (d || 1);
         if (d < far && (f > 0.35 || d < 0.4)) L.push({ c: d - f * 0.4 - (first ? 2 : 0), name, do: fn });
       };
+    const below = S.below(a);
+    if (below) add(DOOR.x, 0.6, 2.6, ...this.trip('up'));
+    else if (S.R.country.full) add(17.9, -5.44, 1.5, ...this.trip('down')); // with Surroundings off there's nothing down there
     for (const o of S.agents) {
+      if (S.below(o) !== below) continue;
       const real = !o.off || !S.fun;
       if (real || !['tennis', 'photo', 'walk'].includes(o.kind))
-        add(o.p.pos.x, o.p.pos.z, 1.9, real ? (o.q || o.state === 'need' ? `Answer ${o.name}` : `See ${o.name}`) : `Talk to ${o.name}`, () =>
+        add(o.p.pos.x, o.p.pos.z, 1.9, real ? (o.state === 'need' ? `Answer ${o.name}` : `See ${o.name}`) : `Talk to ${o.name}`, () =>
           real ? this.person(o) : this.run(this.meet(o, true)),
-          o.q || (real && o.state === 'need'), // whoever needs you comes first
+          real && o.state === 'need', // whoever needs you comes first
         );
     }
-    for (const s of [...S.seats, ...S.sofas]) if (!this.taken(s)) add(s.x, s.z, 1.15, 'Sit down', () => this.run(this.sit(s)));
+    for (const s of [...S.seats, ...S.sofas, ...S.benches]) if ((s.y === GROUND) === below && !this.taken(s)) add(s.x, s.z, 1.15, 'Sit down', () => this.run(this.sit(s)));
     for (const [id, [x, yy, fx, fy]] of Object.entries(GO)) {
       const c = (!S.fun && ['tennis', 'arcade', 'music'].includes(id)) || ['fleet', 'hood', 'probe'].includes(id) ? null : this.acts(id)[0];
-      if (c) add(x + fx * 0.6, -(yy + fy * 0.6), 1.35, { tennis: 'Play table tennis', arcade: 'Play Bean Drop' }[id] || c[0], c[1]);
+      if (c && !below) add(x + fx * 0.6, -(yy + fy * 0.6), 1.35, { tennis: 'Play table tennis', arcade: 'Play Bean Drop' }[id] || c[0], c[1]);
     }
     return L.sort((a, b) => a.c - b.c)[0] || null;
   }
@@ -609,6 +634,7 @@ export class You {
     a.p.root.visible = !this.first && !S.fun?.my; // you don't see yourself
     const m = this.ring.material;
     if (this.to) [this.ring.position.x, this.ring.position.z] = this.to;
+    this.ring.position.y = (S.below(a) ? GROUND : 0) + 0.024;
     m.opacity = damp(m.opacity, this.to ? 0.75 : 0, 9, dt);
     this.ring.visible = m.opacity > 0.02;
     if ((this.t = (this.t || 0) - dt) < 0) {

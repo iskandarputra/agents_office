@@ -1,5 +1,6 @@
 // The terminal at the bottom: your own shell, or one of your AI tools in a folder you choose. The server runs it (server/terminal.mjs),
 // and only for the page with the key. It goes on when it's hidden or the window is closed. Drawn by xterm.js, loaded on first use.
+import { call, place } from './office.js';
 import { THEMES, SIZES, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.folders';
@@ -39,7 +40,7 @@ export const numbered = (list, nums) => {
 export const recent = (l, add) => [add, ...l.filter((x) => typeof x === 'string' && x !== add)].filter(Boolean).slice(0, 5);
 const saved = () => {
   try {
-    const l = JSON.parse(localStorage.getItem(KEY) || '[]');
+    const l = JSON.parse(localStorage.getItem(place(KEY)) || '[]');
     return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(0, 5) : [];
   } catch {
     return [];
@@ -104,7 +105,7 @@ export class Terminal {
   }
   async ask(path = '', body) {
     try {
-      const r = await fetch(`api/terminal${path}`, {
+      const r = await call(`api/terminal${path}`, {
         method: body ? 'POST' : 'GET',
         headers: { 'x-office-key': this.page.key() || '', ...(body ? { 'content-type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -179,7 +180,7 @@ export class Terminal {
       $('termag').checked = false;
       if (task) this.waiting = r.id; // until its person walks in
       try {
-        localStorage.setItem(KEY, JSON.stringify(recent(saved(), cwd)));
+        localStorage.setItem(place(KEY), JSON.stringify(recent(saved(), cwd)));
       } catch {
         // then it isn't remembered
       }
@@ -262,7 +263,7 @@ export class Terminal {
   async watch() {
     this.stream = true;
     try {
-      const r = await fetch('api/terminal/stream', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' });
+      const r = await call('api/terminal/stream', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' });
       if (!r.ok) throw 0;
       const from = r.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = '';

@@ -1,5 +1,6 @@
 // Pull requests of the repositories you listed with "github": a view with links, and the same on a wall. The server asks GitHub
 // (server/github.mjs) and only reads.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -50,7 +51,7 @@ export function startPulls(live, changed, masked) {
     },
     read = async () => {
       try {
-        const r = await fetch('api/github', { cache: 'no-store' });
+        const r = await call('api/github', { cache: 'no-store' });
         if (!r.ok) return;
         now = await r.json();
         show();

@@ -1,4 +1,5 @@
 // The usage view: plan limits, and tokens for subscription and API work side by side, never added together.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -259,7 +260,7 @@ export function startUsage(live) {
   const read = async () => {
     if (document.hidden) return;
     try {
-      const r = await fetch('api/usage', { cache: 'no-store' });
+      const r = await call('api/usage', { cache: 'no-store' });
       if (r.ok) {
         now = await r.json();
         draw();
@@ -291,7 +292,7 @@ function sample() {
   return {
     now: Date.now(),
     since: null,
-    agents: {},
+    agents: Object.fromEntries([1.8, 0.3, 0.2, 1.2, 0.9, 0.7, 0.8, 0.5, 0.6, 0.4].map((n, i) => [`pretend-${i + 1}`, t(n)])),
     limits: [
       {
         source: 'claude-code',

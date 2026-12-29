@@ -1,5 +1,6 @@
 // Plugins on the page: which there are, which you allowed, and the window that shows one. They run in a sealed frame, see
 // server/plugins.mjs. Your yes is for one exact version and stays in this browser, not in a file that an agent could write.
+import { call, place } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.plugins';
 const el = (t, c, ...x) => {
@@ -47,7 +48,7 @@ export class Plugins {
     await this.page.opening();
     let j = {};
     try {
-      const r = await fetch('api/plugins', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' });
+      const r = await call('api/plugins', { headers: { 'x-office-key': this.page.key() || '' }, cache: 'no-store' });
       j = await r.json();
     } catch {
       j = { error: 'The office program isn’t running. Open the office again.' };
@@ -85,7 +86,7 @@ export class Plugins {
     if (yes) this.may[p.id] = p.mark;
     else delete this.may[p.id];
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.may));
+      localStorage.setItem(place(KEY), JSON.stringify(this.may));
     } catch {
       // it lasts until the page closes
     }

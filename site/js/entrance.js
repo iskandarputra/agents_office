@@ -110,20 +110,51 @@ export function entrance(scene, probes) {
     nameTex = new THREE.CanvasTexture(nameCv);
   nameTex.colorSpace = THREE.SRGBColorSpace;
   nameTex.anisotropy = 8;
+  /** The logo, as in icon.svg: the letters a and o, one over the other. Returns how wide it is. */
+  const logo = (c, x, y, h) => {
+    const k = h / 186,
+      X = (u) => x + (u - 80) * k,
+      ring = (u, r, w, color) => {
+        c.lineWidth = w * k;
+        c.strokeStyle = color;
+        c.beginPath();
+        c.arc(X(u), y, r * k, 0, 7);
+        c.stroke();
+      };
+    ring(173, 70, 46, '#fff');
+    c.fillStyle = '#fff';
+    c.fillRect(X(220), y - 93 * k, 46 * k, 186 * k);
+    // a small gap around the o
+    c.globalCompositeOperation = 'destination-out';
+    c.beginPath();
+    c.arc(X(339), y, 104 * k, 0, 7);
+    c.fill();
+    c.globalCompositeOperation = 'source-over';
+    ring(339, 70, 46, '#f5a03a');
+    return 352 * k;
+  };
   const drawBrand = (txt) => {
     const s = (txt || '').trim() || 'Agent office';
     nameCtx.clearRect(0, 0, 1360, 288);
     nameCtx.fillStyle = '#fff';
+    // the logo belongs to our own name, not to somebody else's
+    const mark = s === 'Agent office' ? 290 : 0;
     let sz = 178;
     F(nameCtx, sz, 600);
-    while (sz > 84 && nameCtx.measureText(s).width > 1240) {
+    while (sz > 84 && nameCtx.measureText(s).width > 1300 - mark - (mark ? 0 : 60)) {
       sz -= 10;
       F(nameCtx, sz, 600);
     }
     nameCtx.letterSpacing = sz > 130 ? '-4px' : '-2px';
     nameCtx.textAlign = 'center';
     nameCtx.textBaseline = 'middle';
-    nameCtx.fillText(s, 680, 150);
+    if (mark) {
+      const w = nameCtx.measureText(s).width,
+        x = 680 - (mark + w) / 2;
+      logo(nameCtx, x, 146, 126);
+      nameCtx.fillStyle = '#fff';
+      nameCtx.fillText(s, x + mark + w / 2, 150);
+    } else nameCtx.fillText(s, 680, 150);
     nameTex.needsUpdate = true;
   };
   drawBrand('Agent office');
@@ -162,6 +193,7 @@ export function entrance(scene, probes) {
   }
   return {
     leaf,
+    name: nameTex,
     k: 0,
     lift: 0,
     badge(open) {

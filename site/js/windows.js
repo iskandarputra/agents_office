@@ -2,13 +2,13 @@
 // that fills it stays where it was. The list of sections moves into whichever is open.
 const $ = (i) => document.getElementById(i);
 const SECTIONS = { setup: 'setupb', yours: 'yoursb', alertd: 'alertsb', plugs: 'plugsb', picd: 'pic', info: 'about' };
-/** live(): real sessions, not the demo. bell: the button that turns alerts on. */
-export function startWindows({ live, bell }) {
+/** bell: the button that turns alerts on. */
+export function startWindows({ bell }) {
   const rail = $('rail'),
     parts = Object.keys(SECTIONS).map($);
   let last = '';
   $('gear').onclick = () => {
-    const may = live() && !document.body.classList.contains('present'); // connecting is for the live office, and shows names
+    const may = !document.body.classList.contains('present'); // it shows names
     $(SECTIONS[last === 'setup' || !last ? (may ? 'setup' : 'yours') : last]).click();
   };
   rail.addEventListener('click', (e) => e.target.closest('dialog[open] [aria-current=true]') && e.stopPropagation(), true); // it's open already

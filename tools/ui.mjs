@@ -41,6 +41,41 @@ const only = process.argv[2],
     }
   };
 
+/** The sessions have ended: everyone gets up, goes home or stays, and the others come in, as long as that takes. */
+const relaxed = async (p) => {
+  await p.evaluate(async () => {
+    const S = office.sim;
+    for (let i = 0; i < 6000 && (S.real.length || S.agents.length < 10 || S.fun.off().some((a) => a.going)); i++) {
+      S.update(1 / 30, office.camera.position);
+      if (i % 60 === 0) await new Promise((ok) => setTimeout(ok, 5));
+    }
+  });
+  await step(p, 1);
+};
+/** What can be clicked: on the page, in the terminal and in the settings. Not what depends on who is around, or on what you have set up. */
+async function buttons(p, before) {
+  before?.();
+  await p.waitForFunction(() => office.sim.real.length > 3);
+  await p.waitForFunction(() => !document.getElementById('boardb').hidden && !document.getElementById('mach').hidden, null, { timeout: 15000 });
+  const all = (at) => p.evaluate((at) => [...document.querySelectorAll(`${at} :is(button,input,select,textarea,summary)`)].filter((b) => b.id && b.offsetParent !== null && !/^(dayw|dayo|pstart|pend|offh|offset|costv|pullv|updk|updo)$/.test(b.id)).map((b) => b.id).sort(), at),
+    out = {};
+  await step(p, 1);
+  out.page = await all('body');
+  await p.click('#termb');
+  await p.waitForFunction(() => ['termgo', 'termv'].some((x) => document.getElementById(x).offsetParent));
+  await p.waitForTimeout(500);
+  if (await shown(p, '#termv')) await p.click('#termnew');
+  out.terminal = await all('#term');
+  await p.click('#termb');
+  await p.click('#gear');
+  for (const b of ['yoursb', 'alertsb', 'plugsb', 'pic', 'about']) {
+    await p.click(`#${b}`);
+    await p.waitForTimeout(150);
+    out[b] = await all('dialog[open]');
+  }
+  await p.keyboard.press('Escape');
+  return out;
+}
 await part('demo', { test }, async (p) => {
   await check('demo: says it is a demo', async () => assert.match(await text(p, '#mode'), /demo|sample/i));
   await check('demo: the brief is there and says it is made up', async () => {
@@ -132,18 +167,19 @@ await part('demo', { test }, async (p) => {
   });
   await check('demo: a question can be found and answered', async () => {
     await p.evaluate(() => {
-      for (let i = 0; i < 72000 && !office.sim.agents.some((a) => a.q); i++) office.sim.update(1 / 60, office.camera.position);
+      office.view('desks');
     });
     await step(p, 1);
     await p.click('#need');
     await step(p, 2);
     assert.ok(await shown(p, '#ask'));
-    await p.click('#askb button:first-child');
-    await step(p, 1);
-    assert.ok(!(await shown(p, '#ask')));
+    assert.match(await text(p, '#askc'), /git push origin/);
+    await p.waitForTimeout(900);
+    await p.click('#askc .btn.main');
+    await p.waitForFunction(() => document.getElementById('ask').hidden);
+    await p.keyboard.press('Escape');
   });
   await check('demo: About says what this is for, and Work shows made-up numbers as made up', async () => {
-    assert.ok(!(await shown(p, '#alert')), 'nothing to be alerted about');
     await p.click('#gear');
     await p.click('#about');
     await p.click('#why');
@@ -180,7 +216,7 @@ await part('demo', { test }, async (p) => {
     await p.click('#yoursb');
     await p.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
     assert.equal(await open(), 'yours');
-    assert.ok(!(await shown(p, '#setupb')) && !(await shown(p, '#alertsb')), 'nothing to connect or be alerted about in the demo');
+    assert.ok((await shown(p, '#setupb')) && (await shown(p, '#alertsb')) && (await shown(p, '#plugsb')), 'the same settings as in the live office');
     await p.keyboard.press('Escape');
     assert.equal(await open(), '');
     await p.click('#gear');
@@ -213,6 +249,58 @@ await part('demo', { test }, async (p) => {
     });
     assert.deepEqual(r, [true, true, 1, true, true, 0]);
   });
+  await check('demo: the terminal, the board, a conversation and Set up work, and nothing of it leaves the page', async () => {
+    const asked = [],
+      see = (r) => /\/api\//.test(r.url()) && asked.push(r.url());
+    p.on('request', see);
+    const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
+      sees = async (re) => {
+        for (let i = 0; i < 80 && !re.test(await rows()); i++) await p.waitForTimeout(100);
+        assert.match(await rows(), re);
+      };
+    await p.click('#termb');
+    await sees(/This is the demo/);
+    await shot(p, 'demo-terminal');
+    await p.click('#termnew');
+    await p.click('#termd button:has-text("projects")');
+    await p.click('#termd button:has-text("website")');
+    await p.click('#termt button:last-child');
+    await sees(/Type help/);
+    await p.keyboard.type('npm test\n');
+    await sees(/2 passed/);
+    await p.keyboard.type('exit\n');
+    await p.waitForFunction(() => /ended/.test(document.getElementById('termtabs').textContent));
+    await p.click('#termb');
+    // a task from the form: somebody comes in and does it
+    await p.click('#taskb');
+    await p.waitForSelector('#termt button');
+    await p.fill('#termask', 'Try a darker header');
+    await p.click('#termt button:has-text("Claude Code")');
+    await p.waitForFunction(() => office.sim.real.some((a) => a.d.term && a.d.id === 'pretend-11'));
+    if (await p.evaluate(() => !document.getElementById('term').hidden)) await p.click('#termb');
+    await p.click('#boardb');
+    await p.waitForFunction(() => /Working[^]*Try a darker header/.test(document.getElementById('boardl').textContent));
+    await shot(p, 'demo-board');
+    await p.click('#boardx');
+    await p.evaluate(() => [...document.querySelectorAll('#list button')].find((b) => b.children[1].textContent === 'shop-api').click());
+    await step(p, 1);
+    await p.click('#ptalk');
+    await p.waitForFunction(() => /every item/.test(document.getElementById('talkl').textContent));
+    await p.click('#talkx');
+    await p.click('#pchg');
+    await p.waitForFunction(() => /cart\.ts/.test(document.getElementById('chgl').textContent));
+    await p.click('#chgx');
+    await p.keyboard.press('Escape');
+    await p.click('#gear');
+    await p.click('#setupb');
+    await p.waitForFunction(() => document.getElementById('setup').open && /Claude Code/.test(document.getElementById('stools').textContent));
+    assert.match(await text(p, '#setup'), /Nothing you change here touches your computer/);
+    await shot(p, 'demo-setup');
+    await p.click('#setupx');
+    assert.ok(await shown(p, '#mach'));
+    p.off('request', see);
+    assert.deepEqual(asked, [], 'the demo asks no office program');
+  });
   await check('demo: evening and About work', async () => {
     await p.evaluate(() => {
       const t = document.getElementById('tod');
@@ -228,6 +316,29 @@ await part('demo', { test }, async (p) => {
     await p.click('#infox');
   });
 });
+if (!only || only === 'same') {
+  // the demo has to look like the live office: the same people in both, and then the same buttons
+  const seen = [];
+  await part('same', { test, live: true, server: { terminal: () => true } }, async (p, office) => {
+    await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+    await p.reload();
+    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+    const { events } = await (await fetch(`${new URL(p.url()).origin}/api/state`)).json();
+    assert.equal(events, 0);
+    seen.push(await buttons(p, () => office.take(crowd())));
+  });
+  await part('same', { test }, async (p) => {
+    seen.push(await buttons(p));
+    await check('same: the demo has every button, panel and setting of the live office', async () => {
+      const [live, demo] = seen;
+      for (const k of Object.keys(live)) {
+        const not = (x, y) => x[k].filter((b) => !y[k].includes(b)).join();
+        assert.equal(not(live, demo), '', `${k}: only in the live office`);
+        assert.equal(not(demo, live), '', `${k}: only in the demo`);
+      }
+    });
+  });
+}
 {
   // the real setup, with empty folders in place of real settings
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-setup-')),
@@ -820,28 +931,28 @@ await part('robots', { test }, async (p) => {
     await step(p, 1);
     assert.deepEqual(await p.evaluate(() => [...office.gear.kits.values()].map((k) => k.job).sort()), ['electronics', 'embedded', 'fleet']);
     for (const [n, r] of [
-      ['Tom', 'Embedded software engineer'],
-      ['Ben', 'Electronics engineer'],
-      ['Omar', 'Fleet management engineer'],
+      ['firmware', 'Embedded software engineer'],
+      ['radio-tools', 'Electronics engineer'],
+      ['fleet-planner', 'Fleet management engineer'],
     ]) {
       await p.click(`#list button:has(b:text-is("${n}"))`);
-      assert.equal(await text(p, '#prole'), r);
+      assert.ok((await text(p, '#facts')).includes(r), n);
     }
   });
   await check('robots: Bring coffee, from the click to the empty cup', async () => {
-    await p.click('#list button:has(b:text-is("Mira"))');
+    await p.click('#list button:has(b:text-is("shop-api"))');
     await p.evaluate(() => ((office.sim.coffee.next = 1e9), (office.sim.coffee.queue.length = 0)));
     assert.equal(await text(p, '#pcofb'), 'Bring coffee');
     await p.click('#pcofb');
     assert.ok(await p.isDisabled('#pcofb'));
     assert.match(await text(p, '#pcofb'), /ordered|in line|on its way/i);
-    assert.ok(await run("C.cups.some((c) => c.at === 'table' && c.who?.name === 'Mira')"), 'the cup arrives');
+    assert.ok(await run("C.cups.some((c) => c.at === 'table' && c.who?.name === 'shop-api')"), 'the cup arrives');
     const d = await p.evaluate(() => {
-      const c = office.sim.coffee.cups.find((c) => c.who?.name === 'Mira'),
-        s = office.sim.seats[office.agents.find((a) => a.name === 'Mira').desk];
+      const c = office.sim.coffee.cups.find((c) => c.who?.name === 'shop-api'),
+        s = office.agents.find((a) => a.name === 'shop-api').home;
       return Math.hypot(c.g.position.x - s.x, c.g.position.z - s.z);
     });
-    assert.ok(d < 1.1, `on her desk, ${d.toFixed(2)} m from the chair`);
+    assert.ok(d < 1.1, `on the desk, ${d.toFixed(2)} m from the chair`);
     await step(p, 3);
     assert.equal(await text(p, '#pcofb'), 'Has a coffee');
     assert.ok(await run("C.cups.every((c) => c.at === 'home')"), 'the empty cup goes back');
@@ -864,7 +975,7 @@ await part('robots', { test }, async (p) => {
     assert.ok(!(await shown(p, '#thing')));
   });
   await check('robots: a low battery sends it to its charger, and the fault shows', async () => {
-    await p.evaluate(() => office.sim.coffee.order(office.agents.find((a) => a.name === 'Mira')));
+    await p.evaluate(() => office.sim.coffee.order(office.agents.find((a) => a.name === 'shop-api')));
     assert.ok(await run('/^Taking/.test(C.job)'), 'it carries a cup');
     await p.evaluate(() => (office.sim.coffee.battery = 0.1));
     assert.ok(await run("C.fault === 'Battery low'"), 'it brings the cup first, then says so');
@@ -879,7 +990,7 @@ await part('robots', { test }, async (p) => {
     );
   });
   await check('robots: the service can be turned off and on, and that is remembered', async () => {
-    await p.click('#list button:has(b:text-is("Lena"))');
+    await p.click('#list button:has(b:text-is("docs"))');
     await step(p, 0.5);
     await p.click('#pcofb');
     await p.click('#funb');
@@ -888,7 +999,7 @@ await part('robots', { test }, async (p) => {
     assert.match(await p.evaluate(() => localStorage.getItem('agent-office.offduty')), /"coffee":false/);
     await shot(p, 'coffee-setting');
     await p.click('#funx');
-    await p.click('#list button:has(b:text-is("Lena"))');
+    await p.click('#list button:has(b:text-is("docs"))');
     await step(p, 0.5);
     assert.ok(!(await shown(p, '#pcof')));
     assert.ok(await run("C.charging && C.cups.every((c) => c.at === 'home') && /Off duty/.test(C.job)", 500), 'it finishes and stays at its charger');
@@ -1071,12 +1182,12 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     await p.click('#dayw');
     await p.waitForFunction(() => document.body.dataset.day === 'work');
     await p.click('#replayb');
-    await p.waitForFunction(() => office.replay.on && document.body.dataset.day === 'off');
+    await p.waitForFunction(() => office.replay.on);
     await p.click('#replayx');
     await p.waitForFunction(() => document.body.dataset.day === 'work' && !office.replay.on);
     await p.click('#dayo');
     await p.waitForFunction(() => document.body.dataset.day === 'off');
-    await step(p, 1);
+    await relaxed(p);
   });
   await check('offduty: a person waves when asked', async () => {
     await p.evaluate(() => document.querySelector('#offlist li:nth-child(5) button').click());
@@ -1164,7 +1275,7 @@ await part('offduty', { test, day: 'off' }, async (p) => {
         run = (s) => {
           for (let i = 0; i < s * 30; i++) S.update(1 / 30, office.camera.position);
         },
-        a = F.off().find((x) => !x.seat && x.kind !== 'tennis');
+        a = F.off().find((x) => !x.seat && !x.trip && x.kind !== 'tennis');
       F.setParty(false);
       F.send(a, 'desk');
       run(30);
@@ -1179,6 +1290,27 @@ await part('offduty', { test, day: 'off' }, async (p) => {
       return [...out, a.off];
     });
     assert.deepEqual(r, [true, true, false, true, null, true]);
+  });
+  await check('offduty: somebody called while coming back from the street is free for a session again', async () => {
+    const r = await p.evaluate(async () => {
+      const S = office.sim,
+        a = S.fun.off().find((x) => !x.seat && !x.trip && x.kind !== 'tennis'),
+        run = async (s, end = () => false) => {
+          for (let i = 0; i < s * 30 && !end(); i++) {
+            S.update(1 / 30, office.camera.position);
+            if (i % 90 === 0) await new Promise((ok) => setTimeout(ok, 2));
+          }
+        };
+      S.fun.send(a, 'outside');
+      await run(90, () => S.below(a));
+      const down = S.below(a);
+      S.fun.send(a, 'coffee');
+      await run(120, () => a.trip && !S.below(a) && a.p.pos.x < 18);
+      S.fun.send(a, 'desk');
+      await run(1);
+      return [down, S.below(a), a.trip];
+    });
+    assert.deepEqual(r, [true, false, false]);
   });
   await check('offduty: a chat in the meeting room, not about work', async () => {
     const r = await p.evaluate(() => {
@@ -1200,10 +1332,127 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     await p.click('#dayw');
     await step(p, 2);
     assert.equal(await p.locator('#list li').count(), 10);
-    assert.equal(await p.locator('#offlist li').count(), 0);
     await p.click('#dayo');
-    await step(p, 2);
-    assert.equal(await p.locator('#offlist li').count(), 10);
+    await relaxed(p);
+    assert.equal(await p.locator('#list li').count(), 0);
+    const stay = await p.evaluate(() => office.fun.off().length); // people come and go
+    assert.ok(stay >= 8 && stay <= 10, `${stay} people`);
+  });
+});
+await part('outside', { test, day: 'off' }, async (p) => {
+  await check('outside: staff on the ground floor are no agents and in no list', async () => {
+    await p.click('[data-v="ground"]');
+    await step(p, 1);
+    await p.waitForFunction(() => office.staff.people.filter((o) => o.p).length > 1, null, { timeout: 40000 });
+    const r = await p.evaluate(() => ({ in: office.staff.people.some((o) => office.sim.agents.some((a) => a.p === o.p)), list: document.querySelectorAll('#offlist li').length }));
+    assert.deepEqual(r, { in: false, list: 10 });
+  });
+  await check('outside: the two new views show the street and the ground floor', async () => {
+    for (const v of ['outside', 'ground']) {
+      await p.click(`[data-v="${v}"]`);
+      await step(p, 1);
+      assert.ok(await p.evaluate(() => office.camera.position.y < -0.5 && office.room.out.within.visible), v);
+    }
+    await p.click('[data-v="overview"]');
+    await step(p, 1);
+    assert.ok(await p.evaluate(() => office.camera.position.y > 1));
+  });
+  await check('outside: from inside it is drawn only while a window is in the picture, and never with the roof off', async () => {
+    const at = (e, t) =>
+      p.evaluate(([e, t]) => {
+        const f = office;
+        f.look(e, t);
+        Object.assign(f.cam, { az: f.goal.az, po: f.goal.po, d: f.goal.d, sd: undefined });
+        f.cam.t.copy(f.goal.t);
+        f.frame(16);
+        return [f.room.country.group, f.room.view, f.room.out.yard, f.room.out.group].map((o) => o.visible);
+      }, [e, t]);
+    assert.deepEqual(await at([9, 1.65, 4], [9, 1.3, 0]), [true, true, true, false], 'at a window');
+    assert.deepEqual(await at([9, 1.65, 4], [9, 1.3, 9]), [false, false, false, false], 'back to the windows');
+    assert.deepEqual(await at([13, 1.7, 2.5], [8.5, 1.4, 10]), [false, false, false, false], 'towards the kitchen');
+    assert.deepEqual(await at([9, 2.5, 20], [9, 1, 6]), [false, false, true, true], 'low, behind the kitchen wall');
+    assert.deepEqual(await at([10.9, 17.6, -11], [10.9, 0, 5.1]), [false, false, true, true], 'from above');
+  });
+  await check('outside: however you drag and zoom, the camera stays above the office floor, and shows no city through walls', async () => {
+    const bad = await p.evaluate(() => {
+      const f = office,
+        L = [];
+      for (const d of [3, 7, 9, 14, 22])
+        for (const po of [0.3, 1.2, 1.55, 1.72])
+          for (let az = 0; az < 6.2; az += 0.6) {
+            f.goal.t.set(11, 0.2, -4);
+            Object.assign(f.goal, { d, po, az });
+            Object.assign(f.cam, { d, po, az, sd: undefined });
+            f.cam.t.copy(f.goal.t);
+            f.frame(16, true);
+            const c = f.camera.position,
+              inside = c.x > 0 && c.x < 22.9 && c.z < 0 && c.z > -11 && c.y < 3.4;
+            if (c.y < 0.15 || (f.room.country.group.visible && !inside)) L.push([d, po, az, ...c.toArray()]);
+          }
+      return L;
+    });
+    assert.deepEqual(bad, []);
+  });
+  await check('outside: from inside, nothing beside or behind the office is drawn', async () => {
+    const r = await p.evaluate(() => {
+      const f = office;
+      f.look([9, 1.65, 4], [9, 1.3, 0]);
+      Object.assign(f.cam, { az: f.goal.az, po: f.goal.po, d: f.goal.d, sd: undefined });
+      f.cam.t.copy(f.goal.t);
+      f.frame(16);
+      const L = f.room.country.group.children.filter((o) => o.userData.box),
+        seen = L.filter((o) => o.visible);
+      return { some: seen.length > 5, less: seen.length < L.length * 0.7, behind: seen.filter((o) => o.userData.box.max.z < 0).length };
+    });
+    assert.deepEqual(r, { some: true, less: true, behind: 0 });
+  });
+  await check('outside: somebody goes down, out, and comes back; robots and everybody else stay on their floor', async () => {
+    const r = await p.evaluate(() => {
+      const S = office.sim,
+        eye = office.camera.position,
+        a = S.fun.off().find((x) => !x.trip && !x.seat) || S.fun.off().find((x) => !x.trip),
+        out = { down: false, terrace: false, back: false, floating: 0, robot: 0 };
+      S.fun.send(a, 'outside');
+      for (let i = 0; i < 9000 && !out.back; i++) {
+        S.update(1 / 20, eye);
+        const q = a.p.pos;
+        if (q.y < -1) out.down = true;
+        if (q.y < -1 && q.z > 0.6) out.terrace = true;
+        if (out.terrace && q.y > -0.1) out.back = true;
+        if (S.agents.some((x) => x.p.pos.y > -1 && x.p.pos.z > 0.05)) out.floating++;
+        if (S.tray.p.z > -0.05 || (S.coffee && S.coffee.g.pos.z > -0.05)) out.robot++;
+      }
+      return out;
+    });
+    assert.deepEqual(r, { down: true, terrace: true, back: true, floating: 0, robot: 0 });
+  });
+  await check('outside: Surroundings can be switched off and on, and off takes it out of memory', async () => {
+    const count = () => p.evaluate(() => (office.frame(16, true), { full: office.room.country.full, tri: office.room.country.group.children.reduce((n, o) => n + ((o.geometry.index?.count || 0) / 3) * (o.geometry.instanceCount === Infinity ? 1 : o.geometry.instanceCount || 1), 0), staff: office.staff.people.length })),
+      set = (on) =>
+        p.evaluate((v) => {
+          const b = document.querySelector('#pico [name=outside]');
+          if (b.checked !== v) b.click();
+        }, on);
+    const was = await count();
+    // somebody is outside at that moment
+    await p.evaluate(() => {
+      const S = office.sim;
+      S.fun.send(S.fun.off().find((x) => !x.trip), 'outside');
+      for (let i = 0; i < 3000 && !S.agents.some((x) => S.below(x)); i++) S.update(1 / 20, office.camera.position);
+    });
+    await set(false);
+    const off = await count();
+    assert.deepEqual(await p.evaluate(() => [!!office.room.out.yard, office.sim.agents.some((x) => x.trip || office.sim.below(x))]), [false, false], 'nothing and nobody is left outside');
+    assert.ok(!(await shown(p, '[data-v="outside"]')));
+    assert.equal(off.full, false);
+    assert.equal(off.staff, was.staff);
+    assert.ok(was.tri > 0);
+    assert.equal(off.tri, 0);
+    assert.ok(await shown(p, '[data-v="ground"]'), 'the building keeps its ground floor');
+    assert.equal(await p.evaluate(() => office.room.out.yard), null);
+    assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('agent-office.picture'))).outside, false);
+    await set(true);
+    assert.equal((await count()).full, true);
   });
 });
 await part('people', { test, live: true }, async (p) => {

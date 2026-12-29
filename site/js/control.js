@@ -1,5 +1,6 @@
 // Answering and writing to a session from the page. It only works for sessions connected with --control, and only after you opened
 // the link that the office printed at its start: the key in that link stays in this tab. See server/control.mjs.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.key',
   WAIT = 700; // buttons that let something happen can't be hit by a click meant for something else
@@ -77,6 +78,12 @@ export class Control {
     this.saybox();
     this.opening = once ? this.trade(once[1]) : Promise.resolve();
   }
+  /** The demo: its invented office takes any key, and yours is left alone. */
+  async pretend() {
+    await this.opening;
+    this.key = 'demo';
+    this.own = false;
+  }
   /** Some session can be answered from the page, though maybe not from this one. */
   get there() {
     return this.rev !== '|';
@@ -85,7 +92,7 @@ export class Control {
   web(url) {
     if (!this.own || !this.key) return false;
     const no = (e) => this.say_(e || 'The office program isn’t running. Open the office again.');
-    fetch('api/setup/web', { method: 'POST', headers: { 'x-office-key': this.key, 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).then(async (r) => r.ok || no((await r.json()).error), () => no());
+    call('api/setup/web', { method: 'POST', headers: { 'x-office-key': this.key, 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).then(async (r) => r.ok || no((await r.json()).error), () => no());
     return true;
   }
   /** The office's own window comes with a code that works once. */
@@ -110,7 +117,7 @@ export class Control {
   }
   async load() {
     try {
-      const r = await fetch('api/control', { headers: { 'x-office-key': this.key }, cache: 'no-store' });
+      const r = await call('api/control', { headers: { 'x-office-key': this.key }, cache: 'no-store' });
       if (r.status === 401) {
         // the office has started again and made a new key
         this.key = null;
@@ -133,7 +140,7 @@ export class Control {
   }
   async send(what, body) {
     try {
-      const r = await fetch(`api/control/${what}`, {
+      const r = await call(`api/control/${what}`, {
         method: 'POST',
         headers: { 'x-office-key': this.key, 'content-type': 'application/json' },
         body: JSON.stringify(body),

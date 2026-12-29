@@ -11,14 +11,14 @@ No rebuild is needed. Everything is in `site/js`:
 
 - **Pose for a kind of work:** `atDesk()` in `live.js`. The table there maps `kind` to a pose. In a pose, `p.ikT` is 1 to put the hands on the keyboard, `p.typing` moves the fingers, `p.lookT` is how strongly the head follows `p.look`.
 - **Needs you, breaks, leaving:** `raise()`, `pause()`, `goodbye()` in `live.js`.
-- **Demo day and characters:** `ROSTER` and `Sim` in `sim.js`.
+- **The demo's sessions:** `PEOPLE` in `demo.js`. It runs the live office's code, so there's nothing else to change for it.
 - **Standing places:** `PLACES` in `sim.js`, as `[x, y, facing x, facing y]` in plan metres. The spot must be free floor: check with `free(x, -y)` from `nav.js`.
 
 Behaviour is a generator: `yield` waits one frame and gives back the seconds. Free seats and spots in a `finally`, and check `a.leaving` and `a.state` in every loop. Otherwise someone keeps drinking coffee while their agent waits for you.
 
 ## How a character is chosen
 
-`cast` in `cast.js` holds what the user picked, in this browser only: `by` for a project, a kind of helper or a person in the demo, `crew` for the office. `order()` gives the looks for everyone else, in another order each day.
+`cast` in `cast.js` holds what the user picked, in this browser only: `by` for a project, or a kind of helper, `crew` for the office. `order()` gives the looks for everyone else, in another order each day.
 
 `Office.look(a, id)` in `sim.js` gives somebody another look. It loads the character, waits for `can()`, then `wear()` in `people.js` replaces the body while the movement goes on. `lib.trim()` frees looks nobody has.
 
@@ -32,7 +32,7 @@ Behaviour is a generator: `yield` waits one frame and gives back the seconds. Fr
    To build only one body: `node people/people.mjs Female_Adult_01`.
 3. Add a line to the list in `site/js/cast.js`: the name without its folder, a first name nobody has, the group, and what they wear. People in `uniform` only turn up when somebody picks them.
 4. `node tools/faces.mjs` takes the small picture. Look at `tools/out/faces.png`.
-5. For the demo's working day, use the name as `av` in `ROSTER` in `sim.js`. `LIKES` in `fun/fun.js` gives somebody favourite activities.
+5. `LIKES` in `fun/fun.js` gives somebody favourite activities.
 6. `npm test` finds missing and left-over files. Run `node tools/page-size.mjs`.
 
 A hat, glasses or tools are parts with a material of their own. They need `_color` and `_normal` pictures, which `textures.py` makes. Leave out children, weapons and hidden faces.

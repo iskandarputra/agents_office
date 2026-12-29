@@ -98,7 +98,7 @@ const orders = new Map(),
 
 const KEY = 'agent-office.people';
 /** Who a choice belongs to: a project, a kind of helper, or a person of the demo. Only names that are on the page anyway. */
-export const keyOf = (a) => (a.d?.parent ? 'helper:' + a.d.name.replace(/ \d+$/, '') : a.real ? (a.d.id?.startsWith?.('pretend-') ? 'pretend:' : 'project:') + (a.d.key || a.d.project || a.d.name) : 'demo:' + a.name);
+export const keyOf = (a) => (a.d?.parent ? (a.d.id?.startsWith?.('pretend-') ? 'pretend:' : '') + 'helper:' + a.d.name.replace(/ \d+$/, '') : a.real ? (a.d.id?.startsWith?.('pretend-') ? 'pretend:' : 'project:') + (a.d.key || a.d.project || a.d.name) : 'demo:' + a.name);
 /** The demo's choices and the ones for real sessions don't get in each other's way. */
 const world = (k) => /^(demo|pretend):/.exec(k)?.[1] || 'real';
 

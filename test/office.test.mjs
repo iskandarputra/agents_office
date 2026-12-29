@@ -2745,3 +2745,17 @@ test('the terminal: what a tab shows, which two you see, and only looks it knows
     contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   for (const [name, { colours: c }] of Object.entries(THEMES)) for (const k of ['foreground', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack']) assert.ok(contrast(c[k], c.background) >= (k === 'brightBlack' ? 3 : 4.5), `${name} ${k}: ${contrast(c[k], c.background).toFixed(1)}`);
 });
+
+test('the phone gets every file that its page loads', () => {
+  const at = (f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'),
+    known = fs.readFileSync(new URL('../server/remote.mjs', import.meta.url), 'utf8'),
+    seen = new Set(),
+    look = (f) => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      for (const [, x] of at(f).matchAll(/^import [^'"]*['"](\.[^'"]+)['"]/gm)) look(path.posix.join(path.posix.dirname(f), x));
+    };
+  look('js/control.js');
+  assert.ok(seen.has('js/office.js'));
+  for (const f of seen) assert.ok(known.includes(`'/${f}'`), `${f} isn't in the list in remote.mjs`);
+});

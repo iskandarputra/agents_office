@@ -80,6 +80,7 @@ export class Coffee {
     if (i >= 0) return { can: false, text: i || this.now ? `Ordered, number ${i + (this.now ? 2 : 1)} in line` : 'Coffee ordered' };
     if (this.cups.some((c) => c.who === a && c.level > 0.1)) return { can: false, text: 'Has a coffee' };
     if (this.queue.length >= MOST) return { can: false, text: 'The robot has enough orders' };
+    if (a.trip || this.sim.below(a)) return { can: false, text: 'Is outside just now' };
     return { can: !a.leaving && !a.going, text: 'Bring coffee' };
   }
   order(a, by = 'you') {
@@ -97,11 +98,11 @@ export class Coffee {
     this.on = on;
     if (!on) this.queue = [];
   }
-  /** People who could order by themselves: in the demo anyone at a desk, in the live office only people with nothing to do. */
+  /** People who could order by themselves: only those with nothing to do. */
   lazy() {
     const S = this.sim;
     return S.agents.filter(
-      (a) => a.seat && !a.leaving && !a.going && !a.p.mv && !a.q && this.status(a).can && (S.demo ? a.seat.kind === 'desk' && !a.inMeet : a.off ? a.there : a.state === 'rest'),
+      (a) => a.seat && !a.leaving && !a.going && !a.p.mv && this.status(a).can && (a.off ? a.there : a.state === 'rest'),
     );
   }
   // ---- cups
@@ -207,7 +208,7 @@ export class Coffee {
   *serve(c) {
     const o = this.now,
       name = () => o.who.name,
-      gone = () => !this.sim.agents.includes(o.who) || o.who.leaving || o.who.going;
+      gone = () => !this.sim.agents.includes(o.who) || o.who.leaving || o.who.going || o.who.trip;
     c.at = 'kept';
     this.job = `Making a coffee for ${name()}`;
     yield* this.take(c, c.home);
@@ -506,7 +507,7 @@ export class Coffee {
     this.queue = this.queue.filter((o) => S.agents.includes(o.who) && !o.who.leaving && !o.who.going);
     this.battery = clamp(this.battery + dt * (this.charging ? 0.006 : -(0.00012 + 0.00055 * g.v + (this.cup ? 0.00008 : 0))), 0.02, 1);
     if (this.on && (this.next -= dt) < 0) {
-      this.next = S.demo ? U(28, 55) : U(50, 110);
+      this.next = U(50, 110);
       const L = this.lazy();
       if (L.length && this.queue.length < 3) this.order(pick(L), 'them');
     }

@@ -10,7 +10,6 @@ Order matters: each step uses the results of the ones before it.
   denoise   cleans the light maps        under 1 min    site/tex/lm_*.jpg
   room      packs the room               1 min    site/room.json and site/tex/*.webp
   chair     the desk chair               1 min    site/chair.json
-  street    the view outside            10 min    site/tex/city_*.webp
   people    people and movements         2 min    needs people/fetch.sh and "npm install" in people/
 Times are from 4 processor cores without a graphics card.
 """
@@ -31,17 +30,11 @@ STEPS = {
     "denoise": lambda q, hq, hi: [["denoise.py"]],
     "room": lambda q, hq, hi: [["export.py"]],
     "chair": lambda q, hq, hi: [["chair.py"]],
-    "street": lambda q, hq, hi: [
-        ["street.py", "day", "640" if q else "2560"],
-        ["street.py", "dusk", "640" if q else "2560"],
-        ["street.py", "sky", "640" if q else "2560"],
-        ["street_tex.py"],
-    ],
     "people": lambda q, hq, hi: [["people/people.mjs"], ["people/clips.mjs"], ["people/textures.py"]],
 }
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("steps", nargs="+", choices=[*STEPS, "all"], help='steps to run, or "all" for everything except people')
-ap.add_argument("--quick", action="store_true", help="rough light and a small street, to check a change in a few minutes")
+ap.add_argument("--quick", action="store_true", help="rough light, to check a change in a few minutes")
 ap.add_argument("--hq", action="store_true", help="high-quality 64-sample light maps for cleaner shadows")
 ap.add_argument("--4k", dest="hi", action="store_true", help="4096x4096 light maps (uses more GPU memory)")
 a = ap.parse_args()

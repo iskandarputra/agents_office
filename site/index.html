@@ -37,6 +37,7 @@ html,body{height:100%}
 body{margin:0;overflow:hidden;background:#24282a;color:var(--ink);font:15px/1.45 "Instrument Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0;opacity:0;transition:opacity .24s}
 .ready #view{opacity:1}
+.nocity #views [data-v=outside]{display:none}
 .ready.cut #view{opacity:0;transition:opacity .24s}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 :is(button,input,select,summary,a,#view):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -118,7 +119,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #alert:hover{background:var(--press)}
 #alert svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #alert[aria-pressed=true]{background:var(--solid);color:var(--onsolid)}
-body:not(.live) #alert{display:none}
 #costv,#plugv,#pullv{display:flex;justify-content:space-between;align-items:center;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);font-size:13px;color:var(--ink);min-height:44px}
 #costv b{font-weight:400}
 #side :is(#costv,#pullv) span{color:var(--soft)}
@@ -669,7 +669,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #rail svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #rail button:hover{background:var(--well)}
 #rail button[aria-current=true]{background:var(--thumb);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.12)}
-body:not(.live) #rail .islive{display:none}
 /* moving between sections is not opening a window again */
 .set.still{animation:none}
 
@@ -924,13 +923,13 @@ body{--th:min(46vh,520px)}
 #term .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #termsaid{margin:12px 0 0!important;font-weight:550}
 .terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - var(--th) - 10px)}
-@media(max-width:480px){.live #dock #sndq,.live #dock #sndq+.cut{display:none}}
-body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,#plugd),.playing #term{display:none!important}
+@media(max-width:480px){#dock #sndq,#dock #sndq+.cut{display:none}}
+.present :is(#termb,#term,#tasks,#pdo,#plugv,#plugd),.playing #term{display:none!important}
 @media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig,#termsplit,#termgrip{display:none!important}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
 </head>
-<body data-bytes="52570274">
+<body data-bytes="51970274">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button" title="Show the sidebar (B)" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg><span>Agents</span></button>
@@ -1002,7 +1001,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <div id="toast" role="status" popover="manual"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-02</span></div>
 <section id="mach" class="card ui" aria-label="Time, and how busy this computer is" hidden><button id="machb" type="button" aria-expanded="false" aria-controls="machd"><span id="machc" hidden><b id="clockt"></b><small id="clockd"></small></span><span id="machp"></span></button><div id="machd" hidden><dl id="machz" hidden></dl><dl id="machl"></dl><p id="machn"></p></div></section>
 <nav id="dock" class="card ui" aria-label="Views">
-  <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button><button type="button" data-v="cctv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 15.5 5l2.5 6.8-12 3.5zM16.8 8.6l3.2-1 1 2.8-3.2 1M7.5 14.5V19h-4"/></svg>CCTV</button></div>
+  <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="outside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5h16v15M2.500 20h19M4 12.500h16M8 8.700h2M14 8.700h2M9.500 20v-4.500h5V20"/></svg>Outside</button><button type="button" data-v="ground"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h11v4.500a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM15 11h2.500a2.300 2.300 0 0 1 0 4.600H15M7 3.500v2.500M11 3.500v2.500M3 20.500h14"/></svg>Ground floor</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button><button type="button" data-v="cctv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 15.5 5l2.5 6.8-12 3.5zM16.8 8.6l3.2-1 1 2.8-3.2 1M7.5 14.5V19h-4"/></svg>CCTV</button></div>
   <span class="cut"></span>
   <button id="funb" type="button" aria-expanded="false" aria-controls="fun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.800 15.200a6 6 0 1 0-5-5L5 14l5 5zM7.500 11.500l5 5M5.500 16.500 3 21"/><circle cx="19" cy="18.500" r="1.800"/></svg>Off duty</button>
   <button id="sndq" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="yes" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="no" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
@@ -1045,10 +1044,10 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <footer id="termfoot" hidden><span id="termdir"></span><span id="termdoes"></span><button id="termwho" type="button">See who does it</button></footer>
 </section>
 <nav id="rail" aria-label="Settings" hidden>
-  <button id="setupb" class="islive" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5M15 4v5M6.500 9h11v3a5.500 5.500 0 0 1-11 0zM12 17.500V21"/></svg>Set up</button>
+  <button id="setupb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5M15 4v5M6.500 9h11v3a5.500 5.500 0 0 1-11 0zM12 17.500V21"/></svg>Set up</button>
   <button id="yoursb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-9l8-6 8 6v9zM10 20v-5h4v5"/></svg>Office</button>
-  <button id="alertsb" class="islive" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Alerts</button>
-  <button id="plugsb" class="islive" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h3.500a2 2 0 1 1 4 0H16V13a2 2 0 1 1 0 4v3H5z"/></svg>Plugins</button>
+  <button id="alertsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Alerts</button>
+  <button id="plugsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h3.500a2 2 0 1 1 4 0H16V13a2 2 0 1 1 0 4v3H5z"/></svg>Plugins</button>
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
   <button id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11.300v4.700M12 8v.1"/></svg>About</button>
 </nav>
@@ -1099,6 +1098,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <dialog id="setup" class="win set" aria-labelledby="setupt">
   <header class="wh"><h2 id="setupt">Set up</h2><button id="setupx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
+  <p class="note isdemo">This is the demo. Nothing you change here touches your computer.</p>
   <p id="setupno" class="note" hidden></p>
   <div id="setupok">
   <p>Connect the AI tools you use. The office adds itself to their settings, keeps everything else in there, and saves a copy of the old settings first.</p>
@@ -1181,8 +1181,8 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <h3>What shows</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="ypresent">Presenting<small>Hides project names, files and messages everywhere on this page, for a shared screen</small></label>
   <label class="opt"><input type="checkbox" id="yclock">Clock and date<small>Top right. Click it for the time in other cities</small></label>
-  <label class="opt islive"><input type="checkbox" id="ymachine">Show how busy this computer is<small>Processor, memory and graphics card, top right</small></label>
-  <label class="opt islive"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label></div>
+  <label class="opt"><input type="checkbox" id="ymachine">Show how busy this computer is<small>Processor, memory and graphics card, top right</small></label>
+  <label class="opt"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label></div>
   <h3>Terminal</h3>
   <div class="box"><label class="pick">Colours<select id="ytheme"><option value="office">Office</option><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="paper">Paper</option></select></label>
   <label class="pick">Size of the letters<select id="ysize"></select></label></div>
@@ -1237,7 +1237,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <p class="soft islive">It watches and changes nothing, unless you want more: under <b>Settings</b> you can choose to answer questions and write to Claude Code sessions right here.</p>
   <p class="soft isdemo">This is the demo, with invented people. To see your own sessions, <a href="https://github.com/iskandarputra/agents_office">get the office</a> for your computer.</p>
   </div>
-  <footer class="wf"><button id="hellox" class="btn main" type="button">Look around</button><button id="helloa" class="btn islive" type="button">Alert me when one needs me</button></footer>
+  <footer class="wf"><button id="hellox" class="btn main" type="button">Look around</button><button id="helloa" class="btn" type="button">Alert me when one needs me</button></footer>
 </dialog>
 <dialog id="arcd" class="win" aria-labelledby="arct">
   <header class="wh"><h2 id="arct">Bean Drop</h2><button id="arcx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
@@ -1269,7 +1269,8 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
     <div class="box"><label class="opt"><input type="checkbox" name="tags">Floating names<small>Off: names show only on hover or when someone needs you (H)</small></label>
     <label class="opt"><input type="checkbox" name="ambience">Office sounds<small>Typing, coffee machine, rain and lift when sound is on</small></label>
     <label class="opt"><input type="checkbox" name="realtime">Match local time<small>Sunlight and indoor lamps follow your real clock</small></label>
-    <label class="opt"><input type="checkbox" name="director">Smart director<small>Gently switches between active agents and anyone needing you</small></label></div>
+    <label class="opt"><input type="checkbox" name="director">Smart director<small>Gently switches between active agents and anyone needing you</small></label>
+    <label class="opt"><input type="checkbox" name="outside">Surroundings<small>The city, the street and the terrace around the building. Off: only the building and the sky, which saves memory and graphics</small></label></div>
     <h3>Effects</h3>
     <p class="soft">These need Full. Automatic starts with Full and steps down if your computer is slow.</p>
     <div class="box"><label class="opt"><input type="checkbox" name="shafts">Light shafts<small>Sunlight you can see in the air</small></label>
@@ -1295,7 +1296,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <header class="wh"><h2 id="infot">About</h2><button id="infox" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
   <div id="infoh"><img src="icon.svg" alt="" width="44" height="44"><div><b>Agent office</b><span id="infov"></span><small>Made by <a href="https://github.com/iskandarputra" target="_blank" rel="noopener">Iskandar Putra</a>. <a href="https://github.com/iskandarputra/agents_office" target="_blank" rel="noopener">Project page</a></small></div></div>
-  <div id="updbox" class="box islive" hidden>
+  <div id="updbox" class="box" hidden>
     <div class="opt" id="updtop"><b id="updt"></b><small id="updn" role="status"></small><button id="updk" type="button">Check now</button></div>
     <div id="updre" hidden><p id="updrt"></p><div class="acts"><button id="updrb" class="btn main" type="button">Restart the office</button></div></div>
     <div id="updnew" hidden><ul id="updl"></ul>
@@ -1323,6 +1324,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
     <li>People and their movements: Microsoft Rocketbox Avatar Library, &copy; Microsoft Corporation, MIT License. Resized, recompressed and re-timed.</li>
     <li>Glam Velvet Sofa: &copy; 2021 Wayfair, LLC, CC BY 4.0. Diffuse Transmission Plant: &copy; 2024 Darmstadt Graphics Group GmbH, CC BY 4.0. Sheen Chair: Wayfair, LLC, CC0. All from Khronos glTF Sample Assets, recoloured and simplified here.</li>
     <li>Coffee robot: shape and joints of Apollo, &copy; Apptronik, Apache License 2.0 (<a href="LICENSE-apollo.txt">licence</a>), from MuJoCo Menagerie. Simplified and recoloured, with new hands. Its movement is made for this office. Apptronik has nothing to do with this office.</li>
+    <li>Trees outside: built after Anime Meadow, &copy; 2026 Andrew DiZenzo, MIT License (<a href="LICENSE-anime-meadow.txt">licence</a>). Written again for this office.</li>
     <li>Lettering: Instrument Sans, &copy; 2022 The Instrument Sans Project Authors, SIL Open Font License 1.1.</li>
     <li>Rendering: three.js, &copy; three.js authors, MIT License. Light computed with Blender Cycles.</li>
     <li>Terminal: xterm.js and its add-ons, &copy; The xterm.js authors, MIT License. Letters: Meslo LG, &copy; Andr&eacute; Berg, Apache 2.0, with symbols by Nerd Fonts, &copy; Ryan L McIntyre, MIT License. On Windows also node-pty, &copy; Microsoft Corporation and others, MIT License.</li>
