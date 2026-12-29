@@ -1,5 +1,6 @@
 // The room: baked meshes, glass, view outside, live screens and pictures.
 import * as THREE from 'three';
+import { RAIN } from './rain.js';
 import { entrance } from './entrance.js';
 import { U, getJSON, unb64, tex, geom, patch, Probes, cube6 } from './core.js';
 
@@ -213,35 +214,31 @@ export async function loadRoom(scene, onBytes, base = '') {
   view.frustumCulled = false;
   scene.add(view);
 
-  // glass partitions: reflection only, stronger at a grazing angle, with a faint manifestation band and optional window rain
+  // glass partitions: reflection only, stronger at a grazing angle, with a faint manifestation band and rain on the windows (rain.js)
   const gm = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { env: { value: null }, band: { value: 1 }, rain: { value: 0 }, time: { value: 0 }, uEnvPos: U.uEnvPos, uBoxMin: U.uBoxMin, uBoxMax: U.uBoxMax },
+    uniforms: { env: { value: null }, band: { value: 1 }, uEnvPos: U.uEnvPos, uBoxMin: U.uBoxMin, uBoxMax: U.uBoxMax },
     vertexShader:
       'varying vec3 w,n; varying vec2 u; void main(){ u=uv; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; n=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }',
-    fragmentShader: `varying vec3 w,n; varying vec2 u; uniform samplerCube env; uniform float band,rain,time; uniform vec3 uEnvPos,uBoxMin,uBoxMax;
-      float rh(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+34.5); return fract(p.x*p.y); }
-      float drops(vec2 p, float t){
-        vec2 g=vec2(115.,16.), q=p*g; float id=floor(q.x), s=rh(vec2(id,7.3));
-        float y=q.y+t*(1.4+s*1.6)+s*19., cy=floor(y), f=fract(y);
-        float x=(fract(q.x)-.5)+sin(y*1.7+s*6.28)*.16;
-        float drop=smoothstep(.19,.03,length(vec2(x,(f-.22)*3.8)));
-        float trail=smoothstep(.09,.01,abs(x))*smoothstep(.22,.82,f)*smoothstep(.98,.55,f)*.45;
-        return (drop+trail)*step(.38,rh(vec2(id,cy)));
-      }
+    fragmentShader: `varying vec3 w,n; varying vec2 u; uniform samplerCube env; uniform float band; uniform vec3 uEnvPos,uBoxMin,uBoxMax;
       void main(){ vec3 v=normalize(w-cameraPosition), N=normalize(n); float c=abs(dot(v,N)); vec3 r=reflect(v,N);
         vec3 s=mix(vec3(1e-4),r,step(1e-4,abs(r))), f=max((uBoxMax-w)/s,(uBoxMin-w)/s); vec3 b=w+r*min(min(f.x,f.y),f.z)-uEnvPos;
         float F=.05+.95*pow(1.-c,5.); vec3 e=textureCube(env,b).rgb;
         float bd=band*smoothstep(.0,.004,u.y-.345)*smoothstep(.0,.004,.40-u.y)*step(.35,fract(u.x*60.));
-        float rn=rain>0.01?rain*(drops(u,time)+drops(u*1.7+vec2(.37,.19),time*.75)*.65):0.;
-        float al=clamp(F+.025+bd*.32+rn*.22,0.,1.); gl_FragColor=vec4((e*F+vec3(.75)*bd*.2+vec3(.88,.93,1.)*rn*.26)/max(al,.001),al); }`,
+        float al=clamp(F+.025+bd*.32,0.,1.); vec3 g=e*F+vec3(.75)*bd*.2;
+        #ifdef RAIN
+        if(rain>.01&&cameraPosition.z<w.z){ vec4 k=wet(w,v); k.a*=rain; g+=k.rgb*k.a*(1.-al); al=1.-(1.-al)*(1.-k.a); }
+        #endif
+        gl_FragColor=vec4(g/max(al,.001),al); }`,
   });
   const clear = gm.clone();
-  clear.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 } };
+  clear.uniforms = { ...gm.uniforms, band: { value: 0 } };
   const facade = gm.clone();
-  facade.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 }, time: { value: 0 } };
+  facade.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 }, time: { value: 0 }, dayT: { value: cityD }, duskT: { value: cityN }, skyT: { value: citySky }, day: view.material.uniforms.day, cloud: view.material.uniforms.cloud, from: { value: view.position } };
+  facade.defines = { RAIN: 1 };
+  facade.fragmentShader = facade.fragmentShader.replace('void main(){', `${RAIN}\n      void main(){`);
   const panes = [];
   const pane = (p, s, rz, band, mat) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s[0], s[1]), mat || (band ? gm : clear));
