@@ -34,7 +34,7 @@ const VALUE = [
     '--key',
   ],
   known = {
-    app: ['--port', '--no-window'],
+    app: ['--port', '--no-window', '--background'],
     start: ['--port'],
     stop: ['--port'],
     connect: ['--dir', '--account', '--detail', '--no-usage', '--control'],
@@ -99,6 +99,8 @@ const make = async (quit) => {
     setup: S,
     quit,
     terminal: () => config().terminal !== false,
+    tray: () => config().tray !== false && !has('--no-window'),
+    pluginDir: path.join(dataDir(), 'plugins'),
     updates: { version: JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, kind: packed()?.kind || null, on: () => config().updates !== false },
     window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
@@ -140,6 +142,7 @@ async function app() {
     const url = `http://127.0.0.1:${port}/${hash}`;
     return !has('--no-window') && openWindow(url);
   };
+  if (has('--background') && (await there(port)) === 'office') return; // started with the computer, and somebody was faster
   if ((await there(port)) === 'office') {
     // the page's key is only in the running program, which gives it to nobody. So for a window that can do more than watch, start afresh
     const r = await leave(port);
@@ -169,6 +172,7 @@ async function app() {
         // an unreadable settings file: Set up says so
       }
   }
+  if (has('--background')) return; // it says nothing: what a program prints at the start can end up in a file, and the link has the key
   if (await show(`#open=${o.control.once()}`)) console.log(`The office is open at http://127.0.0.1:${port}\nLeave this running. Press Ctrl+C to close the office.`);
   else console.log(`The office is running. Open it in a browser with this link:\n  ${mine(port, o)}\n${SECRET}\nPress Ctrl+C to close the office.`);
 }

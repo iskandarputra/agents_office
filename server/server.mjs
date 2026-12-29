@@ -19,6 +19,9 @@ import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
 import { Updates } from './update.mjs';
 import { Phone } from './phone.mjs';
+import { Remote } from './remote.mjs';
+import { Tray, line } from './tray.mjs';
+import { plugin, plugins, frame } from './plugins.mjs';
 import { frames, readEvents } from './replay.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
@@ -60,6 +63,9 @@ export function createOffice({
   tasksFile = null,
   computers = () => [], // others that may report here: { name, token }
   phone = () => null,
+  remote: remoteSet = {}, // for tests: { find }
+  tray: icon = null, // whether there should be an icon near the clock
+  pluginDir = null,
   github = {},
   updates = {}, // { version, kind, on }, see update.mjs. Without a version it never asks
   setup = null, // setup.mjs, when the page may set things up
@@ -334,6 +340,21 @@ export function createOffice({
     if (what === 'night') return tasks.night(j.off ? null : j);
     return null;
   };
+  const remote = new Remote({
+    control,
+    agents: () => state.snapshot(),
+    say: async (session, text) => {
+      const x = await withSession('say', { session, text });
+      return typeof x === 'string' ? x : x.error;
+    },
+    ...remoteSet,
+  });
+  const tray = icon && openAgain && quit ? new Tray({ open: () => openAgain(control.once()), quit }) : null,
+    showTray = () => {
+      if (!tray) return;
+      icon() ? tray.start() : tray.stop();
+      tray.tell(line(state.snapshot(), terminals.running));
+    };
   const withSession = async (what, j) => {
     if (j.task) {
       const t = tasks.all.get(j.task);
@@ -460,6 +481,10 @@ export function createOffice({
           await fresh.check(true);
           return send(r, 200, fresh.report());
         }
+        if (what === 'setup/remote') {
+          const x = j?.on === false ? (remote.off(), {}) : await remote.on(j?.ip);
+          return send(r, x.error ? 409 : 200, { ...x, remote: remote.view() });
+        }
         if (!setup) return send(r, 404, { error: 'Not found' });
         if (what === 'setup/quit') {
           if (!quit) return send(r, 409, { error: 'Close it where you started it.' });
@@ -468,6 +493,7 @@ export function createOffice({
         }
         try {
           const got = await setup.change(what.slice(6), j && typeof j === 'object' ? j : {});
+          showTray();
           return send(r, 200, { ...(await setup.view()), got });
         } catch (e) {
           return send(r, 409, { error: e.message });
@@ -566,7 +592,18 @@ export function createOffice({
       if (!setup) return send(r, 404, { error: 'Not found' });
       // only for the user's own window: a computer that reports here through a tunnel can open the page too
       if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
-      return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url, terminals: terminals.running }), (e) => send(r, 500, { error: e.message }));
+      return setup.view().then((x) => send(r, 200, { ...x, remote: remote.view(), hasTray: !!tray, quit: !!quit, litellm: !!litellm?.url, terminals: terminals.running }), (e) => send(r, 500, { error: e.message }));
+    }
+    if (url.pathname === '/api/plugins') {
+      if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
+      return send(r, 200, { folder: pluginDir || '', list: plugins(pluginDir).map(({ code, ...x }) => x) });
+    }
+    if (url.pathname === '/plugin') {
+      const p = plugin(pluginDir, url.searchParams.get('id'));
+      if (!p || p.mark !== url.searchParams.get('mark')) return send(r, 404, 'Not found', 'text/plain');
+      const x = frame(p);
+      r.writeHead(200, { 'content-type': TYPE['.html'], 'cache-control': 'no-store', 'x-dns-prefetch-control': 'off', 'content-security-policy': x.policy });
+      return r.end(x.html);
     }
     if (url.pathname === '/api/update') return send(r, 200, fresh.report());
     if (url.pathname === '/api/machine') return machine.report().then((x) => send(r, 200, x));
@@ -627,7 +664,10 @@ export function createOffice({
     pocket.look(state.snapshot());
   }, 15e3);
   tick.unref();
-  const steady = setInterval(() => tasks.look().catch(() => {}), 2000);
+  const steady = setInterval(() => {
+    tasks.look().catch(() => {});
+    if (tray?.on) tray.tell(line(state.snapshot(), terminals.running));
+  }, 2000);
   steady.unref();
   let look = null; // for costs: once a minute it sees whether it's time to ask
   return {
@@ -641,6 +681,8 @@ export function createOffice({
     costs,
     pulls,
     phone: pocket,
+    remote,
+    tray,
     take,
     listen: (port) =>
       new Promise((a, b) => {
@@ -649,6 +691,7 @@ export function createOffice({
           server.off('error', b);
           pocket.look(state.snapshot()); // what already waits isn't news, everything after this is
           fresh.start();
+          showTray();
           if (costs.read) {
             if (costs.at === null || Date.now() - costs.at > 10 * 60e3) costs.check();
             look = setInterval(() => costs.tick(), 60e3);
@@ -666,6 +709,8 @@ export function createOffice({
         work.end();
         fresh.end();
         terminals.end();
+        remote.off();
+        tray?.stop();
         for (const c of clients) c.end();
         server.close(a);
         server.closeAllConnections?.();

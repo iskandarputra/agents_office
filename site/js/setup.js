@@ -1,5 +1,6 @@
 // Set up: connect the AI tools on this computer and switch on what you want, without any command. The server does it
 // (server/setup.mjs). Everything it can change is also a command, see docs/SETTINGS.md.
+import { picture } from './qr.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -38,6 +39,10 @@ export class Setup {
     flag('sdetail', 'detail');
     $('sterm').onchange = (e) => this.send('terminal', { on: e.target.checked }, e.target.checked ? 'Terminals are on.' : 'No new terminals. Those that are open go on.');
     $('sphone').onchange = (e) => this.send('phone', { on: e.target.checked });
+    $('sauto').onchange = (e) => this.send('autostart', { on: e.target.checked }, e.target.checked ? 'The office starts when you sign in, without a window.' : 'It doesn’t start by itself any more.');
+    $('stray').onchange = (e) => this.send('tray', { on: e.target.checked });
+    $('sremote').onchange = (e) => this.remote(e.target.checked);
+    $('sremoten').onclick = () => this.remote(true);
     $('sphonet').onclick = () => this.send('phone-test', {}, 'Sent. Look at your phone.');
     $('sphonec').onclick = async () => {
       try {
@@ -90,7 +95,17 @@ export class Setup {
       return 'The office program isn’t running. Open the office again.';
     }
   }
+  /** The page for a phone. The code shows once and is good for five minutes. */
+  async remote(on) {
+    clearInterval(this.pairing);
+    const r = await this.send('remote', { on });
+    if (!r) return;
+    $('sremoteq').replaceChildren(...(r.url ? [picture(r.url)] : []));
+    this.draw();
+    if (r.url) this.pairing = setInterval(() => ($('setup').open ? this.load().then(() => this.draw()) : clearInterval(this.pairing)), 2000);
+  }
   async show() {
+    $('sremoteq').replaceChildren();
     $('spcs').replaceChildren();
     this.said('');
     const no = await this.load();
@@ -120,7 +135,7 @@ export class Setup {
     } catch {
       this.said("That didn't work. Is the office program still running?");
     }
-    if (j?.tools) this.now = { ...this.now, ...j };
+    if (j?.tools || j?.remote) this.now = { ...this.now, ...j };
     this.draw();
     return j && (j.got || j);
   }
@@ -147,6 +162,16 @@ export class Setup {
     $('susage').checked = claude.usage;
     $('sdetail').checked = claude.detail;
     $('sterm').checked = s.terminal;
+    $('sauto').checked = !!s.autostart?.on;
+    $('sauto').disabled = !!s.autostart?.no;
+    $('sauton').textContent = s.autostart?.no || 'Without a window, so that no session is missed';
+    $('strayl').hidden = !s.hasTray;
+    $('stray').checked = s.tray;
+    const m = s.remote || {};
+    $('sremote').checked = m.on;
+    $('sremoteo').hidden = !m.on;
+    if (!m.on || m.paired) $('sremoteq').replaceChildren();
+    $('sremotes').textContent = m.paired ? 'Your phone is connected. For another one, show a new code.' : $('sremoteq').firstChild ? 'Scan this with the camera of your phone. The code works once, for 5 minutes.' : `Switched on at ${m.at}.`;
     $('sphone').checked = !!s.phone;
     $('sphoneo').hidden = !s.phone;
     if (s.phone) $('sphoneu').textContent = s.phone.url;

@@ -154,6 +154,15 @@ Open that link. When somebody waves, click them: you see the whole command, file
 - It can't type into a session while it works, or allow something for good. Only a session that runs in the office's terminal can be stopped from here.
 - Run `connect` without `--control` to take it back.
 
+## From your phone
+
+**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn.
+
+- Off until you switch it on, and off again when you quit the office, or after 12 hours. The code works for one phone, once, for 5 minutes.
+- Your phone has to be in the same network as the computer. Its browser warns once about the certificate, because the office makes it itself.
+- **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
+- If your phone can't reach the computer, its firewall may block port 4318.
+
 ## Terminal
 
 Click **Terminal** at the bottom of the page. Choose a folder (click through them, search by name, or type a path), then one of your AI tools or just a shell. You can have up to 12, each on its own tab.
@@ -163,6 +172,19 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.
 - Linux and macOS have what it needs. On Windows it comes with the installed app.
+
+## Always there
+
+- **Start with the computer:** **Settings**, **Set up**. The office then starts without a window, so no session is missed.
+- **Icon near the clock:** how many sessions need you, a way back to the window, and Quit. It's in the installed apps, and on Linux with GNOME or KDE where `gjs` is installed.
+
+## Speak instead of typing
+
+**Settings**, **Office**, **Speak instead of typing** puts a microphone beside the text fields. What you say goes into the field, and you send it yourself. Chrome can do this on your computer once you let it get what it needs. Otherwise your browser sends what you say to its maker, Google or Microsoft, and the switch says so.
+
+## Plugins
+
+**Settings**, **Plugins**: small views that other people wrote, or you. A plugin sees the names of your sessions and what they're doing. It can't answer them, read files or go online, and each version needs your yes. How to write one: [docs/PLUGINS.md](docs/PLUGINS.md).
 
 ## Walk around
 

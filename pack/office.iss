@@ -26,6 +26,10 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Name: "{userprograms}\Agent Office"; Filename: "{app}\Agent Office.exe"
 Name: "{userdesktop}\Agent Office"; Filename: "{app}\Agent Office.exe"
 
+[Registry]
+; the entry for starting with Windows is made by the office itself, and goes with it
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "AgentOffice"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
 Filename: "{app}\Agent Office.exe"; Description: "Open Agent Office"; Flags: nowait postinstall skipifsilent
 

@@ -110,6 +110,7 @@ if (kind === 'mac') {
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
   fs.copyFileSync(path.join(here, 'start.sh'), path.join(app, 'Contents', 'MacOS', 'agent-office'));
   fs.chmodSync(path.join(app, 'Contents', 'MacOS', 'agent-office'), 0o755);
+  run('swiftc', ['-O', '-swift-version', '5', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13.5`, path.join(here, 'Tray.swift'), '-o', path.join(res, 'tray')]);
   // an .icns is a list of pictures; one of 512 pixels is enough
   const head = Buffer.alloc(16);
   head.write('icns', 0);
@@ -162,7 +163,7 @@ if (kind === 'win') {
   head.writeUInt32LE(22, 18);
   put(path.join(stage, 'icon.ico'), Buffer.concat([head, small]));
   const net = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-  run(net, ['/nologo', '/target:winexe', '/optimize', `/win32icon:${path.join(stage, 'icon.ico')}`, '/r:System.Windows.Forms.dll', `/out:${path.join(stage, 'Agent Office.exe')}`, path.join(here, 'Start.cs')]);
+  run(net, ['/nologo', '/target:winexe', '/optimize', `/win32icon:${path.join(stage, 'icon.ico')}`, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/out:${path.join(stage, 'Agent Office.exe')}`, path.join(here, 'Start.cs')]);
   run(process.env.ISCC || 'iscc', [`/DVersion=${version}`, `/DStage=${stage}`, `/DOut=${dist}`, path.join(here, 'office.iss')]);
 }
 for (const f of fs.readdirSync(dist)) if (/\.(deb|AppImage|dmg|exe)$/.test(f)) console.log(f, `${Math.round(fs.statSync(path.join(dist, f)).size / 1e6)} MB`);

@@ -10,21 +10,22 @@ const same = (a, b) => {
 };
 export const LIMIT = { ask: 1e6, say: 20000, asks: 200, waits: 200 };
 export const NOT_NOW = 'This session can’t take a message right now. Try again when it has finished its turn.';
-export class Control {
-  /** cleared(agent): a question is gone. told(session): a message was handed to it. changed(): what the page shows is different. */
-  constructor({ cleared = () => {}, told = () => {}, changed = () => {} } = {}) {
+/** A key that is only in memory, and how one window gets it. */
+export class Key {
+  constructor() {
+    this.renew();
+  }
+  /** From now on nobody has it. */
+  renew() {
     this.key = crypto.randomBytes(24).toString('hex');
     this.code = null;
-    this.asks = new Map();
-    this.waits = new Map();
-    Object.assign(this, { cleared, told, changed });
   }
   ok(k) {
     return !!k && same(k, this.key);
   }
   /** For opening a window: a command line can be seen by other programs, so it carries a code that works once and not for long. */
-  once(now = Date.now()) {
-    this.code = { c: crypto.randomBytes(24).toString('hex'), until: now + 60e3, used: false };
+  once(now = Date.now(), ms = 60e3) {
+    this.code = { c: crypto.randomBytes(24).toString('hex'), until: now + ms, used: false };
     return this.code.c;
   }
   /** The key for the first who brings the code. If somebody brings it again, one of the two wasn't your window: nobody keeps the key. */
@@ -32,12 +33,20 @@ export class Control {
     const o = this.code;
     if (!o || !same(c, o.c)) return null;
     if (o.used) {
-      this.key = crypto.randomBytes(24).toString('hex');
-      this.code = null;
+      this.renew();
       return null;
     }
     o.used = true;
     return now < o.until ? this.key : null;
+  }
+}
+export class Control extends Key {
+  /** cleared(agent): a question is gone. told(session): a message was handed to it. changed(): what the page shows is different. */
+  constructor({ cleared = () => {}, told = () => {}, changed = () => {} } = {}) {
+    super();
+    this.asks = new Map();
+    this.waits = new Map();
+    Object.assign(this, { cleared, told, changed });
   }
   /** A session's hook asks. reply(decision) answers it. Returns what to call when the hook goes away, or null. */
   ask(x, reply) {

@@ -29,6 +29,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
 - `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
+- `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
+- `server/plugins.mjs`, `site/plugin/` and `site/js/plugins.js` have plugins, see `docs/PLUGINS.md`.
 - `server/update.mjs` looks for a newer version, `site/js/update.js` shows it.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
@@ -56,7 +58,11 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
-- Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. The look for a new version goes to GitHub too: it adds nothing about the user, installs nothing, and can be switched off. Another computer comes in through a tunnel, with a key that is good for events only.
+- Listen on 127.0.0.1 only. The one exception is the phone page, on one address of the user's own network, encrypted, off at every start, and switched on only with the page's key. It answers questions and takes messages. Never give it terminals, files, conversations or settings.
+- A plugin gets what the room shows, through `view()` in `site/js/plugins.js`, and returns text. Never give it a page, a connection, ids, questions or the key. The yes to one exact version stays in the browser, never in a file.
+- Speech goes into a text field and is never sent by itself. Say on screen when it leaves the computer.
+- Never print the page's key in `app --background`: the output can end up in a log.
+- Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. The look for a new version goes to GitHub too: it adds nothing about the user, installs nothing, and can be switched off. Another computer comes in through a tunnel, with a key that is good for events only.
 - Panels over the room are the same frosted glass, windows are solid: use the variables at the top of the styles. A window is `dialog.win` with `.wh` (title, close), `.wb` (scrolls) and `.wf` (what you can do). Rows that belong together go in a `.box`. A setting goes into a section of Settings (`site/js/windows.js`), not into a new window. Colour is for states and for what needs the user, not for decoration.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
 - A replay shows saved events only, always says it's a replay, and ends when a real session starts or needs the user. While presenting, `Mask` in `yours.js` takes names out of the feed: anything new that shows a project must take its data from there or be hidden by `.present`.
@@ -97,6 +103,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `docs/OFF-DUTY.md`: what people do when no session needs them, and how to add to it (skill: `off-duty`)
 - `docs/ROBOTS.md`: the robots, the coffee service, roles, and how to connect real robots (skill: `robots-and-roles`)
 - `docs/APPS.md`: the installers, and how to release
+- `docs/PLUGINS.md`: how to write a plugin
 - `docs/EVENTS.md`: the event format, for anything that feeds the office
 - `docs/USAGE.md`: limits, tokens, LiteLLM
 - `docs/PICTURE.md`: every picture effect, where it is and what it can't do (skill: `change-picture`)
