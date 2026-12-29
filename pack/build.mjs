@@ -118,7 +118,17 @@ if (kind === 'mac') {
   );
   run('codesign', ['--force', '--deep', '--sign', '-', app]);
   fs.symlinkSync('/Applications', path.join(stage, 'Applications'));
-  run('hdiutil', ['create', '-volname', 'Agent Office', '-srcfolder', stage, '-ov', '-format', 'ULMO', path.join(dist, `agent-office-${version}-mac-${process.arch === 'arm64' ? 'apple' : 'intel'}.dmg`)]);
+  const dmg = () =>
+    run('hdiutil', ['create', '-volname', 'Agent Office', '-srcfolder', stage, '-ov', '-format', 'ULMO', path.join(dist, `agent-office-${version}-mac-${process.arch === 'arm64' ? 'apple' : 'intel'}.dmg`)]);
+  // macOS sometimes still looks through the new files and says "Resource busy"
+  for (let i = 1; ; i++)
+    try {
+      dmg();
+      break;
+    } catch (e) {
+      if (i > 4) throw e;
+      execFileSync('sleep', ['5']);
+    }
 }
 if (kind === 'win') {
   office(stage);

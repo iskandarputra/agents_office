@@ -28,6 +28,8 @@ import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
   fx = (n) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', n), 'utf8'));
+// Windows has no such rights on a file: there the folder of the user is private
+const onlyMine = (f) => process.platform === 'win32' || assert.equal(fs.statSync(f).mode & 0o077, 0);
 const E = (type, x = {}) => clean({ type, agent: 's', ts: x.ts ?? Date.now(), project: 'shop', ...x }, Date.now() + 1e9),
   play = (l, s = new State()) => {
     l.forEach((e) => s.feed(e));
@@ -226,7 +228,7 @@ test('server: only this computer, only with the token, only its own pages', asyn
   }
   const again = createOffice({ token: 'tok', log: path.join(d, 'l.jsonl') });
   assert.equal(again.state.snapshot()[0].name, 'A');
-  assert.equal(fs.statSync(path.join(d, 'l.jsonl')).mode & 0o077, 0);
+  onlyMine(path.join(d, 'l.jsonl'));
 });
 test('connect and disconnect leave other settings as they were', () => {
   const d = tmp(),
@@ -487,7 +489,7 @@ test('usage: periods, old counts and a restart', () => {
       [1, 3, 'shop', 3],
     );
   }
-  assert.equal(fs.statSync(file).mode & 0o077, 0);
+  onlyMine(file);
 });
 // two in the afternoon yesterday, so that no test runs across midnight
 const noon = () => new Date(Date.now() - 24 * 3600e3).setHours(14, 0, 0, 0),
@@ -563,7 +565,7 @@ test('work: a restart adds nothing twice, and nothing private is kept', () => {
   assert.deepEqual(total(createOffice({ ...f, log: null })), [9, 1], 'saved');
   const kept = fs.readFileSync(f.workFile, 'utf8');
   assert.ok(!kept.includes('TOPSECRET'));
-  assert.equal(fs.statSync(f.workFile).mode & 0o077, 0);
+  onlyMine(f.workFile);
 });
 test('work: tokens stay apart by how they are paid, and unknown time is missing, not 0', () => {
   const o = createOffice({ token: 't' }),
@@ -1100,8 +1102,8 @@ test('answers: the hook never holds up a program, a helper or a closed terminal'
     fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
     const h = hookRun([ANSWER, 'ask', '--data', d], s);
     await until(() => o.control.asks.size);
-    h.c.kill('SIGTERM'); // answered in the terminal
-    assert.deepEqual(await h.done, { code: 0, out: '', err: '' });
+    h.c.kill('SIGTERM'); // answered in the terminal. Windows ends a program without asking it
+    assert.deepEqual(await h.done, { code: process.platform === 'win32' ? null : 0, out: '', err: '' });
     await until(() => !o.control.asks.size);
   } finally {
     await o.close();
