@@ -25,7 +25,7 @@ Desk monitors display live project status and activity telemetry, the wall Opera
 
 ## The rooms
 
-Start from the roofless **Overview** cutaway to see the entire floorplan at once, then drag, scroll-zoom, or jump to any space from the bottom dock: **Desks**, **Meeting** room, **Kitchen** (with espresso bar and table tennis), **Lounge** (sofas and Bean Drop arcade), **Board** (live Operations wall, blinking 42U server rack, and world-clock bar), **Lobby** (elevator, RFID door reader, and custom brand wall), **Lab** (electronics workbench, oscilloscope, probe station, and fume hood), **Robots** (live fleet telemetry screen and humanoid coffee robot), and **CCTV** (`CAM-01 · FL-04` overhead floor feed).
+Start from the roofless **Overview** cutaway to see the entire floorplan at once, then drag, scroll-zoom, or jump to any space from the bottom dock: **Desks**, **Meeting** room, **Kitchen** (with espresso bar and table tennis), **Lounge** (sofas and Bean Drop arcade), **Board** (live Operations wall, blinking 42U server rack, and world-clock bar), **Lobby** (elevator, RFID door reader, and custom brand wall), **Lab** (electronics workbench, oscilloscope, probe station, and fume hood), **Robots** (live fleet telemetry screen and humanoid coffee robot), and **CCTV** (`CAM-01 · FL-02` overhead floor feed).
 
 ## Work from the office
 

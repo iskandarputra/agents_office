@@ -23,7 +23,7 @@ for m, rng in (("day", 3.2), ("dusk", 1.15)):
     a = a.reshape(h, w, 4)[::-1, :, :3].copy()
     print("##", m, w, h, np.percentile(a, [1, 25, 50, 75, 99]).round(3))
     y = (np.arange(h)[:, None] / h - 0.5) * np.pi / 2  # simple aerial haze: strongest at the horizon
-    hz = np.exp(-((np.abs(y) / 0.10) ** 1.3))[..., None] * (0.26 if m == "day" else 0.30)
+    hz = np.exp(-((np.abs(y) / 0.10) ** 1.3))[..., None] * (0.12 if m == "day" else 0.18)  # a park: clear air
     sky = a[int(h * 0.30) : int(h * 0.36)].mean((0, 1))
     a = a * (1 - hz) + sky * hz * (1.05 if m == "day" else 1.3)
     if m == "day":

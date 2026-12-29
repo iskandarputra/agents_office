@@ -1,10 +1,10 @@
-// Rain on the windows. A drop is a small lens: it shows the street outside upside down, bright at the bottom and dark at its rim.
+// Rain on the windows. A drop is a small lens: it shows the view outside upside down, bright at the bottom and dark at its rim.
 // Most drops sit still and grow as rain lands on them, then go. Now and then one runs down in fits and starts: it leaves a thin
 // line of water that breaks into small beads, and it takes the drops in its way with it, so its track stays clear for a while.
 // Everything is measured in metres on the glass, so drops have their true size from near and far. From far, drops smaller than
 // a pixel still darken and mottle the glass a little, the way a rainy window looks from across a room.
 // fine: 1 at Full with "Drops on the windows" on. Below that the drops are shaded from the wet glass around them, which saves
-// a second look at the street, and running drops don't take the beads with them.
+// a second look outside, and running drops don't take the beads with them.
 export const RAIN = `
       uniform float rain,time,day,cloud,fine; uniform sampler2D dayT,duskT,skyT; uniform vec3 from;
       float rh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -62,7 +62,7 @@ export const RAIN = `
         float film=(.1+.2*rn2(p*vec2(2.1,1.3))+.08*rn2(p*9.))*mix(1.,.8,smoothstep(.2,2.6,p.y))*(1.-track);
         vec3 c=street(w,normalize(v+vec3(rn2(p*60.)-.5,rn2(p*60.+9.)-.5,0.)*.025),2.6)*.97+vec3(.012,.014,.016);
         // drops too small to see: darker on the whole, in patches
-        // a speck about two pixels wide: some bend the bright sky towards you, some the dark street
+        // a speck about two pixels wide: some bend the bright sky towards you, some the dark ground
         float lp=log2(px*2.5), l0=floor(lp), c0=exp2(l0), sp=mix(rn2(p/c0),rn2(p/c0*.5+19.),lp-l0);
         hid*=(1.-track)*(.55+.9*rn2(p*38.)); c*=1.-.3*hid+(sp-.5)*hid*1.3; film=min(film+hid*.8,.85);
         vec4 k=vec4(c,film);
@@ -70,7 +70,7 @@ export const RAIN = `
           // looking through its upper half you see down, and the other way round
           if(fine>.5) q=street(w,normalize(v+vec3(-t*vec2(.95,.8),0.)),clamp(log2(1100.*px/.004),1.,6.));
           else q=c*(1.05-.25*o.y)+vec3(.16,.18,.2)*mix(.2,1.,day)*smoothstep(.1,-.7,o.y);
-          // a bright light right behind it is gathered in its middle, as city lights after dark
+          // a bright light right behind it is gathered in its middle, as the lamps in the park after dark
           q+=max(c-.3,0.)*1.5*smoothstep(.55,0.,l)*(1.-.75*day);
           q*=mix(1.06,.3,smoothstep(.62,1.,l)); q+=vec3(.5,.54,.6)*mix(.12,1.,day)*smoothstep(.34,.0,length(o.xy-vec2(-.34,.42)))*.55;
           k=mix(k,vec4(q,.94),o.z); }

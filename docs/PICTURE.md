@@ -7,7 +7,7 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 | Textures | Wood, carpet, plaster, concrete, marble, felt and fabric, calculated from noise in Blender | `pipeline/textures.py`, `site/tex/` | all | |
 | Light of the room | Calculated ahead in Blender as light maps for sky, sun and lamps, mixed by time of day | `pipeline/lightmaps.py`, `patch()` in `core.js` | all | |
 | Ambient occlusion | Large corners are in the light maps. Where people, chairs and small things touch, it's calculated for each frame at half size (GTAO), and `LightPass` puts it into the picture | `ao` in `main.js` | 3 | |
-| HDR sky | Calculated with the sky's real range of brightness and drifting clouds. It isn't a photo (HDRI). The buildings are a picture | `sky()` in `room.js` | all | |
+| HDR sky | Calculated with the sky's real range of brightness and drifting clouds. It isn't a photo (HDRI). The park outside is a picture | `sky()` in `room.js` | all | |
 | Soft shadows | Sharper near the thing that casts them, softer further away | top of `patch` in `core.js` | 3, below that a small even blur | Soft shadows |
 | Translucency | Leaves glow with the sun behind them | `leaf()` in `core.js` | all | |
 | Screen space reflections | On tables, counters and metal | `LightPass` in `fx.js` | 3 | Reflections on tables |

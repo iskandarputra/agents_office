@@ -97,6 +97,8 @@
 - Light shafts come from the sun only, not from lamps.
 - The new effects (light shafts, reflections, soft shadows, steam) were looked at in pictures, but their speed wasn't measured on a real graphics card.
 - Blurred glass over a moving picture costs time on the graphics card. In a hidden Chrome on an AMD laptop the difference was lost in the noise, but everything ran slowly there, so it says little about a real window. On the lowest quality the glass is solid.
+- The light maps were computed with a grey ground and stand-in buildings 14 metres below the windows (`light.py`). The view outside is now a green park 4 metres down. Running `bake split light denoise room` would let a little green light bounce onto the ceiling.
+- The lake in the view outside is a still picture: its ripples and reflections don't move.
 
 ## Next steps for realism
 

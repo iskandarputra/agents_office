@@ -41,7 +41,9 @@ What was chosen, why, and what would be a reason to change it.
 - **The lab is a room of its own, and its light is computed.** Soldering and solvents need extraction, and a bench among the desks looked like a prop. Instruments that stand still are part of the model, so their shadows are right and they cost almost nothing. Only the displays and the iron are drawn by the page.
 - **Effects use what is drawn already.** Light shafts and dust read the sun's shadow map. Reflections and motion blur read the depth and normals of the contact shadow pass. The room is never drawn an extra time for them.
 - **Every effect can be switched off** under Picture, and Automatic drops them first when a computer is slow.
-- **The sky is calculated, the buildings are a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
+- **The sky is calculated, the park is a picture.** That gives the sky its real range of brightness, clouds that move, and no large file.
+- **The office is on the second storey, over a park with a lake.** It was over a city before. Green and water are calmer to look at all day. The lawn slopes down to the lake, so the water shows from the windows.
+- **Rain on the windows is drawn in the glass, not as particles.** Each drop is a small lens that bends the view outside. Drops are measured in metres, so they keep their size from near and far, and those too small to see still mottle the glass.
 - **Smoke only where there's a reason:** over fresh coffee, at the soldering iron, at the running tap.
 - **Fleet screen and chargers aren't in the light maps.** They take their light from the probes, like the table tennis table.
 - **People come and go by lift.** Before, they appeared in an empty hallway. A lift explains where they come from, and its doors hide the moment they appear.

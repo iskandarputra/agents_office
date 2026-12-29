@@ -180,13 +180,13 @@ export async function loadRoom(scene, onBytes, base = '') {
     return g;
   };
 
-  // view outside: a rendered street panorama for day and dusk
+  // view outside: a rendered park panorama for day and dusk, seen from the second storey
   const sg = new THREE.SphereGeometry(70, 48, 24, 0, Math.PI, Math.PI / 4, Math.PI / 2);
   const view = new THREE.Mesh(
     sg,
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      // the buildings are a picture. The sky is calculated, with its real range of brightness and clouds that drift
+      // the park is a picture. The sky is calculated, with its real range of brightness and clouds that drift
       uniforms: { a: { value: cityD }, b: { value: cityN }, m: { value: citySky }, day: { value: 1 }, cloud: { value: 0 }, t: { value: 0 }, disc: { value: 1 }, S: { value: SUN.clone().negate() } },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec3 d; uniform sampler2D a,b,m; uniform float day,cloud,t,disc; uniform vec3 S;

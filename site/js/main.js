@@ -1469,7 +1469,7 @@ function frame(ms, first, dry) {
   room.setBlinds?.(LOOK.theme === 'noc' ? 1 : LOOK.weather === 'clear' && tod > 0.75 ? 0.22 : 0, dt);
   if (!$('cctv').hidden && fc % 15 === 0) {
     const now = new Date();
-    $('cctvt').textContent = `CAM-01 · FL-04 · ${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 8)}`;
+    $('cctvt').textContent = `CAM-01 · FL-02 · ${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 8)}`;
   }
   if (LOOK.director && !you.on && !sel && !drag.on && !sim.fun?.my) {
     frame.dirT = (frame.dirT || 0) - dt;
