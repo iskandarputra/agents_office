@@ -71,6 +71,7 @@ export function createOffice({
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
   terminal = () => false, // whether the page may open terminals
+  web = null, // opens a website in the usual browser
   window: openAgain = null, // opens another window of this office, with a code for it
   codex = [],
   codexCommand,
@@ -481,6 +482,7 @@ export function createOffice({
           await fresh.check(true);
           return send(r, 200, fresh.report());
         }
+        if (what === 'setup/web') return (await web?.(j?.url)) ? send(r, 200, {}) : send(r, 409, { error: 'I couldn’t open that in your browser.' });
         if (what === 'setup/remote') {
           const x = j?.on === false ? (remote.off(), {}) : await remote.on(j?.ip);
           return send(r, x.error ? 409 : 200, { ...x, remote: remote.view() });

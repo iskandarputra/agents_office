@@ -226,10 +226,11 @@ await part('demo', { test }, async (p) => {
       settings = () => fs.readFileSync(path.join(d, 'claude', 'settings.json'), 'utf8'),
       said = (p, r) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('setupsaid').textContent), r, { timeout: 15000 });
     let gone = 0;
+    const webs = [];
     const R = 'https://github.com/iskandarputra/agents_office/releases/tag/v',
       github = async (url) =>
         url.endsWith('/latest') ? { status: 302, headers: new Headers({ location: `${R}9.1.0` }) } : { ok: true, status: 200, json: async () => ({ body: '## New\n- **Something** you will like\n- <b>Not</b> markup\n', assets: [{ name: 'agent-office-9.1.0-amd64.deb' }, { name: 'agent-office-9.1.0-arm64.deb' }] }) };
-    await part('setup', { test, live: true, server: { setup: S, terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
+    await part('setup', { test, live: true, server: { setup: S, web: async (u) => webs.push(u), terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
         await p.waitForSelector('#setupno:not([hidden])');
@@ -237,7 +238,7 @@ await part('demo', { test }, async (p) => {
         assert.ok(!(await shown(p, '#stools')));
       });
       await check('setup: the code in the address is swapped for the key, and the page opens by itself', async () => {
-        await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+        await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}&own`);
         await p.reload();
         await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
         await step(p, 1);
@@ -417,6 +418,10 @@ await part('demo', { test }, async (p) => {
         await p.click('#about');
         assert.match(await text(p, '#infoh'), /Version 1\.0\.0.*Iskandar Putra/s);
         await shot(p, 'about');
+        // the office's own window has a browser profile where nobody is signed in, so links go to your usual browser
+        await p.click('#infoh a:last-child');
+        for (let i = 0; i < 40 && !webs.length; i++) await p.waitForTimeout(50);
+        assert.deepEqual([webs, p.context().pages().length], [['https://github.com/iskandarputra/agents_office'], 1]);
         await p.click('#updk');
         await p.waitForFunction(() => document.getElementById('updt').textContent === 'Version 9.1.0 is here');
         assert.match(await p.getAttribute('#updg', 'href'), /download\/v9\.1\.0\/agent-office-9\.1\.0-(amd|arm)64\.deb$/);
@@ -450,7 +455,7 @@ await part('demo', { test }, async (p) => {
         try {
           await p.click('#setupx');
           await p.click('#termb');
-          await p.waitForSelector('#termt button');
+          await p.locator('#termt button', { hasText: 'Claude Code, work' }).waitFor() /* the buttons of last time show until the server has answered */;
           assert.deepEqual(await p.locator('#termt b').allTextContents(), ['Claude Code, main', 'Claude Code, work', 'Just a terminal']);
           await p.waitForFunction(() => document.getElementById('termpath').textContent);
           await shot(p, 'terminal-accounts');

@@ -76,7 +76,7 @@ More in [what it can see](docs/GUIDE.md#what-it-can-see).
 ## Something isn't right
 
 - **Nobody comes in:** restart the session and send it a message. Check that its tool says **Connected** in **Set up**.
-- **It looks like Chrome:** it is. The office opens in a window of the Chrome, Edge or Brave you already have, which keeps the app small.
+- **It looks like Chrome:** it is. The office uses the Chrome, Edge or Brave you already have, which keeps the app small. Its window is separate from your tabs, accounts and extensions.
 - **It moves slowly:** turn on hardware acceleration in your browser, or choose **Light** in **Settings**, **Picture**.
 - **The port is in use:** another office is open, perhaps the installed one. Quit it, or run `node bin/office.mjs start --port 4400`.
 

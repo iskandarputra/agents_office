@@ -84,7 +84,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. The office's own window has a browser profile of its own (`window` in the office's folder), so it keeps its own choices. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 

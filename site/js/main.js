@@ -1732,7 +1732,11 @@ control.onChange = () => {
   if (sel) panel(true);
 };
 const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
-const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href]');
+  if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
+});
+const terminal = new Terminal({ web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
 $('termwho').onclick = () => {
   const a = terminal.who.get(terminal.at);
   if (a && sim?.ids?.get(a.id)) select(sim.ids.get(a.id));

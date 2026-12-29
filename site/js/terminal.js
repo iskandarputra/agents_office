@@ -588,7 +588,7 @@ export class Terminal {
   /** Links open only with Ctrl, and you see first where they go: what an agent prints can call an address anything. */
   follow(e, url) {
     if (!(e.ctrlKey || e.metaKey)) return;
-    if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+    if (/^https?:\/\//i.test(url) && !this.page.web?.(url)) window.open(url, '_blank', 'noopener,noreferrer');
   }
   hint(url) {
     this.link = url;

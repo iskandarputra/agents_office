@@ -34,7 +34,7 @@ import { Phone, phoneUrl, hours } from '../server/phone.mjs';
 import { GitHub, checks, isRepo } from '../server/github.mjs';
 import { weekly, weeklyText, weeklyCsv } from '../site/js/work.js';
 import * as S from '../server/setup.mjs';
-import { browser } from '../server/window.mjs';
+import { browser, openWeb } from '../server/window.mjs';
 import { settle } from '../server/runtime.mjs';
 import { Machine, memLinux, memMac, gpuNvidia, gpuMac } from '../server/machine.mjs';
 import { rows } from '../site/js/machine.js';
@@ -1666,13 +1666,30 @@ test('the window: its code works once, not for long, and a second use takes the 
   assert.equal(c.trade(c.once(1000), 62e3), null, 'too old');
 });
 test('the window: Chrome, Edge or the usual browser, on every system', () => {
-  const b = (platform, env, ...there) => browser('http://x/', { platform, env, exists: (f) => there.includes(f) });
-  assert.deepEqual(b('linux', { PATH: '/usr/bin' }), { cmd: 'xdg-open', args: ['http://x/'], own: false });
+  const b = (platform, env, ...there) => browser('http://x/#open=1', { platform, env, profile: '/p', exists: (f) => there.includes(f) }),
+    own = ['--user-data-dir=/p', '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-background-networking', '--start-maximized', '--app=http://x/#open=1&own'];
+  assert.deepEqual(b('linux', { PATH: '/usr/bin' }), { cmd: 'xdg-open', args: ['http://x/#open=1'], own: false });
+  assert.deepEqual(b('linux', { PATH: '/usr/bin' }, '/usr/bin/google-chrome'), { cmd: '/usr/bin/google-chrome', args: own, own: true });
+  assert.deepEqual(b('linux', { PATH: '/snap/bin' }, '/snap/bin/chromium').args, ['--start-maximized', '--app=http://x/#open=1'], 'Snap keeps it out of hidden folders');
   assert.equal(b('darwin', { HOME: '/h' }, '/Applications/Microsoft Edge.app').args[1], 'Microsoft Edge');
   assert.equal(b('darwin', { HOME: '/h' }).own, false);
   const edge = 'C:\\P\\Microsoft\\Edge\\Application\\msedge.exe';
-  assert.deepEqual(b('win32', { 'ProgramFiles(x86)': 'C:\\P' }, edge), { cmd: edge, args: ['--start-maximized', '--app=http://x/'], own: true });
+  assert.deepEqual(b('win32', { 'ProgramFiles(x86)': 'C:\\P' }, edge), { cmd: edge, args: own, own: true });
   assert.equal(b('win32', {}).cmd, 'rundll32.exe');
+});
+test('a website opens in the usual browser: only for the page with the key, and only websites', async () => {
+  const got = [],
+    o = createOffice({ token: 'tok', web: async (u) => (got.push(u), /^https:/.test(u)) }),
+    port = await o.listen(0),
+    ask = (key, url) => get(port, '/api/setup/web', { 'x-office-key': key, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }, { method: 'POST', body: JSON.stringify({ url }) }).then((r) => r.code);
+  try {
+    assert.equal(await ask('tok', 'https://x.example/'), 401);
+    assert.deepEqual(got, []);
+    assert.equal(await ask(o.control.key, 'https://x.example/'), 200);
+    for (const bad of ['file:///etc/passwd', '--version', 'javascript:1', '', undefined, 'mailto:a@b.example']) assert.equal(await openWeb(bad), false);
+  } finally {
+    await o.close();
+  }
 });
 test('setup on the page: only the own window, no token in it, and a switch keeps the other choices', async () => {
   const d = tmp(),
