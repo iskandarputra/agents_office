@@ -236,7 +236,7 @@ export class Terminals {
     return tell();
   }
   list() {
-    return [...this.all.values()].map(({ id, tool, name, cwd, at, over }) => ({ id, tool, name, folder: path.basename(cwd) || cwd, at, over }));
+    return [...this.all.values()].map(({ id, tool, name, cwd, at, over }) => ({ id, tool, name, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over }));
   }
   get running() {
     return [...this.all.values()].filter((t) => !t.over).length;

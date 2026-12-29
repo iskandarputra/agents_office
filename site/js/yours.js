@@ -3,7 +3,7 @@
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.yours';
 /** The browser keys that Save my choices takes along. Never the key for answering, which isn't kept there. */
-export const KEPT = ['picture', 'people', 'offduty', 'you', 'yours'].map((k) => `agent-office.${k}`);
+export const KEPT = ['picture', 'people', 'offduty', 'you', 'yours', 'term'].map((k) => `agent-office.${k}`);
 export const ITEMS = { '': 'Nothing', plant: 'Plant', duck: 'Rubber duck', trophy: 'Trophy', rocket: 'Rocket', globe: 'Globe' };
 export const WALLS = ['usual', 'costs', 'pulls'];
 export const RULES = { need: true, long: true, stuck: true, done: true, money: true, limit: true, checks: true, longMin: 10, quiet: false, from: 22, to: 7 };

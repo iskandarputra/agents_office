@@ -27,7 +27,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
-- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `site/js/termlook.js` their colours and sizes. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
 - `server/plugins.mjs`, `site/plugin/` and `site/js/plugins.js` have plugins, see `docs/PLUGINS.md`.

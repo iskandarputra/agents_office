@@ -1733,6 +1733,10 @@ control.onChange = () => {
 };
 const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
 const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+$('termwho').onclick = () => {
+  const a = terminal.who.get(terminal.at);
+  if (a && sim?.ids?.get(a.id)) select(sim.ids.get(a.id));
+};
 $('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
 const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
 $('taskb').onclick = () => terminal.task();
