@@ -26,7 +26,7 @@ node pack/smoke.mjs FOLDER     # opens it, connects, sends a session, closes it.
 
 ## Release
 
-`.github/workflows/apps.yml` builds and tries all of them for each pull request that touches them. The files are under **Artifacts** of that run.
+`.github/workflows/apps.yml` builds and tries all of them after a merge to `main`, not for each pull request. To try a branch before merging: `gh workflow run apps.yml --ref BRANCH`. The files are under **Artifacts** of that run.
 
 A tag makes a release as a draft, which nobody sees until you publish it:
 
