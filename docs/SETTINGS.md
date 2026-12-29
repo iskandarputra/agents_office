@@ -34,6 +34,9 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
+| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Yours | yes |
+| A thing on a project's desk | Click its person, then On the desk | yes |
+| Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
 | Who is in the office: anyone, or the people you choose | People | yes |
 | The character of a session's project, a kind of helper, or a person in the demo | Click them, then Change character | yes |
@@ -44,7 +47,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser, under `agent-office.offduty`. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Yours**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 
@@ -53,7 +56,9 @@ The page keeps these in the browser, under `agent-office.offduty`. A computer th
 | `config.json` | Port, private tokens, what is connected |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
-| `work.jsonl` | How long agents worked and waited per project, last 100 days. Times, project names and session ids, no text |
+| `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |
+| `costs.json` | Costs from LiteLLM, last 100 days: totals per day, model and key name. Never a key |
+| `budget.json` | Budgets, and the projects you gave to LiteLLM keys |
 | `events.jsonl` | The last 12 hours of events. Starts a new file at 8 MB and keeps one old one |
 
 To start fresh, close the office and delete `events.jsonl`.

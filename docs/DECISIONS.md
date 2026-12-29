@@ -48,6 +48,10 @@ What was chosen, why, and what would be a reason to change it.
 - **A choice belongs to the project's name.** That's what the page already shows, so nothing new has to leave the hook. A project keeps several choices, one for each session that runs at the same time. Nobody appears twice: choosing a character somebody else has swaps the two.
 - **The purpose comes first.** "What is this for?" was the first question of everyone new, so the README, the first visit and About answer it before anything else, including who doesn't need it.
 - **Alerts point, they don't answer.** A wave is no use behind another window. The alert names the session and nothing more, because it can appear on a locked or shared screen. An approve button would break the first rule.
+- **Alerts about money name no project and no amount.** They follow the same rule as the others: they can show on a shared screen.
+- **A replay can't be taken for now.** The bar, the header and the big board say so, answering is off, and a real session that starts or needs you ends it.
+- **Presenting hides names before they reach the room.** One place (`Mask`) changes the picture from the feed, so no list, tag, screen or alert has to remember to hide anything.
+- **Milestones are for requests and for not letting sessions wait.** Never for hours or spending: nobody should work or pay more for confetti.
 - **Work counts the agents' time and says so.** No hourly rate and no invoice total: agents' hours aren't the user's hours, and a ready-made amount would invite billing them as such. Where time is uncertain it's left out, so the number is rather too low than too high.
 - **Uniforms only come when you choose them.** A pilot at a desk is fun if you wanted one, and puzzling if you didn't.
 - **Ten people in total off duty and working, thirteen at most when all have work.** A fuller room costs frames. The 65 characters take turns: each day starts with others, and now and then one goes home and another comes in.
@@ -66,6 +70,8 @@ What was chosen, why, and what would be a reason to change it.
 - **Limits from the status line.** It is the documented place where Claude Code gives them. Asking Anthropic with the person's login would mean handling that login.
 - **Tokens from telemetry, not transcripts or the context window.** Telemetry reports each request once, with the helper that made it. The context window shows what is loaded now, not what was used.
 - **LiteLLM is optional, and subscriptions stay out of it.** Nothing extra has to run for the main case, and a subscription priced per token would mislead.
+- **Costs are collected by the program, not the page.** A page that is closed at night would leave holes. LiteLLM's daily totals are compared, because its list of single requests needs more rights and can be very long.
+- **A budget only tells.** Stopping work is LiteLLM's job, and the office only watches.
 - **Unknown stays unknown.** A session that hasn't reported limits isn't guessed to be a subscription.
 
 ## Tried and dropped

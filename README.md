@@ -17,6 +17,9 @@ With one session you just look at the terminal. With three or more, one of them 
 | **Stop agents from waiting on you** | Click the bell. You get an alert when a session needs you or is finished, also while you're in another window. The tab's title counts who is waiting |
 | **Show a client what was done** | Open **Work**, pick the project, then **Copy summary** or **Save as CSV**: hours agents worked, days, requests, and API cost as an estimate. Nothing about other clients is in it |
 | **Know if you can start something big** | Look at your plan's 5-hour and weekly limits in the corner |
+| **Know what the API costs** | With [LiteLLM](docs/USAGE.md#litellm), open **API costs**: a bar for every 4 hours, budgets that warn you, and costs per project |
+| **Catch up in the morning** | Someone walks up with the **Brief**: what finished, what failed and who is waiting. **Replay** shows the last 12 hours in about a minute |
+| **Share your screen** | **Yours**, then **Presenting**: project and file names are hidden everywhere on the page |
 | **Run more work side by side** | See all sessions and their helpers in one room, across accounts and tools |
 | **Explain AI agents to other people** | Show the demo. Every name in it is invented, so no client is on the screen |
 

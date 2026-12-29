@@ -9,6 +9,9 @@ import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
 import { Control, LIMIT } from './control.mjs';
+import { Costs } from './costs.mjs';
+import { brief } from './brief.mjs';
+import { frames, readEvents } from './replay.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
 import { readCodexAccount } from './sources/codex-account.mjs';
@@ -32,6 +35,8 @@ export function createOffice({
   usageFile = null,
   workFile = null,
   litellm = null,
+  costsFile = null,
+  budgetFile = null,
   codex = [],
   codexCommand,
   agy = false,
@@ -43,6 +48,12 @@ export function createOffice({
 } = {}) {
   const usage = new Usage({ file: usageFile, litellm: litellm?.url });
   const work = new Work({ file: workFile, rules });
+  const costs = new Costs({
+    file: costsFile,
+    settingsFile: budgetFile,
+    url: litellm?.url,
+    read: litellm?.url ? (now) => (litellm.read || readLiteLLM)({ ...litellm, now, back: 31 }) : null,
+  });
   const state = new State(rules),
     clients = new Set();
   let timer = null,
@@ -240,6 +251,33 @@ export function createOffice({
     });
   };
 
+  /** Budgets and "Refresh now": only from the office's own page, never from another site or a plain form. */
+  const ours = (q, r, what) => {
+    if (q.headers['sec-fetch-site'] !== 'same-origin' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
+      q.resume();
+      return send(r, 403, { error: 'Only the office page can do this' });
+    }
+    let b = '';
+    q.setEncoding('utf8');
+    q.on('data', (d) => {
+      if (b.length <= 65536) b += d;
+    });
+    q.on('end', async () => {
+      if (b.length > 65536) return send(r, 413, { error: 'Too large' });
+      let j;
+      try {
+        j = JSON.parse(b || '{}');
+      } catch {
+        return send(r, 400, { error: 'Not JSON' });
+      }
+      if (what === 'settings') costs.settings(j);
+      else if (what === 'check') {
+        if (Date.now() - costs.tried > 15e3) await costs.check();
+      } else return send(r, 404, { error: 'Not found' });
+      send(r, 200, costs.report());
+    });
+  };
+
   const server = http.createServer((q, r) => {
     r.setHeader('x-content-type-options', 'nosniff');
     r.setHeader('referrer-policy', 'no-referrer');
@@ -294,6 +332,7 @@ export function createOffice({
       });
       return;
     }
+    if (url.pathname.startsWith('/api/costs/') && q.method === 'POST') return ours(q, r, url.pathname.slice(11));
     if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
     if (url.pathname === '/api/state')
@@ -303,6 +342,16 @@ export function createOffice({
       return send(r, 200, usage.report());
     }
     if (url.pathname === '/api/work') return send(r, 200, work.report(usage.projects()));
+    if (url.pathname === '/api/costs') return send(r, 200, costs.report());
+    if (url.pathname === '/api/notices') return send(r, 200, [...costs.notices(), ...usage.notices()]);
+    if (url.pathname === '/api/brief') {
+      const now = Date.now(),
+        n = Number(url.searchParams.get('since')),
+        since = Math.min(now, Math.max(now - 7 * 24 * 3600e3, n > 0 ? n : now - 24 * 3600e3));
+      return send(r, 200, brief({ work, agents: state.snapshot(), costs, since, now }));
+    }
+    if (url.pathname === '/api/replay')
+      return send(r, 200, { now: Date.now(), hours: keepHours, frames: log ? frames(readEvents(log, Date.now() - keepHours * 3600e3), { rules }) : [] });
     if (url.pathname === '/api/stream') {
       r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       r.write('retry: 1500\n\n' + msg());
@@ -346,24 +395,32 @@ export function createOffice({
     if (state.tick()) push();
   }, 15e3);
   tick.unref();
+  let look = null; // for costs: once a minute it sees whether it's time to ask
   return {
     server,
     state,
     usage,
     work,
     control,
+    costs,
     take,
     listen: (port) =>
       new Promise((a, b) => {
         server.once('error', b);
         server.listen(port, '127.0.0.1', () => {
           server.off('error', b);
+          if (costs.read) {
+            if (costs.at === null || Date.now() - costs.at > 10 * 60e3) costs.check();
+            look = setInterval(() => costs.tick(), 60e3);
+            look.unref();
+          }
           a(server.address().port);
         });
       }),
     close: () =>
       new Promise((a) => {
         clearInterval(tick);
+        clearInterval(look);
         clearTimeout(timer);
         work.end();
         for (const c of clients) c.end();

@@ -17,6 +17,10 @@ import { free } from './nav.js';
 import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
 import { startWork } from './work.js';
+import { startCosts } from './costs.js';
+import { Brief } from './brief.js';
+import { Replay } from './replay.js';
+import { Yours, ITEMS } from './yours.js';
 import { Alerts } from './alerts.js';
 import { Control } from './control.js';
 import { You } from './you.js';
@@ -346,6 +350,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (you.on && !sel && $('thing').hidden && $('fun').hidden) return you.leave();
     if (!$('fun').hidden) ui.open(false);
+    if (brief.open) brief.close();
     ui.thing(null);
     select(null);
   }
@@ -670,6 +675,7 @@ function pickAt(x, y) {
 }
 function select(a) {
   if (a) {
+    if (brief.open) brief.close();
     ui.setFollow(false);
     ui.open(false);
   }
@@ -738,6 +744,8 @@ function panel(force) {
   $('plook').textContent = a.off ? 'Choose who is here' : 'Change character';
   const c = sim.coffee.status(a);
   $('pcof').hidden = !c.text;
+  $('pitemr').hidden = !!a.off || !!a.d?.parent;
+  if (document.activeElement !== $('pitem')) $('pitem').value = a.off ? '' : yours.item(keyOf(a));
   $('pcofb').disabled = !c.can;
   if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
@@ -900,6 +908,7 @@ async function start() {
   header();
   startUsage(live);
   startWork(live);
+  startCosts(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)));
   const all = firstLooks(now || []);
   const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
@@ -927,6 +936,9 @@ async function start() {
   composer.insertPass(fx, 2);
   composer.insertPass(motion, 3);
   scr = new Screens(room, scene);
+  scr.walls = yours.set;
+  scr.hang(yours.set.art);
+  gear.itemOf = (a) => yours.item(keyOf(a));
   pm = new THREE.PMREMGenerator(renderer);
   cube = new THREE.WebGLCubeRenderTarget(T.cube ?? 256, {
     type: THREE.HalfFloatType,
@@ -1003,9 +1015,14 @@ async function start() {
           }
         },
         onData: (d) => {
-          offset = Date.now() - d.now;
-          alerts.take(d.agents);
-          take(d);
+          newest = d;
+          const m = shownAs(d);
+          alerts.take(m.agents);
+          replay.real(m.agents);
+          if (!replay.on) {
+            offset = Date.now() - d.now;
+            take(m);
+          }
           control.take(d.control);
           ok();
         },
@@ -1032,6 +1049,10 @@ async function start() {
     who,
     alerts,
     control,
+    yours,
+    brief,
+    replay,
+    told,
     you,
     cast,
     take,
@@ -1067,6 +1088,12 @@ async function start() {
   frame(16);
   document.body.classList.add('ready');
   hello();
+  if (live) {
+    brief.start();
+    setInterval(() => alerts.tick(), 15e3);
+    setInterval(told, 60e3);
+    setTimeout(told, 6000);
+  }
   if (!T.manual) requestAnimationFrame(loop);
 }
 let lib,
@@ -1161,13 +1188,26 @@ async function openDay(kind) {
   header();
   if (walking) you.enter();
 }
+/** The last real picture, also while a replay shows an older one. */
+let newest = null;
+/** While you present, nothing that could name a client gets any further than this. */
+const shownAs = (d) => (yours.set.present ? yours.mask.picture(d) : d);
+/** Budgets, unusual costs and limits that the office program noticed. */
+async function told() {
+  try {
+    const r = await fetch('api/notices', { cache: 'no-store' });
+    if (r.ok) alerts.notices(await r.json());
+  } catch {
+    // the header already says when the office is closed
+  }
+}
 /** The newest picture of the agents, real or pretended. */
 function take(d) {
   sim.feed(d);
   // say who is getting up for a new session, unless this is the first look
   if (sim.fun) {
     for (const x of d.agents)
-      if (!known.has(x.id) && known.ready && sim.ids.get(x.id)?.person && !x.parent)
+      if (!known.has(x.id) && known.ready && !replay.on && sim.ids.get(x.id)?.person && !x.parent)
         ui.say(`${x.name} has started. ${sim.ids.get(x.id).person} is heading to a desk.`);
     known = new Map(d.agents.map((x) => [x.id, 1]));
     known.ready = true;
@@ -1185,9 +1225,11 @@ function header() {
   const n = sim?.stats?.agents?.length || 0,
     h = $('mode'),
     e = $('empty');
-  $('dot').className = !live ? 'demo' : link === 'live' ? 'on' : 'off';
+  $('dot').className = !live || replay?.on ? 'demo' : link === 'live' ? 'on' : 'off';
   h.textContent = !live
     ? 'Demo with invented agents'
+    : replay?.on
+      ? 'Replay of earlier, not live'
     : link !== 'live'
       ? 'The office program has stopped. Trying again'
       : n
@@ -1250,8 +1292,9 @@ function livePanel(a) {
     $('pbar').style.width = v * 100 + '%';
     $('ppc').textContent = `${d.done} of ${d.tasks}`;
   }
-  control.show(live ? d : null);
-  if (!live) $('ask').hidden = true;
+  const mine = live && !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
+  control.show(mine ? d : null);
+  if (!mine) $('ask').hidden = true;
   const f = [
     ['Role', roleName(d.job)],
     ['Folder', d.project],
@@ -1328,7 +1371,8 @@ function frame(ms, first, dry) {
   fc++;
   renderer.info.reset();
   you.update(dt);
-  sim.update(first ? 1 / 60 : dt, camera.position);
+  // a replay goes faster than life, in steps small enough to walk around things
+  for (let i = replay.on ? 3 : 1; i--; ) sim.update(first ? 1 / 60 : dt, camera.position);
   ui.update(dt);
   sound.office(dt, camera.position, sim);
   if (sim.fun) sound.update(camera.position, HIFI);
@@ -1616,7 +1660,83 @@ control.onChange = () => sel && panel(true);
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
+  say: (t, ms) => ui.say(t, ms),
+  rules: () => yours.set.rules,
+});
+const yours = new Yours({
   say: (t) => ui.say(t),
+  mood(m) {
+    Object.assign(LOOK, m.look);
+    $('tod').value = Math.round(m.day * 100);
+    tod = m.day;
+    picked();
+    ui.set.mode = m.fun;
+    if (ui.fun) ui.fun.mode = m.fun;
+    ui.save();
+    ui.show();
+  },
+  changed(what) {
+    if (!sim || !scr) return;
+    if (what === 'art') scr.hang(yours.set.art);
+    if (what === 'present') {
+      if (brief.open) brief.close();
+      select(null);
+      if (newest) {
+        const m = shownAs(newest);
+        alerts.take(m.agents);
+        replay.stop();
+        take(m);
+        // whoever is on the way out isn't in the feed any more, but still has a name over their head
+        if (yours.set.present)
+          for (const a of sim.real)
+            if (!m.agents.some((x) => x.id === a.d.id)) a.sync(yours.mask.picture({ agents: [a.d] }).agents[0]);
+      }
+      ui.say(yours.set.present ? 'Names are hidden. Alerts, the lists and the walls show none.' : 'Names show again.');
+    }
+    scr.redrawAll(sim);
+  },
+});
+$('pitem').replaceChildren(...Object.entries(ITEMS).map(([k, n]) => new Option(n, k)));
+$('pitem').onchange = (e) => sel && !sel.off && yours.setItem(keyOf(sel), e.target.value);
+const brief = new Brief({
+  sim: () => sim,
+  say: (t) => ui.say(t),
+  set: () => yours.set,
+  free: () => !sel && !you.on && $('fun').hidden && !replay.on,
+  clear() {
+    select(null);
+    ui.open(false);
+    ui.setFollow(false);
+  },
+  changed: () => {},
+  party(text) {
+    ui.say(text, 8000);
+    if (!sim?.fun || calm) return;
+    things.burst(9, 1.7, -5, 1);
+    for (const a of sim.fun.off().slice(0, 4)) if (!a.seat) sim.fun.ask(a, 'cheer');
+  },
+});
+const replay = new Replay({
+  say: (t, ms) => ui.say(t, ms),
+  clear() {
+    if (brief.open) brief.close();
+    select(null);
+    ui.open(false);
+    ui.setFollow(false);
+    if (!you.on) view('desks');
+  },
+  now: () => newest?.agents || [],
+  show(f) {
+    offset = Date.now() - f.ts;
+    sim.replay = true;
+    take({ ...shownAs(f), now: f.ts, events: 1 });
+  },
+  back() {
+    select(null);
+    sim.replay = false;
+    offset = Date.now() - newest.now;
+    take(shownAs(newest));
+  },
 });
 /** Says once what this is for. About shows it again. */
 function hello() {

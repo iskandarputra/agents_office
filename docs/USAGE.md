@@ -46,10 +46,26 @@ curl http://localhost:4000/key/generate -H "Authorization: Bearer $LITELLM_MASTE
 That key sees one user's usage and can't call a model. An admin key sees everyone's.
 
 - The key stays in the office program on your computer. It isn't stored, logged or sent to the page.
-- LiteLLM counts by day, so there is no 5-hour figure. It is asked once a minute while a page is open.
+- LiteLLM counts by day, so there is no 5-hour figure. The Usage view asks once a minute while a page is open.
 - Costs are LiteLLM's estimate.
 - Sessions that send their requests to the same address are counted from LiteLLM only. That includes scripts that pass `via=` to `Agent`.
 - Don't send a Claude subscription through LiteLLM for this. Its limits and tokens are already counted here, and LiteLLM would show list prices you don't pay.
+
+### API costs over time
+
+**API costs**, on the left, shows today, this month, a month-end estimate and a bar for every 4 hours. The office program collects this itself, so there are no gaps when no page is open. It has to be running, though.
+
+- **Checks:** at the start, then every 4 hours. You can choose 1 to 24 hours, or **Refresh now**. After an error it tries again every 10 minutes.
+- **What a bar is:** LiteLLM gives totals per day, so a bar is the difference between two checks. The first bar needs two checks. If the computer slept, there is one longer, paler bar, not a guess at how to split it.
+- **Budget:** an amount per day or month. You're told at 50, 80 and 100%, after the check that finds it, so up to 4 hours late. It stops nothing: LiteLLM has its own limits for that.
+- **Unusual costs:** you're told when a bar is over $1 and more than three times the usual one. That needs six earlier bars.
+- **Projects:** write a project next to a LiteLLM key, and its costs are added up. This works best with one key per client.
+- **Days:** LiteLLM's day may start at another hour than yours, so "today" can be off by some hours of work.
+- If you change to a key of another user on the same LiteLLM, close the office and delete `costs.json`. Otherwise the first bar compares two people.
+
+### When a limit runs out
+
+Under Usage, a limit says when it's used up at the pace of the last hour and a half, but only if that is before it resets.
 
 ## Reading the numbers
 
@@ -77,9 +93,10 @@ To start again, close the office and delete `work.jsonl`.
 |---|---|
 | `server/work.mjs`, `site/js/work.js` | Time per project, and the Work view with its summary and CSV |
 | `server/usage.mjs` | Counts, sorts and keeps everything. `group()` decides who pays, `report()` makes what the page gets |
+| `server/costs.mjs`, `site/js/costs.js` | Costs from LiteLLM over time, budgets, and the view and wall that show them |
 | `server/sources/telemetry.mjs` | Claude Code telemetry to counts |
 | `server/sources/litellm.mjs`, `codex-account.mjs` | Ask LiteLLM and Codex |
 | `hook/office-status.mjs` | The status line |
 | `site/js/usage.js` | The corner, the view and the sample numbers of the demo |
 
-`GET /api/usage` returns the report. `POST /api/usage/limits` takes limits, `POST /api/usage/telemetry` takes telemetry and has a token of its own, because that one is written into Claude Code's settings. The same request is counted once.
+`GET /api/usage` returns the report, `GET /api/costs` the costs, `GET /api/notices` what is worth an alert. `POST /api/usage/limits` takes limits, `POST /api/usage/telemetry` takes telemetry and has a token of its own, because that one is written into Claude Code's settings. The same request is counted once.

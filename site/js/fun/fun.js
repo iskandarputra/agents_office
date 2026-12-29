@@ -4,7 +4,7 @@
 // sessions or the list of agents, and their name tags look different. When a session starts, one of them gets up and
 // becomes its person (see call() in live.js), and goes back to relaxing when the session has gone.
 import * as THREE from 'three';
-import { free } from '../nav.js';
+import { free, nearest } from '../nav.js';
 import { yawOf, ROSTER } from '../sim.js';
 import { cast, nameOf } from '../cast.js';
 import { damp, wrap } from '../people.js';
@@ -41,6 +41,7 @@ export const SAYS = {
   desk: 'Something of their own at the desk',
   meeting: 'In the meeting room',
   you: 'Talking with you',
+  report: 'Bringing you the news',
 };
 // what somebody does for fun at a desk: the words for it, how much hand work it is, and how long one stays at it
 const PC = {
@@ -263,6 +264,7 @@ export class Fun {
     const p = a.p,
       S = this.sim;
     this.tennis.leave(a);
+    if (this.reporter === a && a.kind !== 'report') this.reporter = null;
     if (this.player === a) this.player = null;
     if (this.council.host === a) this.council.host = null;
     for (const g of [...this.groups, this.council]) {
@@ -947,6 +949,51 @@ export class Fun {
       p.talking = a.talks;
     }
     a.talks = false;
+  }
+
+  /** Whoever is free and nearest comes to you with the brief (brief.js). Null: nobody can, and the brief shows without them. */
+  report() {
+    this.reported();
+    const c = this.sim.camPos;
+    if (!c || c.y > 3.3) return null; // from above there's nobody to walk up to
+    const a = this.spare(c.x, c.z).filter((x) => !['tennis', 'arcade', 'nap', 'you'].includes(x.kind))[0];
+    if (!a) return null;
+    this.reporter = a;
+    this.send(a, 'report');
+    return a;
+  }
+  reported() {
+    const a = this.reporter;
+    this.reporter = null;
+    // still on the way to you: no need to come over any more
+    if (a?.off && a.kind === 'report' && !a.there && !a.going) this.send(a, this.choose(a, 'report'));
+  }
+  *do_report(a) {
+    const S = this.sim,
+      p = a.p,
+      c = S.camPos,
+      d = Math.hypot(p.pos.x - c.x, p.pos.z - c.z);
+    // a few steps in front of you, on the line between you and them
+    if (d > 3) {
+      const k = 2.3 / d,
+        [x, z] = nearest(c.x + (p.pos.x - c.x) * k, c.z + (p.pos.z - c.z) * k);
+      yield* S.walk(a, x, z);
+    }
+    a.there = true;
+    let clip = 0;
+    while (this.reporter === a) {
+      const dt = yield,
+        q = S.camPos,
+        yaw = Math.atan2(q.x - p.pos.x, q.z - p.pos.z);
+      p.look.copy(q);
+      p.lookT = 0.8;
+      if (Math.abs(wrap(yaw - p.yaw)) > 0.6) yield* S.face(a, yaw);
+      if ((clip -= dt) < 0) {
+        p.play(pick(['talk', 'talk2', 'talkFun']), { fade: 0.5, at: R() * 0.3 });
+        clip = U(5, 8);
+      }
+      p.talking = true;
+    }
   }
 
   // ---- what you can set off

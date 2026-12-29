@@ -27,6 +27,8 @@ export class Gear {
   constructor(things) {
     this.T = things;
     this.kits = new Map();
+    this.items = new Map(); // what you chose for a project's desk
+    this.itemOf = () => '';
     this.cups = [];
     this.beacons = [];
     this.plates = [];
@@ -55,7 +57,12 @@ export class Gear {
     this.clock = (this.clock || 0) + dt;
     if ((this.kitT = (this.kitT || 0) - dt) < 0) {
       this.kitT = 0.4;
-      for (const s of sim.seats) if (s.kind === 'desk') this.kit(s, sim.agents.find((a) => (sim.demo ? a.desk === s.id : a.home === s))?.job);
+      for (const s of sim.seats)
+        if (s.kind === 'desk') {
+          const a = sim.agents.find((a) => (sim.demo ? a.desk === s.id : a.home === s));
+          this.kit(s, a?.job);
+          this.item(s, a && !a.off && !a.leaving ? this.itemOf(a) : '');
+        }
     }
     this.updateLights(sim);
     if ((this.plateT = (this.plateT || 0) - dt) < 0) {
@@ -696,6 +703,75 @@ export class Gear {
     }
     T.R.probes.sample(g.position.x, 0.8, g.position.z, g.userData.ac);
     this.kits.set(seat.id, { g, job });
+  }
+  /** A small thing you chose for a project. It says nothing about what a session does. */
+  item(seat, what) {
+    const k = this.items.get(seat.id);
+    if ((k?.what || '') === (what || '')) return;
+    if (k) {
+      k.g.removeFromParent();
+      this.T.lit.splice(this.T.lit.indexOf(k.g), 1);
+      k.g.traverse((o) => o.geometry?.dispose());
+      this.items.delete(seat.id);
+    }
+    if (!what || !seat.origin) return;
+    const T = this.T,
+      c = Math.cos(seat.rz),
+      s = Math.sin(seat.rz),
+      lx = 0.69,
+      ly = 0.44, // behind the notebook that lies on some desks
+      g = T.group(seat.origin[0] + lx * c - ly * s, -(seat.origin[1] + lx * s + ly * c), 0.85),
+      M = (col, r = 0.5, m = 0) => T.mat(g, { color: col, roughness: r, metalness: m }),
+      ball = (r, n = 24) => new THREE.SphereGeometry(r, n, n >> 1),
+      cone = (r, h) => new THREE.ConeGeometry(r, h, 24),
+      y = 0.7415,
+      A = (geo, m, ...at) => T.add(g, geo, m, ...at);
+    g.rotation.y = seat.rz - 0.35;
+    if (what === 'plant') {
+      const leaf = M(0x3f7f4c, 0.6);
+      A(cyl(0.033, 0.062, 24, 0.042), M(0xd8d2c4, 0.6), 0, y + 0.031, 0);
+      A(cyl(0.037, 0.004), M(0x3a2a1e, 0.95), 0, y + 0.06, 0);
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.4,
+          t = 0.25 + (i % 5) * 0.17,
+          l = ball(0.05, 12).scale(0.2, 1, 0.07).translate(0, 0.05, 0);
+        A(l.rotateX(t).rotateY(a), leaf, 0, y + 0.058, 0);
+      }
+    } else if (what === 'duck') {
+      const yellow = M(0xf2c230, 0.4),
+        eye = M(0x15171a, 0.3);
+      A(ball(0.036).scale(1, 0.78, 1.25), yellow, 0, y + 0.027, 0);
+      A(ball(0.025), yellow, 0, y + 0.069, 0.021);
+      A(cone(0.014, 0.034).rotateX(-0.9), yellow, 0, y + 0.047, -0.045);
+      A(ball(0.012, 14).scale(1.2, 0.42, 1.1), M(0xe07b2e, 0.45), 0, y + 0.065, 0.047);
+      for (const k of [-1, 1]) A(ball(0.0036, 10), eye, k * 0.0125, y + 0.077, 0.041);
+    } else if (what === 'trophy') {
+      const gold = M(0xd0a540, 0.28, 0.85);
+      A(box(0.062, 0.024, 0.062), M(0x2a211b, 0.45), 0, y + 0.012, 0);
+      A(cyl(0.02, 0.008, 24, 0.012), gold, 0, y + 0.028, 0);
+      A(cyl(0.006, 0.034, 14), gold, 0, y + 0.048, 0);
+      A(cyl(0.014, 0.056, 28, 0.034), gold, 0, y + 0.092, 0);
+      for (const k of [-1, 1]) A(new THREE.TorusGeometry(0.016, 0.0032, 8, 20), gold, k * 0.036, y + 0.096, 0);
+    } else if (what === 'rocket') {
+      const white = M(0xeae8e2, 0.4),
+        red = M(0xc8452f, 0.45);
+      A(cyl(0.02, 0.085, 24, 0.024), white, 0, y + 0.072, 0);
+      A(cone(0.024, 0.045), red, 0, y + 0.137, 0);
+      A(cyl(0.015, 0.014, 20, 0.011), M(0x4a4f52, 0.35, 0.8), 0, y + 0.023, 0);
+      A(ball(0.0085, 14), M(0x2f7f9a, 0.2), 0, y + 0.092, 0.0195);
+      for (let i = 0; i < 3; i++) A(box(0.004, 0.052, 0.026).translate(0, 0, 0.03).rotateY((i * 2 * Math.PI) / 3 + 1), red, 0, y + 0.026, 0);
+    } else if (what === 'globe') {
+      const brass = M(0xb48a45, 0.32, 0.8);
+      A(cyl(0.032, 0.008), brass, 0, y + 0.004, 0);
+      A(cyl(0.004, 0.028, 12), brass, 0, y + 0.02, 0);
+      A(new THREE.TorusGeometry(0.047, 0.0028, 8, 36, Math.PI * 1.15).rotateZ(-Math.PI * 0.62), brass, 0, y + 0.08, 0);
+      A(ball(0.042, 28), M(0x3b7f9e, 0.35), 0, y + 0.08, 0);
+      for (const [a, b, r] of [[0.3, 0.5, 0.019], [1.5, 0.2, 0.022], [2.9, -0.3, 0.017], [4.2, 0.4, 0.021], [5.3, -0.5, 0.016]])
+        A(ball(r, 16).scale(1, 1, 0.32).translate(0, 0, 0.0385).rotateX(-b).rotateY(a), M(0x7da35c, 0.6), 0, y + 0.08, 0);
+    }
+    T.fuse(g);
+    T.R.probes.sample(g.position.x, 0.85, g.position.z, g.userData.ac);
+    this.items.set(seat.id, { g, what });
   }
   noKits() {
     for (const id of [...this.kits.keys()]) this.kit({ id }, null);

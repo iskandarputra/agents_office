@@ -4,6 +4,7 @@ const SLOT = 10 * 60e3,
   HOUR = 3600e3,
   DAY = 24 * HOUR,
   KEEP = 8 * DAY,
+  PACE = 90 * 60e3,
   LONG = 100 * DAY; // for the Work view, as long as work.mjs keeps times
 const COUNTS = ['in', 'out', 'read', 'write', 'n', 'cost'];
 const num = (v, max = 1e15) => (Number.isFinite(+v) && +v > 0 ? Math.min(+v, max) : 0);
@@ -31,6 +32,7 @@ export class Usage {
     this.buckets = new Map();
     this.sessions = new Map();
     this.limitsBy = new Map();
+    this.past = new Map(); // how each limit filled up since its last reset, to see how fast
     this.seen = new Set();
     this.since = null;
     this.extra = {};
@@ -127,10 +129,39 @@ export class Usage {
       windows: w,
     };
     this.limitsBy.set(`${o.source}/${o.account}`, o);
+    for (const [k, v] of Object.entries(w)) {
+      const id = `${o.source}/${o.account}/${k}`,
+        l = this.past.get(id) || [],
+        p = l.at(-1);
+      if (p && o.at < p.at) continue;
+      if (p && (v.used < p.used - 0.5 || Math.abs((v.resets || 0) - (p.resets || 0)) > 300)) l.length = 0; // it has started again
+      l.push({ at: o.at, used: v.used, resets: v.resets });
+      this.past.set(id, l.filter((x) => x.at > o.at - PACE));
+    }
     if (x.session && (w.five_hour || w.seven_day))
       this.session(x.session, { billing: 'plan', account: o.account, source: o.source }, loading);
     if (!loading) this.write({ l: o });
     return true;
+  }
+  /** When a limit is used up at the pace of the last hour and a half. null: not before it resets, or too little to go by. */
+  full(l, k, now = Date.now()) {
+    const p = this.past.get(`${l.source}/${l.account}/${k}`) || [],
+      a = p[0],
+      b = p.at(-1);
+    if (!a || b.used >= 100 || b.at < now - 20 * 60e3 || b.at - a.at < 10 * 60e3 || b.used - a.used < 2) return null;
+    const t = b.at + ((100 - b.used) * (b.at - a.at)) / (b.used - a.used);
+    return b.resets && t < b.resets * 1000 ? Math.max(t, now) : null;
+  }
+  /** Limits that could run out within the hour. */
+  notices(now = Date.now()) {
+    return [...this.limitsBy.values()].flatMap((l) =>
+      Object.entries(l.windows).flatMap(([k, w]) => {
+        const at = this.full(l, k, now);
+        return at && at - now < HOUR
+          ? [{ id: `limit-${l.source}-${l.account}-${k}-${Math.round(w.resets / 3600)}`, kind: 'limit', source: l.source, window: WINDOWS[k], at }]
+          : [];
+      }),
+    );
   }
   /** plan: paid by a subscription. api: paid per token. litellm: counted by LiteLLM instead. unknown: signed in, but no limits seen yet. */
   group(id) {
@@ -208,6 +239,7 @@ export class Usage {
             name: WINDOWS[id],
             ...w,
             over: !!w.resets && w.resets * 1000 < now,
+            full: this.full(l, id, now),
           })),
         })),
       groups: Object.fromEntries(

@@ -76,6 +76,8 @@ try {
       log: path.join(ensureDir(), 'events.jsonl'),
       usageFile: path.join(ensureDir(), 'usage.jsonl'),
       workFile: path.join(ensureDir(), 'work.jsonl'),
+      costsFile: path.join(ensureDir(), 'costs.json'),
+      budgetFile: path.join(ensureDir(), 'budget.json'),
       litellm: process.env.LITELLM_BASE_URL && { url: process.env.LITELLM_BASE_URL, key: process.env.LITELLM_API_KEY },
       codex: linked()
         .filter((x) => x.tool === 'codex' && x.usage !== false)

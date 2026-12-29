@@ -32,9 +32,12 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/state.mjs` | Events to agents. `RULES` holds the time limits |
 | `server/usage.mjs`, `server/sources/telemetry.mjs`, `litellm.mjs`, `codex-account.mjs` | Limits and tokens, see `docs/USAGE.md` |
 | `server/work.mjs` | Time worked and waited per project, see `docs/USAGE.md` |
+| `server/costs.mjs` | Asks LiteLLM every few hours, keeps costs and budgets, see `docs/USAGE.md` |
+| `server/brief.mjs` | What happened since you last looked, and milestones |
+| `server/replay.mjs` | The saved events of 12 hours as at most about 120 pictures of the office |
 | `server/server.mjs` | Web server, live stream, activity log |
 
-**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. Everything else is a file from `site/`.
+**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. `GET /api/costs`, `/api/notices`, `/api/brief` and `/api/replay` serve the views with those names. `POST /api/costs/settings` and `/check` work only from the office's own page. Everything else is a file from `site/`.
 
 **Protection.** The server listens on 127.0.0.1 only. It refuses other host names (so a website can't reach it through a trick address), and refuses `/api/` requests that a browser marks as coming from another site. Events need the token from `config.json`, which only your user account can read.
 
@@ -55,6 +58,10 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `people.js` | `Person`: model, animation, hands on the keyboard, gaze, blinking |
 | `usage.js` | Limits in the corner, and the Usage view |
 | `work.js` | The Work view: time per project, summary, CSV |
+| `costs.js` | The API costs view, and the same on a wall |
+| `brief.js` | The brief and who brings it, milestones |
+| `replay.js` | Plays the last hours. The real feed goes on behind it and ends it when a session starts or needs you |
+| `yours.js` | Moods, presenting (`Mask`), walls, pictures, alert rules, saving and loading choices |
 | `alerts.js` | The tab's title and the browser's alerts |
 | `control.js` | Answering and writing in the panel |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |

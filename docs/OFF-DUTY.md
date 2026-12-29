@@ -15,6 +15,8 @@ What people do when no session needs them. All of it is in `site/js/fun/`, and w
 
 `live.js` has the change between working and relaxing. `core.js` has the party colours.
 
+When you open the brief, `report()` sends the nearest free person to you, and `do_report()` lasts until you close it. They stay off duty the whole time, and a session can call them away.
+
 Your own character is in `site/js/you.js`. When you talk to somebody off duty, they do the activity `do_you()`.
 
 The tray robot is in `site/js/robot/tray.js`, because it also works on the demo's working day. The coffee robot is in `docs/ROBOTS.md`.

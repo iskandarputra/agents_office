@@ -59,7 +59,7 @@ async function start(real) {
   });
 }
 // day: what the demo shows, 'work' or 'off'. calm: a person who asked for less motion.
-// test: values the page reads from window.__test (see site/js/main.js). live: false opens the demo.
+// server: more options for createOffice(). test: values the page reads from window.__test (see site/js/main.js). live: false opens the demo.
 export async function open({
   live = false,
   day = 'work',
@@ -69,8 +69,9 @@ export async function open({
   height = 720,
   dark = false,
   real = false,
+  server = {},
 } = {}) {
-  const office = createOffice({ token: 'test', site: process.env.OFFICE_SITE }),
+  const office = createOffice({ token: 'test', site: process.env.OFFICE_SITE, ...server }),
     port = await office.listen(0),
     browser = await start(real);
   const page = await (

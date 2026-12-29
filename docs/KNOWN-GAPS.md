@@ -13,6 +13,7 @@
 - **DeepSeek itself.** The settings come from its documentation, and the example ran against a stand-in server.
 - **Plan limits from a real subscription.** The status line ran in the real Claude Code, but the limits themselves came from the example in its documentation, because they need a subscription login. The token counts were compared with the real tool: 10 requests made, 10 counted, 2 of them for a helper.
 - **LiteLLM with its database.** LiteLLM 1.115.1 was run for real without a database, for the error messages, and its own access check confirmed the limited key. The usage reply was made with LiteLLM's own code, not by a running database.
+- **API costs over days.** The 4-hour collection was tested with made-up replies and clock times, not against a running LiteLLM with a database.
 - **Codex limits on a signed-in account.** Codex 0.180.0 answered that no one was signed in. The numbers follow the format that Codex describes itself.
 - **Windows and macOS.** The server and hook have nothing specific to Linux, but they only ran there. On Windows, file permissions don't protect the token.
 - **Safari and Firefox.** Only Chromium was used.
@@ -29,6 +30,10 @@
 ## Limits
 
 - Alerts need an open tab. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.
+- Costs are collected only while the office program runs. LiteLLM's daily totals fill the days in between, but not the hours.
+- A replay shows at most about 120 moments, so something very short can be missing. The demo has no replay and no brief.
+- Presenting hides what comes from sessions. It can't hide an office name or pictures you added yourself.
+- Claude Code sessions started through Remote Control on this computer show up like any other, because they run the same hooks. They can't be answered from the page with `connect --control`: they start the way programs do (`sdk-cli`), and `hook/office-answer.mjs` leaves those alone. Sessions that run in the cloud are not seen, since no hook runs here.
 - Work is counted only while the office program runs, on this computer, for one person. There's no team view.
 - Work with real sessions over days wasn't tested. The counting was checked with made-up events and a restart.
 - The browser's own alert window wasn't seen: the test replaces it with a stand-in.
