@@ -58,6 +58,27 @@ try {
   const { agents } = await state();
   assert.deepEqual(agents.map((a) => [a.project, a.state]), [['shop-api', 'think']]);
   assert.ok(!JSON.stringify(agents).includes('PRIVATE'));
+  // a terminal: open one, type something, and see the answer of a real shell
+  const term = (p, body) => fetch(`${url}/api/terminal${p}`, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }),
+    stream = await term('/stream');
+  let shown = '';
+  (async () => {
+    let rest = '';
+    for await (const c of stream.body.pipeThrough(new TextDecoderStream())) {
+      const l = (rest + c).split('\n\n');
+      rest = l.pop();
+      for (const m of l.filter((x) => x.startsWith('data: ')).map((x) => JSON.parse(x.slice(6)))) if (m.d) shown += Buffer.from(m.d, 'base64');
+    }
+  })().catch(() => {});
+  const opened = await (await term('/open', { cwd: tmp, cols: 90, rows: 25 })).json();
+  assert.ok(opened.id, JSON.stringify(opened));
+  await term('/write', { id: opened.id, text: process.platform === 'win32' ? 'echo "sum=$(40+2) $env:AGENT_OFFICE_TERMINAL"\r' : 'echo "sum=$((40+2)) $AGENT_OFFICE_TERMINAL"\r' });
+  for (let i = 0; i < 120 && !shown.includes(`sum=42 ${opened.id}`); i++) await wait(250);
+  assert.ok(shown.includes(`sum=42 ${opened.id}`), `The terminal said: ${JSON.stringify(shown.slice(-800))}`);
+  assert.equal((await term('/size', { id: opened.id, cols: 100, rows: 30 })).status, 200);
+  assert.equal((await term('/close', { id: opened.id })).status, 200);
+  await wait(1000);
+  console.log('The terminal works.');
   await post('disconnect', { tool: 'claude' });
   assert.ok(!fs.readFileSync(path.join(claude, 'settings.json'), 'utf8').includes('office-hook'));
   await post('quit', {});

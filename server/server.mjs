@@ -10,6 +10,7 @@ import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
 import { Machine } from './machine.mjs';
 import { Control, LIMIT } from './control.mjs';
+import { Terminals, missing, folders as subfolders } from './terminal.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
@@ -24,6 +25,8 @@ const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site
 const TYPE = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
@@ -32,6 +35,16 @@ const TYPE = {
   '.svg': 'image/svg+xml',
 };
 
+/** Which scripts the page may run: its own files and the few lines inside it. A name or a text from outside can never become one. */
+const policies = new Map();
+function policy(f, mark) {
+  const had = policies.get(f);
+  if (had?.mark === mark) return had.text;
+  const own = [...fs.readFileSync(f, 'utf8').matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`),
+    text = `default-src 'self'; script-src 'self' ${own.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`;
+  policies.set(f, { mark, text });
+  return text;
+}
 export function createOffice({
   token,
   usageToken = null,
@@ -45,6 +58,8 @@ export function createOffice({
   github = {},
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
+  terminal = () => false, // whether the page may open terminals
+  window: openAgain = null, // opens another window of this office, with a code for it
   codex = [],
   codexCommand,
   agy = false,
@@ -128,6 +143,13 @@ export function createOffice({
     told: (session) => tell(session, 'turn.start'),
     changed: () => push(),
   });
+  const terminals = new Terminals({
+    on: terminal,
+    // a session can't say goodbye when its terminal is closed
+    ended: (id) => {
+      for (const a of state.snapshot()) if (a.term === id && !a.parent) tell(a.id, 'agent.leave');
+    },
+  });
   const count_ = (e) => {
     const session = e.parent || e.agent;
     if (e.billing || e.via) usage.session(session, { ...e, name: undefined });
@@ -172,6 +194,7 @@ export function createOffice({
       }
       delete e.computer;
       if (from) {
+        delete e.term;
         e.computer = from;
         for (const k of ['agent', 'parent']) if (e[k]) e[k] = `${from}~${e[k]}`;
       }
@@ -281,6 +304,42 @@ export function createOffice({
     });
   };
 
+  /** Terminals: only for the page with the key, reading too. */
+  const term = (q, r, url) => {
+    const what = url.pathname.slice('/api/terminal'.length).slice(1);
+    if (!control.ok(q.headers['x-office-key'])) {
+      q.resume();
+      return send(r, 401, { error: OPEN });
+    }
+    if (q.method === 'GET') {
+      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
+      if (what === 'folders') return send(r, 200, subfolders(url.searchParams.get('at')));
+      if (what === 'stream') {
+        const key = control.key;
+        return terminals.watch(r, () => control.key === key);
+      }
+      return send(r, 404, { error: 'Not found' });
+    }
+    if (q.method !== 'POST' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
+      q.resume();
+      return send(r, 405, { error: 'Post JSON only' });
+    }
+    let b = '';
+    q.setEncoding('utf8');
+    q.on('data', (d) => {
+      if (b.length <= 2e6) b += d;
+    });
+    q.on('end', () => {
+      let j;
+      try {
+        j = JSON.parse(b);
+      } catch {
+        return send(r, 400, { error: 'Not JSON' });
+      }
+      const got = terminals.do(what, j && typeof j === 'object' ? j : {});
+      send(r, !got ? 404 : got.error ? 409 : 200, got || { error: 'Not found' });
+    });
+  };
   /** Budgets and "Refresh now": only from the office's own page, never from another site or a plain form. */
   const OPEN = quit
     ? 'This window can only watch. Close it and open the office again.'
@@ -392,11 +451,14 @@ export function createOffice({
       // the app was started again and takes over
       q.resume();
       if (!quit || !ok(q.headers.authorization)) return send(r, 401, { error: 'Wrong or missing token' });
+      // not while something runs in a terminal: this one goes on and opens the window itself
+      if (terminals.running && openAgain) return openAgain(control.once()).then((o) => send(r, 200, { opened: o }));
       send(r, 200, {});
       return setTimeout(quit, 100);
     }
     if ((url.pathname === '/api/open' || url.pathname.startsWith('/api/setup/')) && q.method === 'POST') return ours(q, r, url.pathname.slice(5));
     if (url.pathname.startsWith('/api/costs/') && q.method === 'POST') return ours(q, r, url.pathname.slice(11));
+    if (url.pathname === '/api/terminal' || url.pathname.startsWith('/api/terminal/')) return term(q, r, url);
     if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
     if (url.pathname === '/api/state')
@@ -412,7 +474,7 @@ export function createOffice({
       if (!setup) return send(r, 404, { error: 'Not found' });
       // only for the user's own window: a computer that reports here through a tunnel can open the page too
       if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
-      return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url }), (e) => send(r, 500, { error: e.message }));
+      return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url, terminals: terminals.running }), (e) => send(r, 500, { error: e.message }));
     }
     if (url.pathname === '/api/machine') return machine.report().then((x) => send(r, 200, x));
     if (url.pathname === '/api/github') {
@@ -458,6 +520,7 @@ export function createOffice({
         'content-type': TYPE[path.extname(p)] || 'application/octet-stream',
         'content-length': s.size,
         etag: tag,
+        ...(path.extname(p) === '.html' ? { 'content-security-policy': policy(p, tag) } : {}),
         'cache-control': 'no-cache',
       });
       if (q.method === 'HEAD') return r.end();
@@ -478,6 +541,7 @@ export function createOffice({
     usage,
     work,
     control,
+    terminals,
     costs,
     pulls,
     phone: pocket,
@@ -502,6 +566,7 @@ export function createOffice({
         clearInterval(look);
         clearTimeout(timer);
         work.end();
+        terminals.end();
         for (const c of clients) c.end();
         server.close(a);
         server.closeAllConnections?.();

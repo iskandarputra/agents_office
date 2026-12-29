@@ -179,7 +179,9 @@ export class Control {
     if (!ask) {
       this.shown = null;
       box.replaceChildren();
-      $('askq').textContent = this.key
+      $('askq').textContent = this.key && d.term
+        ? 'Answer it in its terminal.'
+        : this.key
         ? 'This one can only be answered where the session is running.'
         : this.there
           ? 'Answer it where this session is running. To answer here, close this window and open the office again.'

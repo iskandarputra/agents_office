@@ -1,11 +1,14 @@
-# Builds the apps for Windows, macOS and Linux, and tries each one. A tag such as v1.10.0 also makes a draft release with them.
+# Builds the apps for Windows, macOS and Linux, and tries each one, after a merge to main or when started by hand under Actions. A tag such as v1.10.0 also makes a draft release with them.
 name: apps
 on:
-  pull_request:
-    paths: ['pack/**', 'bin/**', 'server/**', 'hook/**', 'test/**', 'package.json', '.github/workflows/apps.yml']
   push:
+    branches: [main]
+    paths: ['pack/**', 'bin/**', 'server/**', 'hook/**', 'site/**', 'test/**', 'package.json', '.github/workflows/apps.yml']
     tags: ['v*']
   workflow_dispatch:
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

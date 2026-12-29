@@ -1,0 +1,178 @@
+[
+ {
+  "event": "SessionStart",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "SessionStart",
+   "timestamp": "2026-12-29T06:44:29.716Z",
+   "source": "startup"
+  }
+ },
+ {
+  "event": "BeforeAgent",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "BeforeAgent",
+   "timestamp": "2026-12-29T06:44:29.732Z",
+   "prompt": "SECRET-prompt do it"
+  }
+ },
+ {
+  "event": "PreCompress",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreCompress",
+   "timestamp": "2026-12-29T06:44:29.744Z",
+   "trigger": "auto"
+  }
+ },
+ {
+  "event": "BeforeTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-29T06:44:29.817Z",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt"
+   }
+  }
+ },
+ {
+  "event": "AfterTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "AfterTool",
+   "timestamp": "2026-12-29T06:44:29.832Z",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt"
+   },
+   "tool_response": {
+    "llmContent": "hello there\n"
+   }
+  }
+ },
+ {
+  "event": "BeforeTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-29T06:44:29.858Z",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/ge.txt",
+    "content": "SECRET-content"
+   }
+  }
+ },
+ {
+  "event": "AfterTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "AfterTool",
+   "timestamp": "2026-12-29T06:44:29.871Z",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/ge.txt",
+    "content": "SECRET-content"
+   },
+   "tool_response": {
+    "llmContent": "Successfully created and wrote to new file: /home/me/shop/ge.txt. Here is the updated code:\nSECRET-content"
+   }
+  }
+ },
+ {
+  "event": "BeforeTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-29T06:44:29.895Z",
+   "tool_name": "run_shell_command",
+   "tool_input": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc"
+   }
+  }
+ },
+ {
+  "event": "AfterTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "AfterTool",
+   "timestamp": "2026-12-29T06:44:29.932Z",
+   "tool_name": "run_shell_command",
+   "tool_input": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc"
+   },
+   "tool_response": {
+    "llmContent": "<untrusted_context>\nOutput: SECRET-arg\nProcess Group PGID: 519651\n</untrusted_context>"
+   }
+  }
+ },
+ {
+  "event": "BeforeTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "BeforeTool",
+   "timestamp": "2026-12-29T06:44:29.965Z",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/none.txt"
+   }
+  }
+ },
+ {
+  "event": "AfterTool",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "AfterTool",
+   "timestamp": "2026-12-29T06:44:29.979Z",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/none.txt"
+   },
+   "tool_response": {
+    "llmContent": "Could not read file because no file was found at the specified path.",
+    "error": {
+     "message": "File not found: /home/me/shop/none.txt",
+     "type": "file_not_found"
+    }
+   }
+  }
+ },
+ {
+  "event": "AfterAgent",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "AfterAgent",
+   "timestamp": "2026-12-29T06:44:30.022Z",
+   "prompt": "SECRET-prompt do it",
+   "prompt_response": "All done.",
+   "stop_hook_active": false
+  }
+ },
+ {
+  "event": "SessionEnd",
+  "in": {
+   "session_id": "ac703f54-a986-41a6-885d-25f37abe0475",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "SessionEnd",
+   "timestamp": "2026-12-29T06:44:30.043Z",
+   "reason": "exit"
+  }
+ }
+]

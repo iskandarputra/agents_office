@@ -61,7 +61,7 @@ if (known[cmd])
       fail(`I don't know the option ${x}. Run "node bin/office.mjs help" to see them all.`);
 const tool = () => {
   const t = { antigravity: 'agy' }[words[0]] || words[0] || 'claude';
-  if (!C.TOOLS[t]) fail(`I can connect claude, codex or agy, not ${t}. For anything else, see docs/EVENTS.md.`);
+  if (!C.TOOLS[t]) fail(`I can connect ${Object.keys(C.TOOLS).join(', ')}, not ${t}. For anything else, see docs/EVENTS.md.`);
   return t;
 };
 const linked = S.linked;
@@ -96,6 +96,8 @@ const make = async (quit) => {
     agy: () => linked().some((x) => x.tool === 'agy' && x.usage !== false) || (!linked().some((x) => x.tool === 'agy') && agyThere),
     setup: S,
     quit,
+    terminal: () => config().terminal !== false,
+    window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
 };
 const stopWith = (o) => {
@@ -131,6 +133,7 @@ async function app() {
     // the page's key is only in the running program, which gives it to nobody. So for a window that can do more than watch, start afresh
     const r = await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` } }).catch(() => null);
     if (!r?.ok) return show();
+    if ((await r.json().catch(() => ({}))).opened) return; // terminals are open there, so it stays and has opened the window
     for (let i = 0; i < 40 && (await there(port)); i++) await new Promise((ok) => setTimeout(ok, 100));
   }
   let o;
@@ -239,25 +242,20 @@ try {
       const r = S.disconnect(x.tool, x.dir);
       console.log(
         r.changed
-          ? `Disconnected ${C.TOOLS[x.tool].name}: ${r.file}\n  The version before this is saved in ${r.backup}`
+          ? `Disconnected ${C.TOOLS[x.tool].name}: ${r.file}${r.backup ? `\n  The version before this is saved in ${r.backup}` : ''}`
           : `Nothing to remove in ${r.file}`,
       );
     }
-  } else if (cmd === 'settings')
-    console.log(
-      JSON.stringify(
-        C.settings({
-          tool: tool(),
-          steps: true,
-          account: one('--account'),
-          detail: has('--detail'),
-          data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
-        }),
-        null,
-        2,
-      ),
-    );
-  else if (cmd === 'status') {
+  } else if (cmd === 'settings') {
+    const s = C.settings({
+      tool: tool(),
+      steps: true,
+      account: one('--account'),
+      detail: has('--detail'),
+      data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
+    });
+    console.log(typeof s === 'string' ? s : JSON.stringify(s, null, 2)); // OpenCode and Copilot CLI have a file for it
+  } else if (cmd === 'status') {
     const c = config();
     if (!linked().length) console.log('Nothing is connected yet.');
     for (const x of linked()) {
@@ -413,17 +411,17 @@ A change shows with the next thing a session does.`);
 All of this also works without the window:
 
   start [--port 4317]          Run the office and print its address
-  connect [claude|codex|agy]   Let the office see that tool's activity. Without a name it's Claude Code
+  connect [TOOL]               Let the office see that tool's activity: claude, codex, opencode, gemini, copilot, qwen
+                               or agy. Without a name it's Claude Code
           [--dir FOLDER]       A different settings folder. Repeat it for more than one account
           [--account NAME]     What to call this account in the office
           [--detail]           Also show your messages and task names
           [--control]          Also answer and write to sessions on the page (Claude Code)
           [--no-usage]         Leave out plan limits and token counts
-  disconnect [claude|codex|agy]
-                               Remove the office from their settings
+  disconnect [TOOL]            Remove the office from its settings. Without a name from all of them
   roles                        Choose a role for each project folder
   status                       Check what is connected and running
-  settings [claude|codex|agy]  Print the settings instead of changing any file
+  settings [TOOL]              Print the settings instead of changing any file
   github OWNER/NAME [...]      Show pull requests of these repositories (needs gh). "github off" stops it
   phone new                    A message to your phone when a session waits for you
         [ADDRESS|test|off]     Your own ntfy address, a test, or no more messages

@@ -1,0 +1,373 @@
+[
+ {
+  "event": "SessionStart",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "SessionStart",
+   "timestamp": "2026-12-29T06:44:29.295Z",
+   "permission_mode": "yolo",
+   "source": "startup",
+   "model": "fake-model"
+  }
+ },
+ {
+  "event": "Notification",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "Notification",
+   "timestamp": "2026-12-29T06:44:29.326Z",
+   "permission_mode": "yolo",
+   "message": "Successfully authenticated with openai",
+   "notification_type": "auth_success",
+   "title": "Authentication successful"
+  }
+ },
+ {
+  "event": "UserPromptSubmit",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "UserPromptSubmit",
+   "timestamp": "2026-12-29T06:44:29.436Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "prompt": "SECRET-prompt do it",
+   "submitted_prompt": "SECRET-prompt do it"
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:29.672Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt",
+    "absolute_path": "/home/me/shop/notes.txt"
+   },
+   "tool_use_id": "toolu_1798526669671_qgpbqioaj",
+   "tool_call_id": "call_cqykbff"
+  }
+ },
+ {
+  "event": "PostToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUse",
+   "timestamp": "2026-12-29T06:44:29.710Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt",
+    "absolute_path": "/home/me/shop/notes.txt"
+   },
+   "tool_response": {
+    "llmContent": "hello there\n"
+   },
+   "tool_use_id": "toolu_1798526669671_qgpbqioaj",
+   "tool_call_id": "call_cqykbff",
+   "duration_ms": 5
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:29.743Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/qw.txt",
+    "content": "SECRET-content"
+   },
+   "tool_use_id": "toolu_1798526669743_w0yvl59l6",
+   "tool_call_id": "call_cnzhz52"
+  }
+ },
+ {
+  "event": "PostToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUse",
+   "timestamp": "2026-12-29T06:44:29.766Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "write_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/qw.txt",
+    "content": "SECRET-content"
+   },
+   "tool_response": {
+    "llmContent": "Successfully created and wrote to new file: /home/me/shop/qw.txt."
+   },
+   "tool_use_id": "toolu_1798526669743_w0yvl59l6",
+   "tool_call_id": "call_cnzhz52",
+   "duration_ms": 7
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:29.791Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "run_shell_command",
+   "tool_input": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc",
+    "is_background": false
+   },
+   "tool_use_id": "toolu_1798526669791_uljxn0mhq",
+   "tool_call_id": "call_cd3yz7b"
+  }
+ },
+ {
+  "event": "PostToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUse",
+   "timestamp": "2026-12-29T06:44:29.844Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "run_shell_command",
+   "tool_input": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc",
+    "is_background": false
+   },
+   "tool_response": {
+    "llmContent": "Directory: (root)\nOutput (stdout and stderr combined): SECRET-arg\nExecution Error: (none)\nExit Code: 0\nSignal: (none)\nProcess Group PGID: (none)"
+   },
+   "tool_use_id": "toolu_1798526669791_uljxn0mhq",
+   "tool_call_id": "call_cd3yz7b",
+   "duration_ms": 9
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:29.863Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/none.txt"
+   },
+   "tool_use_id": "toolu_1798526669863_ctdfrc7rx",
+   "tool_call_id": "call_ce1vkwn"
+  }
+ },
+ {
+  "event": "PostToolUseFailure",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUseFailure",
+   "timestamp": "2026-12-29T06:44:29.880Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_use_id": "toolu_1798526669863_ctdfrc7rx",
+   "tool_call_id": "call_ce1vkwn",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/none.txt"
+   },
+   "error": "File not found: /home/me/shop/none.txt",
+   "is_interrupt": false,
+   "duration_ms": 0
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:29.910Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "agent",
+   "tool_input": {
+    "description": "SECRET-task",
+    "prompt": "HELPER SECRET",
+    "subagent_type": "general-purpose"
+   },
+   "tool_use_id": "toolu_1798526669910_yaifxxppp",
+   "tool_call_id": "call_c09344q"
+  }
+ },
+ {
+  "event": "SubagentStart",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "SubagentStart",
+   "timestamp": "2026-12-29T06:44:29.948Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "agent_id": "general-purpose-call_c09344q",
+   "agent_type": "general-purpose"
+  }
+ },
+ {
+  "event": "PostToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUse",
+   "timestamp": "2026-12-29T06:44:29.982Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "tool_name": "agent",
+   "tool_input": {
+    "description": "SECRET-task",
+    "prompt": "HELPER SECRET",
+    "subagent_type": "general-purpose"
+   },
+   "tool_response": {
+    "llmContent": "Background agent launched successfully.\ntask_id: general-purpose-call_c09344q (internal ID \u2014 do not mention to the user. Use send_message to continue this agent, or task_stop to cancel.)\nThe agent is working in the background. Its result arrives as a <task-notification> for this task_id in a later turn; you will not see it in this turn.\nDo not treat the agent as cancelled or relaunch it because the notification has not arrived yet \u2014 the result comes under the original task_id.\nDo not duplicate this agent's work \u2014 avoid working with the same files or topics it is using. Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nDo not read or tail its output file while it runs, and never predict its findings. If the user asks about progress before the notification lands, say the agent is still running and report only the status you know.\noutput_file: /home/me/shop (for review after the completion notification, not for polling)"
+   },
+   "tool_use_id": "toolu_1798526669910_yaifxxppp",
+   "tool_call_id": "call_c09344q",
+   "duration_ms": 40
+  }
+ },
+ {
+  "event": "PreToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PreToolUse",
+   "timestamp": "2026-12-29T06:44:30.088Z",
+   "permission_mode": "yolo",
+   "agent_id": "general-purpose-call_c09344q",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e#general-purpose-call_c09344q#0",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt",
+    "absolute_path": "/home/me/shop/notes.txt"
+   },
+   "tool_use_id": "toolu_1798526670087_2ufgjh4ts",
+   "tool_call_id": "call_c3evybn"
+  }
+ },
+ {
+  "event": "Stop",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "Stop",
+   "timestamp": "2026-12-29T06:44:30.124Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "stop_hook_active": false,
+   "last_assistant_message": "All done.",
+   "background_tasks": [
+    {
+     "id": "general-purpose-call_c09344q",
+     "status": "running",
+     "agent_type": "general-purpose",
+     "started_at": "2026-12-29T06:44:29.970Z",
+     "description": "SECRET-task"
+    }
+   ],
+   "crons": [],
+   "context_usage": 0.0005,
+   "context_limit": 200000,
+   "input_tokens": 100
+  }
+ },
+ {
+  "event": "PostToolUse",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "PostToolUse",
+   "timestamp": "2026-12-29T06:44:30.196Z",
+   "permission_mode": "yolo",
+   "agent_id": "general-purpose-call_c09344q",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e#general-purpose-call_c09344q#0",
+   "tool_name": "read_file",
+   "tool_input": {
+    "file_path": "/home/me/shop/notes.txt",
+    "absolute_path": "/home/me/shop/notes.txt"
+   },
+   "tool_response": {
+    "llmContent": "hello there\n"
+   },
+   "tool_use_id": "toolu_1798526670087_2ufgjh4ts",
+   "tool_call_id": "call_c3evybn",
+   "duration_ms": 8
+  }
+ },
+ {
+  "event": "SubagentStop",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "SubagentStop",
+   "timestamp": "2026-12-29T06:44:30.283Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "stop_hook_active": false,
+   "agent_id": "general-purpose-call_c09344q",
+   "agent_type": "general-purpose",
+   "last_assistant_message": "All done.",
+   "background_tasks": [
+    {
+     "id": "general-purpose-call_c09344q",
+     "status": "running",
+     "agent_type": "general-purpose",
+     "started_at": "2026-12-29T06:44:29.970Z",
+     "description": "SECRET-task"
+    }
+   ],
+   "crons": []
+  }
+ },
+ {
+  "event": "Stop",
+  "in": {
+   "session_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e",
+   "cwd": "/home/me/shop",
+   "hook_event_name": "Stop",
+   "timestamp": "2026-12-29T06:44:30.399Z",
+   "permission_mode": "yolo",
+   "prompt_id": "279ade65-f9aa-4d75-a42a-68b3b9cea89e########0",
+   "stop_hook_active": false,
+   "last_assistant_message": "All done.",
+   "background_tasks": [
+    {
+     "id": "general-purpose-call_c09344q",
+     "status": "completed",
+     "agent_type": "general-purpose",
+     "started_at": "2026-12-29T06:44:29.970Z",
+     "description": "SECRET-task"
+    }
+   ],
+   "crons": [],
+   "context_usage": 0.0005,
+   "context_limit": 200000,
+   "input_tokens": 100
+  }
+ }
+]

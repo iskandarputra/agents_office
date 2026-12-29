@@ -1,6 +1,6 @@
 # The apps
 
-What people download: the office with Node inside. Nothing else to install, no terminal.
+What people download: the office with Node inside. Nothing else to install, and no commands to type.
 
 | | File | Where it goes | Starts with |
 |---|---|---|---|
@@ -22,12 +22,14 @@ node pack/smoke.mjs FOLDER     # opens it, connects, sends a session, closes it.
 
 `appimage` needs [appimagetool](https://github.com/AppImage/appimagetool) (`APPIMAGETOOL=/path`), `win` needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6 (`ISCC=path`).
 
+`win` also fetches [node-pty](https://github.com/microsoft/node-pty) 1.1.0 from npm, for the terminal in the office, and stops if it isn't exactly the file that was checked. To change its version, change the address and the checksum in `pack/build.mjs`.
+
 ## Release
 
-`.github/workflows/apps.yml` builds and tries all of them for each pull request that touches them. The files are under **Artifacts** of that run.
+`.github/workflows/apps.yml` builds and tries all of them after a merge to `main`, not for each pull request. To try a branch before merging: `gh workflow run apps.yml --ref BRANCH`. The files are under **Artifacts** of that run.
 
 A tag makes a release as a draft, which nobody sees until you publish it:
 
 1. Set the version in `package.json` and `CITATION.cff`.
-2. `git tag v1.11.0 && git push origin v1.11.0`
+2. `git tag v1.12.0 && git push origin v1.12.0`
 3. When the run is done, open the draft under Releases, try the files, and publish.

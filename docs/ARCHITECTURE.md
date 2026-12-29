@@ -25,6 +25,9 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/sources/claude-code.mjs` | Claude Code message to events; also names providers |
 | `server/sources/codex.mjs` | The same for Codex, with its own tool names |
 | `server/sources/antigravity.mjs` | The same for the Antigravity CLI |
+| `server/sources/gemini.mjs`, `qwen.mjs`, `copilot.mjs` | The same for these. `tools.mjs` has the words for steps they share |
+| `server/sources/opencode.mjs`, `hook/office-opencode.mjs` | OpenCode has plugins instead of hooks: ours runs inside it and sends events itself |
+| `server/terminal.mjs` | The terminals in the office |
 | `server/control.mjs` | Open questions and messages from the page, in memory only |
 | `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
 | `server/roles.mjs` | The role you chose for a folder. Runs in the hook, see `docs/ROBOTS.md` |
@@ -43,6 +46,10 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **Answering.** Only with `connect --control`. `office-answer.mjs ask` is a `PermissionRequest` hook. It posts the question to `/api/control/ask`, which stays open until you answer; if you answer in the terminal first, Claude Code ends the hook and the question goes from the page. `office-answer.mjs wait` starts in the background after each turn (`asyncRewake`) and holds `/api/control/wait` open; a message ends it with exit code 2, which wakes the session. Both use the token. The page reads `GET /api/control` and posts to `/answer` and `/say` with the header `x-office-key`. The stream carries only a string that changes when there is something new to fetch. If the office is closed, both hooks try again every 2 seconds.
 
+**Terminals.** `server/terminal.mjs` starts them: with `script`, which Linux and macOS have, or with node-pty in the Windows app. `/api/terminal` answers only with `x-office-key`, for reading too, so the token isn't enough. `GET /stream` sends what they show, `/folders` helps to choose a folder, `POST /open`, `/write`, `/size` and `/close` do the rest. The last 400 kB of each stay in memory for a page that opens later. A terminal has `AGENT_OFFICE_TERMINAL` in its environment; the hooks pass it on as `term`, and that is how a person leads to their terminal. When one ends, its sessions leave.
+
+**What the page may run.** The page comes with a Content-Security-Policy: only its own files, and the inline scripts by their hash. A name from the feed can't become code that uses the key.
+
 **States.** `need` (waiting for you), `quiet` (silent for too long, so unknown), `work` (a tool is running), `think` (in a turn, no tool), `failed`, `idle` (turn over). When several apply, `settle()` picks the first in this order.
 
 **Restart.** The log is replayed when the server starts, so the room is as you left it.
@@ -51,7 +58,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 - `node bin/office.mjs` starts the office and opens it with `server/window.mjs`: a window of the Chrome, Edge or Brave that is there, or else the usual browser.
 - A command line can be read by other programs, so the window gets a code, not the key. `Control.once()` makes it, and the page swaps it at `/api/open`. It works once, for a minute. If it's used a second time, the key is replaced and nobody has it.
-- The running program gives its key to nobody. Opening the office again therefore ends the old one (`/api/quit`, with the token) and starts afresh.
+- The running program gives its key to nobody. Opening the office again therefore ends the old one (`/api/quit`, with the token) and starts afresh. If terminals run in it, it isn't ended: it opens the new window itself, with a new code.
 - `site/js/windows.js` has what all windows share, and Settings: each section is a dialog of its own, and the list of sections moves into the open one.
 - `site/js/setup.js` is the page, `server/setup.mjs` does the work, also for the commands. `/api/setup` needs the page's key, for reading too: a computer that comes in through a tunnel can open the page, but must not change anything here.
 - `pack/build.mjs` puts Node and the office into an installer, `.github/workflows/apps.yml` builds and tries each on its own system. See [APPS.md](APPS.md). `server/runtime.mjs` copies the hooks to a place that stays, for the AppImage and macOS.
@@ -75,6 +82,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `yours.js` | Moods, presenting (`Mask`), walls, pictures, alert rules, saving and loading choices |
 | `alerts.js` | The tab's title and the browser's alerts |
 | `control.js` | Answering and writing in the panel |
+| `terminal.js` | The terminals, drawn with xterm.js, which loads on first use |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |
 | `room.js` | Loads the room, glass, view outside, sunlight |

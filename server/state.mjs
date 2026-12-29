@@ -38,6 +38,7 @@ export class State {
       parent: e.parent || null,
       source: e.source,
       account: e.account || 'default',
+      term: '', // the office's own terminal it runs in, see terminal.mjs
       computer: e.computer || '', // another computer of yours, see "computers"
       project: e.project || this.agents.get(e.parent)?.project || '',
       name: this.name(e),
@@ -93,18 +94,20 @@ export class State {
     }
     if (e.model) a.model = e.model;
     if (e.provider) a.provider = e.provider;
+    if (e.term) a.term = e.term;
     if (e.job) a.job = e.job === 'none' ? '' : e.job;
     if (e.project && !a.parent && !a.project) a.project = e.project;
     if (['turn.start', 'turn.end', 'turn.stopped', 'turn.failed'].includes(e.type)) a.fails = null;
     if (e.name && !a.parent && e.type === 'agent.arrive' && !a.name.startsWith(e.name)) a.name = this.name(e);
-    const late = e.ts < a.ts - 250;
+    const late = e.ts < a.ts - 250,
+      before = e.ts < a.ts;
     a.ts = Math.max(a.ts, e.ts);
     const clear = () => {
       a.need = null;
     };
     switch (e.type) {
       case 'agent.arrive':
-        if (!fresh && !a.parent) {
+        if (!fresh && !a.parent && !before) {
           a.turn = false;
           a.run.clear();
           clear();
@@ -150,6 +153,8 @@ export class State {
         break;
       case 'tool.start':
         a.turn = true;
+        // Qwen Code says nothing when it turns a change down itself. It never changes a file next to another step, so that one is over.
+        if (a.source === 'qwen') for (const [k, s] of a.run) if (s.kind === 'edit') a.run.delete(k);
         a.failed = a.stopped = false;
         a.tools++;
         if (a.ended?.has(e.call)) {

@@ -1245,6 +1245,97 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
   });
 });
+await part('terminal', { test, live: true, server: { terminal: () => true } }, async (p, office) => {
+  const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
+    sees = async (re) => {
+      for (let i = 0; i < 80; i++) {
+        if (re.test(await rows())) return;
+        await p.waitForTimeout(100);
+      }
+      assert.fail(`${re} isn't in:\n${await rows()}`);
+    };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-term-'));
+  fs.mkdirSync(path.join(dir, 'shop-api'));
+  const ready = () => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+  await check('terminal: a window without the key gets none', async () => {
+    await p.click('#termb');
+    await p.waitForSelector('#termno:not([hidden])');
+    assert.match(await text(p, '#termno'), /can only watch/);
+    assert.ok(!(await shown(p, '#termgo')));
+  });
+  await check('terminal: the start screen offers tools, a shell and folders', async () => {
+    await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+    await p.reload();
+    await ready();
+    await p.waitForTimeout(1900);
+    await p.click('#termb');
+    await p.waitForSelector('#termt button');
+    assert.match(await text(p, '#termt'), /Just a terminal/);
+    await p.fill('#termf', path.join(dir, 'sho'));
+    await p.waitForFunction(() => /shop-api/.test(document.getElementById('termfl').innerHTML));
+    await shot(p, 'terminal-new');
+    await p.fill('#termf', path.join(dir, 'nowhere'));
+    await p.click('#termt button:last-child');
+    await p.waitForFunction(() => /no folder/.test(document.getElementById('termsaid').textContent));
+  });
+  await check('terminal: a shell answers, and its keys do nothing in the room', async () => {
+    await p.fill('#termf', path.join(dir, 'shop-api'));
+    await p.click('#termt button:last-child');
+    await p.waitForSelector('.tscreen .xterm-rows');
+    const tags = await p.evaluate(() => office.LOOK.tags);
+    await p.keyboard.type('echo hello-$((40+2)); basename "$PWD"; echo "t=$AGENT_OFFICE_TERMINAL"\n');
+    await sees(/hello-42/);
+    await sees(/\nshop-api/);
+    assert.equal(await p.evaluate(() => office.LOOK.tags), tags);
+    await shot(p, 'terminal');
+    assert.ok(await p.evaluate(() => document.getElementById('term').getBoundingClientRect().bottom < document.getElementById('dock').getBoundingClientRect().top));
+  });
+  await check('terminal: the person who works in it leads to it, and waves on its tab', async () => {
+    const id = office.terminals.list()[0].id;
+    office.take([{ type: 'turn.start', agent: 'a', project: 'shop-api', source: 'opencode', term: id }, { type: 'input.needed', agent: 'a', project: 'shop-api', source: 'opencode', term: id, text: 'Needs permission: running git' }]);
+    await p.waitForSelector('#termtabs .need');
+    await p.click('#termx');
+    assert.ok(!(await shown(p, '#term')));
+    await step(p, 1);
+    await p.evaluate(() => office.select(office.sim.ids.get('a')));
+    await step(p, 1);
+    assert.match(await text(p, '#askq'), /in its terminal/);
+    assert.match(await text(p, '#prole'), /OpenCode/);
+    await p.click('#pterm button');
+    await sees(/hello-42/);
+    const apart = await p.evaluate(() => document.getElementById('panel').getBoundingClientRect().bottom <= document.getElementById('term').getBoundingClientRect().top);
+    await shot(p, 'terminal-person');
+    assert.ok(apart, 'the panel lies over the terminal');
+  });
+  await check('terminal: it goes on while the page is away, and shows what was there', async () => {
+    await p.keyboard.type('sleep 1; echo later-$((50+5))\n');
+    await p.reload();
+    await ready();
+    await p.waitForTimeout(1900);
+    await p.click('#termb');
+    await sees(/hello-42[^]*later-55/);
+    const count = () => p.evaluate(() => document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div').length),
+      small = await count();
+    await p.click('#termbig');
+    await p.waitForTimeout(500);
+    const big = await count();
+    assert.ok(big > small + 5, `${small} rows, then ${big}`);
+    await p.keyboard.type('stty size\n');
+    await sees(new RegExp(`\\n${big} \\d+`));
+    await p.click('#termbig');
+  });
+  await check('terminal: ending asks once, and then it is gone', async () => {
+    await p.click('#termend');
+    assert.match(await text(p, '#termend'), /End what runs here/);
+    assert.equal(office.terminals.running, 1);
+    await p.click('#termend');
+    await p.waitForSelector('#termtabs button', { state: 'detached' });
+    assert.equal(office.terminals.running, 0);
+    assert.ok(await shown(p, '#termgo'));
+    await p.click('#termx');
+  });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 await part('calm', { test, day: 'off', calm: true, width: 390, height: 780 }, async (p) => {
   await check('calm: no moving camera, no party by itself, colours stand still', async () => {
     assert.equal(await p.getAttribute('#jfollow', 'aria-pressed'), 'false');

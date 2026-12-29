@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours, setup (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -23,8 +23,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/sources/*.mjs` turn one tool's messages into events. `server/events.mjs` is the event format. `server/state.mjs` turns events into agents. `server/server.mjs` serves both.
 - `server/usage.mjs` counts tokens and holds plan limits. `hook/office-status.mjs` is the status line that brings the limits. `site/js/usage.js` shows them.
 - `server/work.mjs` keeps how long agents worked and waited per project, `site/js/work.js` shows it, `site/js/alerts.js` tells you when a session needs you. What all this is for: `docs/USE-CASES.md`.
-- `hook/office-hook.mjs` runs inside Claude Code, Codex and Antigravity. `server/connect.mjs` installs it.
+- `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
+- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
@@ -45,6 +46,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - What is asked and answered stays in memory: never in a file, the log, `/api/state` or `/api/stream`. The page's key is made at each start and never written to a file, because agents can read files. The token in `config.json` must not be enough to answer. `/api/setup` needs the page's key too, and a command line gets only a code that works once.
 - `hook/office-hook.mjs` must never print, block or fail. Claude Code reads what a hook prints. The one exception: for Antigravity it prints `{}`, which means "no opinion". `hook/office-answer.mjs` may wait and print, but only the user's answer, and it leaves at once for `claude -p` (not for Remote Control, where the user is there) and when anything is wrong.
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
+- A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
 - Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. Another computer comes in through a tunnel, with a key that is good for events only.
@@ -68,6 +70,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - The page's materials are three.js materials changed by text replacement in `core.js` `patch()`. A new three.js version can break it silently, so compare pictures before and after.
 - The sun's shadow map is read as plain depth (`BasicShadowMap`): `core.js` makes the shadows soft, and `fx.js` and `air.js` look up what is in the sun. Another shadow type breaks all three.
 - Materials of the room write how smooth they are into the picture's alpha, for the reflections in `fx.js`. A new opaque material without `patch()` leaves 1, which means none.
+- Copilot CLI refuses a step when a hook before it fails, so its command ends with `|| true`. Its `permissionRequest` also comes for steps it allows itself: only the notification counts as a question.
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.

@@ -19,7 +19,7 @@ An event is one small JSON object that says what just happened to one agent. Any
 | `job` | | A role: one from `site/js/roles.js`, or your own words up to 40 characters. `none` takes it away. The hook sets it from `roles.json` |
 | `parent` | | The `agent` id it helps. It sits near them and hands over its result |
 | `project` | | Folder or project |
-| `source` | | Which tool sent it, such as `claude-code`, `codex`, `antigravity` or `my-script` |
+| `source` | | Which tool sent it, such as `claude-code`, `codex`, `opencode`, `gemini`, `copilot`, `qwen`, `antigravity` or `my-script` |
 | `account` | | To tell accounts apart |
 | `model`, `provider` | | Shown in the panel |
 | `billing` | | `api` or `plan`: how this agent is paid for |
@@ -28,6 +28,7 @@ An event is one small JSON object that says what just happened to one agent. Any
 | `kind` | | For `tool.start`: `edit`, `read`, `run`, `web`, `plan`, `delegate` or `other`. Decides the pose |
 | `tool` | | The tool's own name. Links a question to the tool that asked |
 | `call` | | An id shared by the start and the end of one step. Needed when steps overlap |
+| `term` | | The office's own terminal it runs in, from `AGENT_OFFICE_TERMINAL`. Ignored when it comes from another computer |
 
 Other fields are dropped. Never put keys, messages or file contents in `text`.
 

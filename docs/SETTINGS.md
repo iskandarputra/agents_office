@@ -6,24 +6,28 @@
 |---|---|
 | none, or `app` | Opens the office in its own window, and starts it first if needed. `--port 4400`, `--no-window` (prints a link instead) |
 | `start` | `--port 4400` (remembered). Runs the office and opens nothing |
-| `connect [claude\|codex\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
-| `disconnect [claude\|codex\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
+| `connect [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
+| `disconnect [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
 | `phone [new\|ADDRESS\|test\|off]` | `--quiet 22-7`. A message to your phone, see below |
 | `github OWNER/NAME ...` | Repositories whose pull requests show. `github off` stops it |
 | `computers [add\|remove NAME]` | Other computers whose sessions show here |
 | `join NAME`, `leave` | On such a computer: `--key` and `--port`, as `computers add` prints them |
 | `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
-| `settings [claude\|codex\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
+| `settings [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
 | `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source`, `--job` |
 
 Everything from `connect` to `computers` is also on the page, under **Set up**. That needs the office's own window, or the link with `#key=` that `start` prints: any other page only watches. In the installed app the command is `agent-office` in `/opt/agent-office` (`.deb`), or the AppImage itself, with the same words behind it.
 
-Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, and `~/.gemini/config` for `agy`.
+Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, `OPENCODE_CONFIG_DIR` or `~/.config/opencode`, `~/.gemini` (`gemini`), `COPILOT_HOME` or `~/.copilot`, `QWEN_HOME` or `~/.qwen`, and `~/.gemini/config` for `agy`. OpenCode and Copilot get a file of their own there; the others get entries in their settings.
 
 `--detail` also shows your messages and task names. They stay on this computer, and they are written to the activity log.
 
 `--control` lets you answer and write to sessions on the page. Open the link with `#key=` that `start` prints; the key stays in that tab until the office closes. Running `connect` again without it takes it away.
+
+## Terminal
+
+Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes.
 
 ## Your phone
 
@@ -78,7 +82,7 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 
 | File | Holds |
 |---|---|
-| `config.json` | Port, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
+| `config.json` | Port, whether terminals are on, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
 | `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |

@@ -6,6 +6,7 @@
 // one from nodejs.org. How it works: docs/APPS.md
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'),
@@ -39,6 +40,23 @@ function office(to) {
   if (licence) put(path.join(to, 'LICENSE-node.txt'), fs.readFileSync(licence), 0o644);
   else if (process.env.CI) throw new Error("Node's licence has to go along, but it isn't next to this Node.");
   else console.warn("Node's licence isn't next to this Node. Don't give this build to others.");
+}
+/** Windows has no program that makes a terminal, so node-pty goes along (MIT). The exact file from npm, checked, and only what is needed. */
+async function terminal(app) {
+  const r = await fetch('https://registry.npmjs.org/node-pty/-/node-pty-1.1.0.tgz');
+  if (!r.ok) throw new Error(`node-pty: ${r.status}`);
+  const b = Buffer.from(await r.arrayBuffer()),
+    sum = crypto.createHash('sha512').update(b).digest('base64');
+  if (sum !== '20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==') throw new Error('This is not the node-pty that was checked.');
+  const at = path.join(dist, 'node-pty'),
+    to = path.join(app, 'vendor', 'node-pty'),
+    built = `prebuilds/win32-${process.arch}`;
+  fs.rmSync(at, { recursive: true, force: true });
+  put(path.join(at, 'node-pty.tgz'), b);
+  run('tar', ['-xzf', 'node-pty.tgz'], { cwd: at });
+  for (const f of ['package.json', 'LICENSE', `${built}/conpty.node`, `${built}/conpty_console_list.node`]) put(path.join(to, f), fs.readFileSync(path.join(at, 'package', f)));
+  fs.cpSync(path.join(at, 'package', 'lib'), path.join(to, 'lib'), { recursive: true, filter: (f) => !/\.(map|test\.js)$/.test(f) });
+  fs.rmSync(at, { recursive: true, force: true });
 }
 const png = fs.readFileSync(path.join(here, 'icon.png')),
   desktop = (exec) => `[Desktop Entry]
@@ -132,6 +150,7 @@ if (kind === 'mac') {
 }
 if (kind === 'win') {
   office(stage);
+  await terminal(path.join(stage, 'app'));
   // an .ico may hold a .png as it is, up to 256 pixels wide; 0 stands for 256
   const small = fs.readFileSync(path.join(here, 'icon-256.png')),
     head = Buffer.alloc(22);

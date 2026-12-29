@@ -47,6 +47,7 @@ export function clean(e, now = Date.now()) {
     ['provider', 60],
     ['billing', 10],
     ['via', 120],
+    ['term', 12], // the office's own terminal it runs in
     ['computer', 24], // only the server sets this, see take() in server.mjs
   ]) {
     const v = str(e[k], n);
