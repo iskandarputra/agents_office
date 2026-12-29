@@ -127,6 +127,15 @@ Click a person for:
 - **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
 - **Stop:** for a session that runs in the office's terminal
 
+**More ways to start it** in the same form:
+
+- **Put it on the board for later.** **Tasks** at the left shows what's to do, what runs and what's done. Start one there, or let them all run **one after another**, now or tonight, until a time you choose. It starts nothing new when a plan's limit gets close or your budget is used up. What ran is in the brief in the morning
+- **In a copy of its own.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
+- **Give the same task to a second one,** each in its own copy, and keep the better result
+- **Hand over when it's done,** for example to another tool that looks it over
+
+A task gets no more rights than you gave the tool. When it asks something, it waits for you, at night too. Nothing starts by itself after you restart the office.
+
 You can write to a session started here with any tool but Antigravity. For one started elsewhere, switch on **Answer from this page** below.
 
 ## Answer from the page

@@ -21,6 +21,7 @@ import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
 import { Session } from './session.js';
+import { Board } from './board.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
@@ -1049,6 +1050,7 @@ async function start() {
           terminal.agents(m.agents);
           $('taskb').hidden = !control.key;
           session.news();
+          board.take(d.tasks);
           replay.real(m.agents);
           if (!replay.on) {
             offset = Date.now() - d.now;
@@ -1722,13 +1724,15 @@ picture(true);
 const control = new Control({ say: (t) => ui.say(t) });
 control.onChange = () => {
   $('taskb').hidden = !control.key;
+  board.take(newest?.tasks);
   if (sel) panel(true);
 };
 const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
-const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)) });
+const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
 $('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
 const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
 $('taskb').onclick = () => terminal.task();
+const board = new Board({ key: () => control.key, see: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), terminal: (id) => terminal.show(id), task: () => terminal.task(), changes: (t) => session.changes(t) });
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),

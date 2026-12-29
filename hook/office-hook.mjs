@@ -2,7 +2,7 @@
 // Called by Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI or Antigravity when something happens in a session. It tells the office on this computer, and nothing else.
 // It never prints, never blocks and never fails, so they behave exactly as they would without it. The one exception is Antigravity,
 // which expects an answer from every hook: it gets {}, which means "no opinion".
-import http from 'node:http';
+import net from 'node:net'; // not node:http, which takes longer to load than everything else here
 import path from 'node:path';
 import fs from 'node:fs';
 import { fromHook, service, paidPerToken } from '../server/sources/claude-code.mjs';
@@ -65,25 +65,10 @@ process.stdin.on('end', () => {
     if (!e.parent) e.job = job;
   }
   const body = JSON.stringify(list),
-    r = http.request(
-      {
-        host: '127.0.0.1',
-        port: cfg.port,
-        path: '/api/events',
-        method: 'POST',
-        timeout: 1000,
-        headers: {
-          'content-type': 'application/json',
-          'content-length': Buffer.byteLength(body),
-          authorization: `Bearer ${cfg.token}`,
-        },
-      },
-      (s) => {
-        s.resume();
-        s.on('end', done);
-      },
-    );
-  r.on('error', done);
-  r.on('timeout', done);
-  r.end(body);
+    s = net.connect(Number(cfg.port), '127.0.0.1');
+  s.setTimeout(1000, done);
+  s.on('error', done);
+  s.on('data', done); // it has arrived
+  s.on('close', done);
+  s.end(`POST /api/events HTTP/1.1\r\nhost: 127.0.0.1\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\nauthorization: Bearer ${cfg.token}\r\nconnection: close\r\n\r\n${body}`);
 });

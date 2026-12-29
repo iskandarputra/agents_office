@@ -14,6 +14,7 @@ export function lines(b) {
   const out = [];
   if (b.waiting.length) out.push({ need: true, text: `${names(b.waiting)} ${b.waiting.length > 1 ? 'are' : 'is'} waiting for you.` });
   if (b.stuck?.length) out.push({ need: true, text: `${names(b.stuck)} may be stuck.` });
+  if (b.tasks?.done || b.tasks?.failed) out.push({ text: `From your board: ${many(b.tasks.done, 'task')} done${b.tasks.failed ? `, ${b.tasks.failed} failed` : ''}.` });
   if (b.failed) out.push({ text: `${many(b.failed, 'request')} stopped by an error.` });
   if (b.finished) out.push({ text: `${many(b.finished, 'request')} finished.` });
   if (b.working) out.push({ text: `${many(b.working, 'session')} working right now.` });

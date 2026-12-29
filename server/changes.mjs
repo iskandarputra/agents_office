@@ -141,3 +141,64 @@ export const commit = (dir, want, message) =>
     }
     return { commit: (await git(l.root, ['rev-parse', '--short', 'HEAD'])).out.trim() };
   });
+// Copies: a folder of its own for a task, with a branch of its own. Git calls it a worktree. It lies inside the project, in a folder that
+// this computer's git ignores, so that a tool which trusts the project trusts the copy too.
+const COPIES = '.agent-office';
+export const isCopy = (m) =>
+  !!m && ['root', 'work', 'branch', 'base', 'sub'].every((k) => typeof m[k] === 'string') && /^office\/[a-z0-9-]{1,60}$/.test(m.branch) && path.isAbsolute(m.root) && m.work === path.join(m.root, COPIES, m.branch.slice(7)) && !path.isAbsolute(m.sub) && !m.sub.startsWith('..') && /^[0-9a-f]{40,64}$/.test(m.base);
+/** Why this folder can't have copies, or ''. */
+export async function canCopy(dir) {
+  const l = await look(dir);
+  return l.none || l.error || (l.first ? 'This needs at least one commit in that folder.' : '');
+}
+export const copy = (dir, name) =>
+  alone(async () => {
+    const no = await canCopy(dir);
+    if (no) return { error: no };
+    const root = path.resolve((await git(dir, ['rev-parse', '--show-toplevel'])).out.replace(/\r?\n$/, '')),
+      sub = (await git(dir, ['rev-parse', '--show-prefix'])).out.trim().replace(/\/$/, ''),
+      base = (await git(root, ['rev-parse', 'HEAD'])).out.trim(),
+      m = { root, sub, base, branch: `office/${name}`, work: path.join(root, COPIES, name) },
+      ex = path.resolve(root, (await git(root, ['rev-parse', '--git-path', 'info/exclude'])).out.trim());
+    const had = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
+    if (!had.split(/\r?\n/).includes(`/${COPIES}/`)) {
+      fs.mkdirSync(path.dirname(ex), { recursive: true });
+      fs.writeFileSync(ex, `${had}${had && !had.endsWith('\n') ? '\n' : ''}/${COPIES}/\n`);
+    }
+    const r = await git(root, ['worktree', 'add', '-q', '-b', m.branch, m.work, 'HEAD'], { quiet: false, timeout: 180e3 });
+    return r.bad ? { error: said(r) } : m;
+  });
+/** { commits, open: files that aren't committed, into: the branch that the project is on } */
+export async function about(m) {
+  const [n, st, br] = await Promise.all([git(m.root, ['rev-list', '--count', `HEAD..refs/heads/${m.branch}`]), git(m.work, ['status', '--porcelain', '-z', '-uall', '--no-renames']).catch(() => ({ bad: true })), git(m.root, ['symbolic-ref', '--short', '-q', 'HEAD'])]);
+  return { commits: n.bad ? 0 : Number(n.out), open: st.bad ? 0 : st.out.split('\0').filter(Boolean).length, into: br.out.trim(), gone: !fs.existsSync(m.work) };
+}
+/** Takes the commits of a copy into the project, on the branch it is on. When it doesn't fit, everything stays as it was. */
+export const bring = (m, title) =>
+  alone(async () => {
+    const a = await about(m);
+    if (a.open) return { error: 'It has changes that aren’t committed yet. Look at them under Changes and commit them first.' };
+    if (!a.commits) return { error: 'There’s nothing in it to bring in.' };
+    if (!a.into) return { error: 'The project isn’t on a branch right now.' };
+    if (fs.existsSync(path.resolve(m.root, (await git(m.root, ['rev-parse', '--git-path', 'MERGE_HEAD'])).out.trim()))) return { error: 'A merge is already going on in the project. Finish that first.' };
+    const r = await git(m.root, ['merge', '-q', '--no-ff', '-m', `Merge a task: ${title.slice(0, 200)}`, `refs/heads/${m.branch}`], { quiet: false, timeout: 180e3 });
+    if (!r.bad) return { into: a.into, commits: a.commits };
+    const both = (await git(m.root, ['diff', '--name-only', '--diff-filter=U', '-z'])).out.split('\0').filter(Boolean);
+    if (fs.existsSync(path.resolve(m.root, (await git(m.root, ['rev-parse', '--git-path', 'MERGE_HEAD'])).out.trim()))) await git(m.root, ['merge', '--abort'], { quiet: false });
+    return { error: both.length ? `It changes the same lines as ${a.into} in ${both.slice(0, 5).join(', ')}. Nothing was brought in. The branch is ${m.branch}.` : said(r) };
+  });
+/** What would be lost with the copy, in words, or ''. */
+export async function left(m) {
+  const a = await about(m);
+  return !a.gone && a.open ? `Its copy has ${a.open} ${a.open === 1 ? 'file' : 'files'} that ${a.open === 1 ? 'isn’t' : 'aren’t'} committed. Commit or undo that first, under Changes.` : '';
+}
+/** Removes the copy. Its branch goes only when everything on it is in the project. */
+export const drop = (m) =>
+  alone(async () => {
+    if (fs.existsSync(m.work)) {
+      const r = await git(m.root, ['worktree', 'remove', m.work], { quiet: false, timeout: 60e3 }); // git refuses when something isn't committed
+      if (r.bad) return { error: said(r) };
+    } else await git(m.root, ['worktree', 'prune'], { quiet: false });
+    const b = await git(m.root, ['branch', '-d', m.branch], { quiet: false });
+    return { kept: b.bad && !/not found/.test(b.err) ? m.branch : '' };
+  });

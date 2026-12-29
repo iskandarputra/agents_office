@@ -28,6 +28,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
 - `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/update.mjs` looks for a newer version, `site/js/update.js` shows it.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
@@ -51,6 +52,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - A conversation and a folder's changes are read only when the user opens them, only for the page's key, and never kept, logged or put into `/api/state`. Undo goes into git's stash, never away. Undo and commit take only files that are still as the user saw them, and not while somebody works in that folder.
 - A message is typed into a terminal only when that tool was started there by the office, its turn is over and nothing is asked, checked again right before Enter: Enter would say yes to a question.
+- The board's words are in `tasks.json`, because the user put them there. What may start by itself is only in memory, and only what was on the board when the user switched it on. A task never answers a question, and a copy or a branch with work that isn't in the project is never deleted.
 - A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.

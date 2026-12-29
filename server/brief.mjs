@@ -27,7 +27,7 @@ export function results(asks, ends, since) {
   }
   return { finished, failed };
 }
-export function brief({ work, agents, costs, github, since, now = Date.now() }) {
+export function brief({ work, agents, costs, github, tasks, since, now = Date.now() }) {
   const r = work.report([], now),
     days = (from, to) => r.days.filter((d) => d.day >= day(now, from) && d.day <= day(now, to)),
     total = (l, k) => l.reduce((n, d) => n + d[k], 0),
@@ -50,6 +50,7 @@ export function brief({ work, agents, costs, github, since, now = Date.now() }) 
     since,
     ...results(asks, [...work.ends.values()], since),
     waiting: agents.filter((a) => a.state === 'need').map((a) => a.name),
+    tasks: tasks?.since(since) || null,
     stuck: agents.filter((a) => a.stuck).map((a) => a.name),
     working: agents.filter((a) => !a.parent && ['work', 'think'].includes(a.state)).length,
     spent: costs.read && costs.at !== null ? { yesterday: costs.cost(y, now), today: costs.cost(day(now, 0), now) } : null,

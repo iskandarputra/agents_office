@@ -104,6 +104,11 @@ What was chosen, why, and what would be a reason to change it.
 | New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |
 | It tells about a new version and doesn't install it | A `.deb` needs your password, and the installers aren't signed, so a program that replaces itself would ask for trust it can't prove |
 | No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
+| No Bun | Measured: of the 48 ms that a hook took, 17 were Node starting and 12 loading `node:http`. The second is gone now, which saves about a third in a direct comparison. Bun would also have to be installed, and it can't draw faster: that's the browser and the graphics card |
+| Only what you switched on in this run starts by itself | The board is in a file, and agents can write files. A task that somebody else put there waits for your click, and you see its words first |
+| A copy lies inside its project | Tools ask whether you trust a folder. One that trusts the project trusts what is in it. Elsewhere, each copy would ask again |
+| A limit or budget holds back new tasks, and stops none | Stopping in the middle leaves half-done files |
+| At night a question waits | A "yes" from the office would be one you didn't give |
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
 
 ## Tried and dropped
