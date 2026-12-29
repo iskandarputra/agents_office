@@ -105,6 +105,7 @@ What was chosen, why, and what would be a reason to change it.
 | Not Tauri | Measured on an AMD laptop with the engine that it uses on Linux: 31 to 50 frames a second at Balanced and Full, where Chrome has 57 to 59, and three times as long to open. It needs half the memory. Electron would be as fast as Chrome, but brings 100 MB and browser updates that we'd have to release |
 | Other accounts are shown, not connected | Connecting changes a tool's settings, and an account can belong to an employer. That takes a click for each |
 | Links in a terminal open only with Ctrl, and show their address first | An agent can print any text over any address. A plain click there is usually meant for the terminal |
+| A line in the terminal is a little lower than its letters | Shells draw pictures and labels from block letters, which must touch from line to line. More space between the lines, as before, left gaps in them |
 | The terminal is drawn as text, not by the graphics card | xterm.js can use WebGL, but the room already does, and a browser allows only a few of those at once |
 | New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |
 | It tells about a new version and doesn't install it | A `.deb` needs your password, and the installers aren't signed, so a program that replaces itself would ask for trust it can't prove |

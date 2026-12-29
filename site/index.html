@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:"Instrument Sans";src:url(vendor/font/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
-@font-face{font-family:"MesloLGSDZ Nerd Font";src:local("MesloLGSDZ Nerd Font Bold"),url(vendor/font/meslo-lgsdz-nerd-bold.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"MesloLGSDZ Nerd Font";src:local("MesloLGSDZ Nerd Font Bold"),url(vendor/font/meslo-lgsdz-nerd-bold.woff2) format("woff2");font-weight:700;font-display:block;ascent-override:95%;descent-override:25%;line-gap-override:0%}
 
 /* One material for everything: frosted glass over the room. Colour is kept for what needs you and for states. */
 :root{
@@ -877,6 +877,8 @@ body{--th:min(46vh,520px)}
 #termv .scrollbar.vertical .slider{width:6px!important;margin-left:6px;border-radius:3px}
 #termv{flex:1;display:flex;min-height:0;padding:2px 4px 4px 16px}
 #termv[hidden]{display:none}
+/* block letters and the ends of coloured labels have to touch from line to line: the letters are a little taller than a line (see @font-face), and may reach into the next one */
+#termv .xterm-rows>div{overflow:visible!important}
 .tscreen{position:relative;flex:1 1 0;min-width:0;height:100%}
 .tscreen[hidden]{display:none}
 .two{gap:14px}

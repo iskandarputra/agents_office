@@ -1831,6 +1831,30 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await p.waitForSelector('#termtabs .busy');
     assert.match(await text(p, '#termdoes'), /Running npm/);
     await shot(p, 'terminal-two');
+    // pictures of block letters have no gaps between the lines, and the frame takes the colour that a shell chose
+    const back = () => p.evaluate(() => getComputedStyle(document.getElementById('term')).backgroundColor),
+      usual = await back();
+    await p.keyboard.type(`clear; printf '\\033]11;#1c1e28\\007'; for i in 1 2 3 4 5; do printf '\\033[97m\\342\\226\\210\\342\\226\\210\\342\\226\\210\\033[0m\\n'; done\n`);
+    await sees(/███\n███\n███\n███\n███/);
+    await p.waitForTimeout(300);
+    assert.equal(await back(), 'rgb(28, 30, 40)');
+    await shot(p, 'terminal-blocks');
+    const span = await p.evaluate(() => {
+      const r = [...document.querySelectorAll('.tscreen.at .xterm-rows>div')].filter((x) => /^███/.test(x.textContent)).map((x) => x.getBoundingClientRect());
+      return { x: r[0].x + 8, y: r[0].y + 3, width: 1, height: r.at(-1).bottom - r[0].y - 6 };
+    });
+    const png = (await p.screenshot({ clip: span })).toString('base64');
+    const dark = await p.evaluate(async (png) => {
+      const i = new Image();
+      i.src = `data:image/png;base64,${png}`;
+      await i.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d');
+      c.drawImage(i, 0, 0);
+      return Math.min(...c.getImageData(0, 0, 1, i.height).data.filter((_, k) => k % 4 === 0));
+    }, png);
+    assert.ok(dark > 170, `a gap between the lines: ${dark}`);
+    await p.keyboard.type(`printf '\\033]111\\007'; echo left-$((1+1))\n`);
+    await p.waitForFunction((u) => getComputedStyle(document.getElementById('term')).backgroundColor === u, usual);
     const [a] = await cells();
     await p.keyboard.press('Control+=');
     await p.waitForFunction((a) => document.querySelector('.tscreen:not([hidden]) .xterm-rows').children.length < a, a);
