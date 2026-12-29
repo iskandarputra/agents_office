@@ -108,7 +108,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `control.js` | Answering and writing in the panel |
 | `update.js` | Says that there's a newer version, and what to do with its file. Asks `/api/update`, never GitHub |
 | `session.js` | The conversation and the changes of one session |
-| `terminal.js` | The terminals, drawn with xterm.js, which loads on first use |
+| `terminal.js` | The terminals, drawn with xterm.js, which loads on first use. At most two show at once |
+| `termlook.js` | The terminal's colours, sizes and height, and keeping them in the browser |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |
 | `room.js` | Loads the room, glass, view outside, sunlight |

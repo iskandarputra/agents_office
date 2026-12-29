@@ -28,7 +28,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 
 ## Terminal
 
-Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes.
+Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the README, under Terminal.
 
 ## New versions
 
@@ -69,6 +69,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
 | How busy the computer is, mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
+| The terminal's colours and size of letters. Its height: drag the upper edge | Settings: Office | yes |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |

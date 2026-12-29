@@ -167,7 +167,13 @@ Open that link. When somebody waves, click them: you see the whole command, file
 
 Click **Terminal** at the bottom of the page. Choose a folder (click through them, search by name, or type a path), then one of your AI tools or just a shell. You can have up to 12, each on its own tab.
 
-- When a session in it needs you, its tab gets an orange dot. Click the person and choose their terminal to answer there. This works for every connected tool.
+- **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
+- **Find:** the magnifying glass, or Ctrl+Shift+F.
+- **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
+- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Four sets of colours are in **Settings**, **Office**.
+- **Next tab:** Alt+Shift with the left or right arrow.
+- The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
+- When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.

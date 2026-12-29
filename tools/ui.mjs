@@ -1664,6 +1664,91 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await sees(new RegExp(`\\n${big} \\d+`));
     await p.click('#termbig');
   });
+  await check('terminal: two next to each other, a search, colours, size and height', async () => {
+    const cells = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows')].map((x) => x.children.length)),
+      one = office.terminals.list()[0].id;
+    await p.keyboard.type("clear; for i in 1 2 3; do printf '\\033[3%dmneedle %d\\033[0m see https://example.com/docs\\n' $i $i; done; ls --color=always /\n");
+    await sees(/needle 3/);
+    await p.keyboard.press('Control+Shift+F');
+    await p.waitForSelector('#termfb:not([hidden])');
+    await p.keyboard.type('needle');
+    await p.waitForFunction(() => / of \d/.test(document.getElementById('termfn').textContent));
+    const n = await text(p, '#termfn');
+    await p.keyboard.press('Shift+Enter');
+    await p.waitForFunction((n) => document.getElementById('termfn').textContent !== n, n);
+    await shot(p, 'terminal-find');
+    await p.keyboard.press('Escape');
+    assert.ok(!(await shown(p, '#termfb')));
+    // a link opens only with Ctrl, and says where it goes
+    const pages = p.context().pages().length,
+      at = await p.evaluate(() => {
+        const r = [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].find((x) => /needle 2/.test(x.textContent)).getBoundingClientRect(),
+          w = document.querySelector('.tscreen:not([hidden]) .xterm-screen').getBoundingClientRect().width / office.terminal.views.get(office.terminal.at).term.cols;
+        return [r.left + w * 20, r.top + r.height / 2];
+      });
+    await p.mouse.move(at[0] - 5, at[1]);
+    await p.mouse.move(...at, { steps: 4 });
+    await p.waitForFunction(() => /click opens https:\/\/example\.com\/docs$/.test(document.getElementById('termdir').textContent));
+    await p.mouse.click(...at);
+    await p.waitForTimeout(200);
+    assert.equal(p.context().pages().length, pages);
+    // side by side: a new shell in the same folder
+    await p.click('#termsplit');
+    await p.waitForFunction(() => document.querySelectorAll('.tscreen:not([hidden])').length === 2);
+    await p.waitForTimeout(700);
+    await p.keyboard.type('echo right-$((1+1)); basename "$PWD"\n');
+    await sees(/right-2\nshop-api/);
+    assert.equal(office.terminals.running, 2);
+    await p.click('.tscreen:not(.at) .xterm-screen');
+    await p.waitForFunction((id) => office.terminal.at === id, one);
+    await p.keyboard.type('echo left-$((1+1))\n');
+    await sees(/left-2/);
+    office.take([{ type: 'agent.leave', agent: 'a' }, { type: 'tool.start', agent: 'busy', project: 'shop-api', source: 'codex', term: one, kind: 'run', text: 'Running npm test' }]);
+    await p.waitForSelector('#termtabs .busy');
+    assert.match(await text(p, '#termdoes'), /Running npm/);
+    await shot(p, 'terminal-two');
+    const [a] = await cells();
+    await p.keyboard.press('Control+=');
+    await p.waitForFunction((a) => document.querySelector('.tscreen:not([hidden]) .xterm-rows').children.length < a, a);
+    await p.keyboard.press('Control+0');
+    await p.waitForFunction((a) => document.querySelector('.tscreen:not([hidden]) .xterm-rows').children.length === a, a);
+    // the edge
+    const h = () => p.evaluate(() => document.getElementById('term').offsetHeight),
+      was = await h(),
+      g = await p.locator('#termgrip').boundingBox();
+    await p.mouse.move(g.x + 100, g.y + 4);
+    await p.mouse.down();
+    await p.mouse.move(g.x + 100, g.y - 60, { steps: 4 });
+    await p.mouse.up();
+    assert.ok(Math.abs((await h()) - was - 64) < 3, `${was}, then ${await h()}`);
+    await p.dblclick('#termgrip', { position: { x: 100, y: 4 } });
+    assert.equal(await h(), was);
+    // colours, from Settings
+    await p.click('#gear');
+    await p.click('#yoursb');
+    await p.selectOption('#ytheme', 'paper');
+    await p.locator('#ytheme').scrollIntoViewIfNeeded();
+    await shot(p, 'terminal-settings');
+    await p.click('#yoursx');
+    await p.waitForTimeout(300);
+    await shot(p, 'terminal-paper');
+    await p.evaluate(() => (document.getElementById('ytheme').value = 'office', document.getElementById('ytheme').onchange({ target: { value: 'office' } })));
+    office.take([{ type: 'agent.leave', agent: 'busy' }]);
+    // the cross on a tab asks first
+    await p.click('#termtabs .ttab:nth-child(2) .tx');
+    assert.match(await text(p, '#termend'), /End what runs here/);
+    assert.equal(office.terminals.running, 2);
+    await p.click('#termend');
+    await p.waitForFunction(() => document.querySelectorAll('.ttab').length === 1 && document.querySelectorAll('.tscreen:not([hidden])').length === 1);
+    await sees(/left-2/);
+    // back to the newest line
+    await p.keyboard.type('seq 200\n');
+    await sees(/\n200\n/);
+    await p.mouse.move(700, 480);
+    await p.mouse.wheel(0, -900);
+    await p.click('.tlow:not([hidden])');
+    await sees(/\n200\n/);
+  });
   await check('terminal: ending asks once, and then it is gone', async () => {
     await p.click('#termend');
     assert.match(await text(p, '#termend'), /End what runs here/);

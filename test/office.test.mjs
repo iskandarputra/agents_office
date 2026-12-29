@@ -19,7 +19,7 @@ import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
-import { recent } from '../site/js/terminal.js';
+import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
 import * as changes from '../server/changes.mjs';
 import { Tasks, slug } from '../server/tasks.mjs';
@@ -1439,6 +1439,7 @@ import { helper, line, Tray } from '../server/tray.mjs';
 import { plugin, plugins, frame } from '../server/plugins.mjs';
 import { view as forPlugins } from '../site/js/plugins.js';
 import { insert } from '../site/js/voice.js';
+import { THEMES, cleanLook } from '../site/js/termlook.js';
 import { qr } from '../site/js/qr.js';
 import { nextAt, state as boardState } from '../site/js/board.js';
 test('choices: a file from somewhere else brings in only what the office knows', () => {
@@ -2541,4 +2542,20 @@ test('speaking and the code for the phone', () => {
   const m = qr(`https://192.168.100.100:65535/#${'0123456789ab'.repeat(4)}`);
   assert.deepEqual([m.length, m.every((r) => r.length === 37 && r.every((x) => x === 0 || x === 1)), m[29][8]], [37, true, 1]);
   assert.throws(() => qr('x'.repeat(107)), /Too long/);
+});
+
+test('the terminal: what a tab shows, which two you see, and only looks it knows', () => {
+  assert.deepEqual(['need', 'work', 'think', 'idle', 'failed', 'quiet'].map((state) => mood({ state })), ['need', 'busy', 'busy', 'done', 'bad', '']);
+  assert.equal(mood(undefined), '');
+  const tab = (id, folder = 'shop') => ({ id, name: 'Terminal', folder }),
+    nums = numbered([tab('a'), tab('b'), tab('c', 'blog')], new Map());
+  assert.deepEqual([...nums], [['a', 1], ['b', 2], ['c', 1]]);
+  assert.deepEqual([...numbered([tab('b'), tab('c', 'blog'), tab('d')], nums)], [['b', 2], ['c', 1], ['d', 1]], 'a tab keeps its number');
+  assert.deepEqual([beside([], '', 'a'), beside(['a'], 'a', 'b'), beside(['a', 'b'], 'b', 'c'), beside(['a', 'b'], 'b', 'a')], [['a'], ['b'], ['a', 'c'], ['a', 'b']]);
+  assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x' }), { theme: 'office', size: 13, height: 0 });
+  assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { theme: 'paper', size: 15, height: 180 });
+  // every colour can be read on its background
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0),
+    contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const [name, { colours: c }] of Object.entries(THEMES)) for (const k of ['foreground', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack']) assert.ok(contrast(c[k], c.background) >= (k === 'brightBlack' ? 3 : 4.5), `${name} ${k}: ${contrast(c[k], c.background).toFixed(1)}`);
 });

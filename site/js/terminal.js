@@ -1,5 +1,6 @@
 // The terminal at the bottom: your own shell, or one of your AI tools in a folder you choose. The server runs it (server/terminal.mjs),
 // and only for the page with the key. It goes on when it's hidden or the window is closed. Drawn by xterm.js, loaded on first use.
+import { THEMES, SIZES, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.folders';
 const FONT = '"MesloLGSDZ Nerd Font"';
@@ -16,6 +17,24 @@ const button = (c, fn, ...x) => {
   return b;
 };
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const DOES = { need: 'Needs you', work: 'Working', think: 'Thinking', idle: 'Finished', failed: 'Stopped by an error', quiet: 'Quiet for a while' };
+/** What a tab shows about the session in it. */
+export const mood = (a) => (!a ? '' : a.state === 'need' ? 'need' : ['work', 'think'].includes(a.state) ? 'busy' : a.state === 'idle' ? 'done' : a.state === 'failed' ? 'bad' : '');
+/** Which terminals show, after one is brought to the front: it takes the place of the one you were in. */
+export const beside = (panes, at, id) => (panes.includes(id) ? panes : panes.length > 1 && panes.includes(at) ? panes.map((x) => (x === at ? id : x)) : [id]);
+/** Two with the same name in the same folder get a number, which stays while they're open. nums: the ones given so far. */
+export const numbered = (list, nums) => {
+  const name = (t) => `${t.name}\n${t.folder}`;
+  for (const id of [...nums.keys()]) if (!list.some((t) => t.id === id)) nums.delete(id);
+  for (const t of list) {
+    if (nums.has(t.id)) continue;
+    const taken = list.filter((x) => name(x) === name(t)).map((x) => nums.get(x.id));
+    let n = 1;
+    while (taken.includes(n)) n++;
+    nums.set(t.id, n);
+  }
+  return nums;
+};
 /** The folders used last, the newest first. They stay in this browser. */
 export const recent = (l, add) => [add, ...l.filter((x) => typeof x === 'string' && x !== add)].filter(Boolean).slice(0, 5);
 const saved = () => {
@@ -33,7 +52,10 @@ export class Terminal {
     this.list = [];
     this.at = ''; // the one in front, '' for a new one
     this.views = new Map(); // id: { term, fit, box }
-    this.needs = new Set();
+    this.panes = []; // the ones you see, at most two. "at" is the one you type in
+    this.who = new Map(); // terminal: the session in it
+    this.nums = new Map();
+    this.look_ = readLook();
     this.queue = Promise.resolve();
     this.text = new Map();
     const box = $('term');
@@ -42,7 +64,8 @@ export class Terminal {
     $('termbig').onclick = () => {
       const on = box.classList.toggle('big');
       $('termbig').setAttribute('aria-pressed', on);
-      $('termbig').textContent = on ? 'Smaller' : 'Larger';
+      $('termbig').title = on ? 'Smaller' : 'Larger';
+      $('termbig').setAttribute('aria-label', $('termbig').title);
       this.fit();
       this.views.get(this.at)?.term.focus();
     };
@@ -73,6 +96,7 @@ export class Terminal {
       while (b && b.tagName !== 'BUTTON') b = b[to];
       (b || (e.key === 'ArrowUp' ? f : null))?.focus();
     };
+    this.tools();
     new ResizeObserver(() => this.fit()).observe($('termv'));
   }
   get open() {
@@ -272,6 +296,11 @@ export class Terminal {
           v.box.remove();
           this.views.delete(id);
         }
+      if (this.panes.some((x) => !m.list.some((t) => t.id === x))) {
+        this.panes = this.panes.filter((x) => m.list.some((t) => t.id === x));
+        if (this.panes.length && !this.panes.includes(this.at) && this.at) return this.go(this.panes[0]);
+        this.place();
+      }
       if (this.at && !m.list.some((t) => t.id === this.at)) this.go(m.list.at(-1)?.id || '');
       else this.draw();
       return;
@@ -290,33 +319,56 @@ export class Terminal {
   async view(id) {
     if (this.views.has(id)) return this.views.get(id);
     // the letters first: xterm measures them once, when it starts
-    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs'), document.fonts.load(`700 13px ${FONT}`).catch(() => {})]);
-    const [X, F] = await this.lib;
+    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs'), import('../vendor/xterm/addon-search.mjs'), import('../vendor/xterm/addon-web-links.mjs'), document.fonts.load(`700 13px ${FONT}`).catch(() => {})]);
+    const [X, F, S, L] = await this.lib;
     if (this.views.has(id)) return this.views.get(id);
     const box = el('div', 'tscreen'),
       term = new X.Terminal({
         fontFamily: `${FONT},ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace`,
         fontWeight: 700, // the one that comes along
         fontWeightBold: 700,
-        fontSize: 13,
-        lineHeight: 1.15,
+        fontSize: this.look_.size,
+        lineHeight: 1.25,
         scrollback: 5000,
         cursorBlink: !matchMedia('(prefers-reduced-motion:reduce)').matches,
-        theme: { background: '#14181a', foreground: '#e6eaea', cursor: '#e6eaea', selectionBackground: '#3d5a66' },
+        cursorStyle: 'bar',
+        cursorWidth: 2,
+        minimumContrastRatio: 4.5, // some tools choose colours for another background
+        allowProposedApi: true, // marks what a search finds
+        theme: THEMES[this.look_.theme].colours,
+        linkHandler: { activate: (e, url) => this.follow(e, url), hover: (e, url) => this.hint(url), leave: () => this.hint('') },
       }),
       fit = new F.FitAddon(),
-      v = { term, fit, box, still: false };
+      find = new S.SearchAddon(),
+      v = { term, fit, find, box, still: false };
     this.views.set(id, v);
-    box.hidden = id !== this.at;
+    box.hidden = !this.panes.includes(id);
     $('termv').append(box);
     term.loadAddon(fit);
+    term.loadAddon(find);
+    term.loadAddon(new L.WebLinksAddon((e, url) => this.follow(e, url), { hover: (e, url) => this.hint(url), leave: () => this.hint('') }));
+    find.onDidChangeResults(({ resultIndex: i, resultCount: n }) => id === this.at && ($('termfn').textContent = !$('termfi').value ? '' : n ? `${i + 1 || '?'} of ${n}` : 'Nothing found'));
     term.open(box);
+    box.addEventListener('focusin', () => this.at !== id && this.panes.includes(id) && this.go(id));
+    const low = el('button', 'tlow', 'Latest');
+    low.type = 'button';
+    low.hidden = true;
+    low.onclick = () => (term.scrollToBottom(), term.focus());
+    box.append(low);
+    term.onRender(() => {
+      const b = term.buffer.active;
+      low.hidden = b.viewportY >= b.baseY;
+    });
     term.onData((d) => v.still || this.write(id, d));
     term.onBinary((d) => v.still || this.write(id, d));
     term.onResize(({ cols, rows }) => this.ask('/size', { id, cols, rows }));
     term.attachCustomKeyEventHandler((e) => {
       const cmd = (e.ctrlKey || e.metaKey) && !e.altKey,
         k = e.key.toLowerCase();
+      if (this.key(e, cmd, k)) {
+        e.preventDefault();
+        return false;
+      }
       if (cmd && k === 'c' && (e.shiftKey || term.hasSelection())) {
         if (e.type === 'keydown' && term.hasSelection()) {
           navigator.clipboard?.writeText(term.getSelection()).catch(() => this.page.say("The browser didn't allow copying."));
@@ -358,28 +410,202 @@ export class Terminal {
   }
   space() {
     const v = $('termv');
-    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / 7.85)), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 17)) };
+    const k = this.look_.size / 13;
+    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / 7.85 / k)), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 19 / k)) };
   }
   /** again: it was drawn for another size, so whatever runs in it should draw itself afresh. */
   fit(again) {
-    const v = this.views.get(this.at);
-    if (!v || !this.open || v.box.hidden) return;
-    const { cols, rows } = v.term;
-    v.fit.fit();
-    if (again && v.term.cols === cols && v.term.rows === rows && rows > 6) {
-      this.ask('/size', { id: this.at, cols, rows: rows - 1 }).then(() => this.ask('/size', { id: this.at, cols: v.term.cols, rows: v.term.rows }));
+    if (!this.open) return;
+    for (const id of this.panes) {
+      const v = this.views.get(id);
+      if (!v || v.box.hidden) continue;
+      const { cols, rows } = v.term;
+      v.fit.fit();
+      if (again && v.term.cols === cols && v.term.rows === rows && rows > 6)
+        this.ask('/size', { id, cols, rows: rows - 1 }).then(() => this.ask('/size', { id, cols: v.term.cols, rows: v.term.rows }));
     }
   }
   async go(id) {
+    if (id !== this.at) this.finding(false);
+    if (id) this.panes = beside(this.panes.filter((x) => this.list.some((t) => t.id === x) || x === id), this.at, id);
     this.at = id;
     this.sure = false;
     this.draw();
     if (!id) return;
     const v = await this.view(id);
     if (this.at !== id) return;
-    for (const [k, x] of this.views) x.box.hidden = k !== id;
-    this.fit();
+    this.place();
     v.term.focus();
+  }
+  /** Puts the ones you see where they belong. */
+  place() {
+    for (const [k, x] of this.views) {
+      x.box.hidden = !this.panes.includes(k);
+      x.box.style.order = this.panes.indexOf(k);
+      x.box.classList.toggle('at', k === this.at);
+    }
+    $('termv').classList.toggle('two', this.panes.length > 1);
+    this.fit();
+  }
+  /** Two next to each other: the one you were in before, or a new shell in the same folder. Again: only this one. */
+  async split() {
+    const t = this.list.find((x) => x.id === this.at);
+    if (!t) return;
+    if (this.panes.length > 1) {
+      this.panes = [this.at];
+      this.place();
+      this.draw();
+      return this.views.get(this.at)?.term.focus();
+    }
+    let other = this.list.findLast((x) => x.id !== t.id && !x.over)?.id;
+    if (!other) {
+      const r = await this.ask('/open', { cwd: t.dir, ...this.space() });
+      if (r.error) return this.page.say(r.error);
+      other = r.id;
+    }
+    this.panes = [t.id, other];
+    await this.view(other);
+    this.go(other);
+  }
+  /** Keys that are for the window around it. Returns whether it was one. */
+  key(e, cmd, k) {
+    const down = e.type === 'keydown';
+    if (cmd && e.shiftKey && k === 'f') return down && this.finding(true), true;
+    if (cmd && ['+', '=', '-', '0'].includes(k)) {
+      if (down) this.size(k === '0' ? 0 : k === '-' ? -1 : 1);
+      return true;
+    }
+    if (e.altKey && e.shiftKey && ['arrowleft', 'arrowright'].includes(k)) {
+      const i = this.list.findIndex((t) => t.id === this.at),
+        t = this.list.at((i + (k === 'arrowleft' ? -1 : 1)) % this.list.length);
+      if (down && t) this.go(t.id);
+      return true;
+    }
+    return false;
+  }
+  /** The row above the screen, the edge you can drag, and what Settings has for it. */
+  tools() {
+    const l = this.look_,
+      box = $('term'),
+      grip = $('termgrip'),
+      tall = (h) => {
+        l.height = h && Math.min(Math.max(180, innerHeight - 300), Math.max(180, Math.round(h)));
+        this.dress();
+      };
+    $('termsplit').onclick = () => this.split();
+    $('termfind').onclick = () => this.finding($('termfb').hidden);
+    $('termfb').onsubmit = (e) => (e.preventDefault(), this.seek(1));
+    $('termfi').oninput = () => this.seek(0);
+    $('termfi').onkeydown = (e) => {
+      if (e.key === 'Escape') this.finding(false);
+      else if (e.key === 'Enter') this.seek(e.shiftKey ? -1 : 1);
+      else return;
+      e.preventDefault();
+    };
+    $('termfp').onclick = () => this.seek(-1);
+    $('termfx').onclick = () => this.finding(false);
+    grip.onpointerdown = (e) => {
+      const from = box.offsetHeight,
+        y = e.clientY;
+      grip.setPointerCapture(e.pointerId);
+      grip.onpointermove = (m) => tall(from + y - m.clientY);
+      grip.onpointerup = grip.onpointercancel = () => {
+        grip.onpointermove = null;
+        keepLook(l);
+      };
+    };
+    grip.ondblclick = () => (tall(0), keepLook(l));
+    grip.onkeydown = (e) => {
+      const d = { ArrowUp: 40, ArrowDown: -40 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      tall(box.offsetHeight + d);
+      keepLook(l);
+    };
+    $('ytheme').onchange = (e) => {
+      l.theme = e.target.value;
+      this.dress();
+      keepLook(l);
+    };
+    $('ysize').replaceChildren(...SIZES.map((n) => new Option(n === 13 ? '13, as usual' : n, n)));
+    $('ysize').onchange = (e) => this.size(Number(e.target.value), true);
+    this.dress();
+  }
+  /** Brings colours, letters and height up to date everywhere. */
+  dress() {
+    const l = this.look_,
+      t = THEMES[l.theme],
+      s = $('term').style;
+    s.setProperty('--tbg', t.colours.background);
+    s.setProperty('--tscheme', t.light ? 'light' : 'dark');
+    l.height ? document.body.style.setProperty('--th', `clamp(180px,${l.height}px,max(180px,100vh - 300px))`) : document.body.style.removeProperty('--th');
+    $('ytheme').value = l.theme;
+    $('ysize').value = l.size;
+    for (const v of this.views.values()) {
+      v.term.options.theme = t.colours;
+      v.term.options.fontSize = l.size;
+    }
+    this.fit();
+  }
+  /** by: a step up or down, 0 for the usual size, or the size itself. */
+  size(by, exact) {
+    const l = this.look_;
+    l.size = exact ? by : by ? SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(l.size) + by))] : 13;
+    this.dress();
+    keepLook(l);
+  }
+  finding(on) {
+    const v = this.views.get(this.at);
+    if (on && !v) return;
+    const was = !$('termfb').hidden;
+    $('termfb').hidden = !on;
+    $('termfind').setAttribute('aria-pressed', !!on);
+    if (on) {
+      const s = v.term.getSelection();
+      if (s && !s.includes('\n')) $('termfi').value = s;
+      $('termfi').focus();
+      $('termfi').select();
+      this.seek(0);
+    } else if (was) {
+      v?.find.clearDecorations();
+      $('termfn').textContent = '';
+      v?.term.focus();
+    }
+  }
+  /** 1: the next one, -1: the one before, 0: while you type. */
+  seek(way) {
+    const f = this.views.get(this.at)?.find,
+      text = $('termfi').value;
+    if (!f) return;
+    if (!text) return f.clearDecorations(), ($('termfn').textContent = '');
+    const o = { incremental: !way, decorations: { matchBackground: '#7a5a1e', activeMatchBackground: '#ffb050', matchOverviewRuler: '#ffb050', activeMatchColorOverviewRuler: '#ffffff' } };
+    way < 0 ? f.findPrevious(text, o) : f.findNext(text, o);
+  }
+  /** Links open only with Ctrl, and you see first where they go: what an agent prints can call an address anything. */
+  follow(e, url) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+  }
+  hint(url) {
+    this.link = url;
+    this.foot();
+  }
+  /** Where this terminal is, and what the session in it does. */
+  foot() {
+    const t = this.list.find((x) => x.id === this.at),
+      a = this.who.get(this.at);
+    $('termfoot').hidden = !t;
+    if (!t) return;
+    $('termdir').textContent = this.link ? `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+click opens ${this.link}` : t.dir;
+    $('termdoes').textContent = t.over ? (t.over.code ? 'Ended with an error' : 'Ended') : a ? (a.state === 'work' && a.text) || DOES[a.state] || '' : '';
+    $('termdoes').className = t.over ? '' : mood(a);
+    $('termwho').hidden = !a;
+  }
+  /** The cross on a tab. What still runs asks first, where you can see it. */
+  async shut(t) {
+    if (t.over) return this.ask('/close', { id: t.id });
+    if (t.id !== this.at) await this.go(t.id);
+    if (!this.sure) this.end();
   }
   async end() {
     const t = this.list.find((x) => x.id === this.at);
@@ -407,26 +633,46 @@ export class Terminal {
           this.page.came(a.id);
         }, 600);
     }
-    const n = new Set(list.filter((a) => a.term && a.state === 'need').map((a) => a.term));
-    if (n.size === this.needs.size && [...n].every((x) => this.needs.has(x))) return;
-    this.needs = n;
-    if (this.open) this.draw();
+    // one that needs you comes before the others in the same terminal
+    this.who = new Map();
+    for (const x of list) if (x.term && !x.parent && this.who.get(x.term)?.state !== 'need') this.who.set(x.term, x);
+    for (const x of list) if (x.term && x.state === 'need') this.who.set(x.term, x);
+    const s = [...this.who].map(([k, x]) => `${k}${mood(x)}`).join();
+    if (this.open) s === this.moods ? this.foot() : this.draw();
+    this.moods = s;
   }
   draw() {
     const t = this.list.find((x) => x.id === this.at);
+    numbered(this.list, this.nums);
     $('termtabs').replaceChildren(
       ...this.list.map((x) => {
-        const b = button(this.needs.has(x.id) ? 'need' : '', () => this.go(x.id), el('b', '', x.name), ` ${x.folder}`);
+        const n = this.nums.get(x.id),
+          folder = n > 1 ? `${x.folder} ${n}` : x.folder;
+        const a = x.over ? null : this.who.get(x.id),
+          m = mood(a),
+          b = button(m, () => this.go(x.id), el('b', '', x.name), ` ${folder}`),
+          off = button('tx', () => this.shut(x));
         b.setAttribute('aria-pressed', x.id === this.at);
-        if (this.needs.has(x.id)) b.append(el('span', 'sr', ', needs you'));
+        b.title = x.dir;
+        if (m) b.append(el('span', 'sr', `, ${DOES[a.state].toLowerCase()}`));
         if (x.over) b.append(el('small', '', x.over.code ? 'ended with an error' : 'ended'));
-        return b;
+        off.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
+        off.setAttribute('aria-label', x.over ? `Close ${x.name} ${folder}` : `End ${x.name} ${folder}`);
+        const s = el('span', `ttab${x.id === this.at ? ' at' : this.panes.length > 1 && this.panes.includes(x.id) ? ' also' : ''}${x.over ? ' over' : ''}`, b, off);
+        return s;
       }),
     );
     $('termnew').setAttribute('aria-pressed', !t);
     $('termn').hidden = !!t;
     $('termv').hidden = !t;
     $('termend').hidden = !t;
+    $('term').classList.toggle('on', !!t);
+    $('termsplit').hidden = $('termfind').hidden = !t;
+    $('termsplit').setAttribute('aria-pressed', this.panes.length > 1);
+    $('termsplit').title = this.panes.length > 1 ? 'Show only this one' : 'Two next to each other';
+    $('termsplit').setAttribute('aria-label', $('termsplit').title);
+    $('termtabs').querySelector('.at')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.foot();
     if (!this.sure) $('termend').textContent = t?.over ? 'Close it' : 'End';
   }
 }

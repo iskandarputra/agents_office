@@ -787,20 +787,66 @@ body:not(.live) #rail .islive{display:none}
 #termagl{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:8px;font-size:14px;cursor:pointer}
 #termagl input{width:18px;height:18px;accent-color:var(--ink)}
 /* the terminal: at the bottom, so that the room stays in sight. Dark in every theme, as the programs in it expect */
-#term{position:fixed;left:324px;right:16px;bottom:96px;height:min(46%,520px);display:flex;flex-direction:column;background:var(--plain);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;z-index:8}
+body{--th:min(46vh,520px)}
+#term{position:fixed;left:324px;right:16px;bottom:96px;height:var(--th);display:flex;flex-direction:column;background:var(--plain);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;z-index:8}
+#term.on{color-scheme:var(--tscheme,dark);background:var(--tbg,#15191b);border-color:light-dark(rgb(18 24 28/.14),rgb(255 255 255/.12))}
 #term.big{top:16px;height:auto;z-index:9}
-#term header{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-bottom:1px solid var(--line)}
-#termtabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#termgrip{position:absolute;z-index:3;top:0;left:0;right:0;height:9px;cursor:ns-resize;touch-action:none}
+#termgrip::after{content:"";position:absolute;top:3px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity .15s}
+#termgrip:is(:hover,:focus-visible)::after{opacity:.4}
+#term:is(.big,:not(.on)) #termgrip{display:none}
+#term header{display:flex;align-items:center;gap:4px;padding:9px 8px 7px 10px}
+#term:not(.on) header{border-bottom:1px solid var(--line)}
+#termtabs{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
 #term header button{flex:none;min-height:36px;padding:4px 12px;border-radius:11px;font-size:13.5px;color:var(--soft);white-space:nowrap}
 #term header button:hover{background:var(--well);color:var(--ink)}
-#term header button[aria-pressed=true]:not(#termbig){background:var(--press);color:var(--ink)}
+#term .ti{display:grid;place-items:center;flex:none;width:36px;min-height:36px;height:36px;padding:0!important;border-radius:11px;color:var(--soft)}
+#term .ti[hidden]{display:none}
+#term .ti:hover,#term .ti[aria-pressed=true]{background:var(--well);color:var(--ink)}
+:is(#term header,#termfb) svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#termnew{display:flex;align-items:center;gap:5px;margin-right:auto;padding-left:8px!important}
+#term:not(.on) #termnew{background:var(--press);color:var(--ink)}
+.ttab{display:flex;flex:none;align-items:center;border-radius:11px}
+.ttab:is(.at,:hover,:focus-within){background:var(--well)}
+.ttab.at{background:var(--press)}
+.ttab.also{box-shadow:inset 0 0 0 1px var(--line)}
+#term .ttab button{background:none}
+.ttab.at button{color:var(--ink)}
+#term .ttab .tx{display:grid;place-items:center;width:26px;min-height:26px;height:26px;margin:0 5px 0 -8px;padding:0;border-radius:8px;opacity:0}
+.ttab:is(.at,:hover,:focus-within,.over) .tx{opacity:.75}
+#term .ttab .tx:hover{background:var(--press);opacity:1}
+.tx svg{width:12px!important;height:12px!important;stroke-width:1.6!important}
+@media(hover:none){#term .ttab .tx{opacity:.75}}
 #termtabs b{font-weight:600}
 #termtabs small{margin-left:8px}
-#termtabs .need::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#f08c1c}
-#termnew{margin-right:auto}
+#termtabs button:is(.need,.busy,.done,.bad)::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#f08c1c}
+#termtabs .done::before{background:#2fa36b!important}
+#termtabs .busy::before{background:#3d8fe0!important}
+#termtabs .bad::before{background:#df4b45!important}
+@media(prefers-reduced-motion:no-preference){#termtabs .busy::before{animation:tbusy 1.6s ease-in-out infinite}}
+@keyframes tbusy{50%{opacity:.35}}
 #term .x44{position:static;flex:none;width:36px!important;height:36px;min-height:36px;padding:0!important}
-#termv{flex:1;min-height:0;background:#14181a;padding:8px 4px 8px 12px}
-.tscreen{height:100%}
+#term .x44 svg{width:13px;height:13px}
+#termv .scrollbar.vertical .slider{width:6px!important;margin-left:6px;border-radius:3px}
+#termv{flex:1;display:flex;min-height:0;padding:2px 4px 4px 16px}
+#termv[hidden]{display:none}
+.tscreen{position:relative;flex:1 1 0;min-width:0;height:100%}
+.tscreen[hidden]{display:none}
+.two{gap:14px}
+.two .tscreen:not(.at) .xterm{opacity:.62}
+.tscreen .xterm{transition:opacity .15s}
+.tlow{position:absolute;z-index:6;right:22px;bottom:10px;min-height:34px;padding:6px 14px;border-radius:17px;background:var(--ink);color:var(--tbg);font-size:13px;font-weight:600}
+#termfb{position:absolute;z-index:7;top:54px;right:16px;display:flex;align-items:center;gap:2px;padding:5px;border:1px solid var(--line);border-radius:14px;background:light-dark(#fff,#262d30);box-shadow:0 10px 30px rgb(0 0 0/.3)}
+#termfb[hidden]{display:none}
+#termfi{width:190px;min-height:34px;padding:4px 10px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-size:14px}
+#termfn{min-width:58px;padding-right:6px;font-size:12.5px;text-align:right;color:var(--soft)}
+#termfoot{display:flex;align-items:center;gap:14px;min-height:34px;padding:0 8px 4px 18px;font-size:12.5px;color:var(--soft)}
+#termfoot[hidden]{display:none}
+#termdir{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#termdoes{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#termdoes.need{font-weight:600;color:light-dark(#a04a00,#ffb050)}
+#termwho{min-height:28px;padding:2px 10px;border-radius:9px;font-size:12.5px}
+#termwho:hover{background:var(--well);color:var(--ink)}
 #termn{flex:1;overflow:auto;padding:18px 20px}
 #termn h2{margin:0 0 4px;font-size:19px;font-weight:600}
 #termn p{margin:0 0 12px}
@@ -828,10 +874,10 @@ body:not(.live) #rail .islive{display:none}
 #termt small{font-size:12.5px;line-height:1.35;color:var(--soft)}
 #term .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #termsaid{margin:12px 0 0!important;font-weight:550}
-.terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - min(46%,520px) - 10px)}
+.terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - var(--th) - 10px)}
 @media(max-width:480px){.live #dock #sndq,.live #dock #sndq+.cut{display:none}}
 body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,#plugd),.playing #term{display:none!important}
-@media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig{display:none}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
+@media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig,#termsplit,#termgrip{display:none!important}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
 </head>
@@ -914,7 +960,8 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <button id="gear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Settings</button>
 </nav>
 <section id="term" class="card" aria-label="Terminal" hidden>
-  <header><div id="termtabs"></div><button id="termnew" type="button" aria-pressed="true">New</button><button id="termend" type="button" hidden>End</button><button id="termbig" type="button" aria-pressed="false">Larger</button><button id="termx" class="x44" type="button" aria-label="Hide" title="Hide. What runs in it goes on"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div id="termgrip" role="separator" aria-orientation="horizontal" aria-label="Height of the terminal" tabindex="0" title="Drag to change the height. Double-click for the usual one"></div>
+  <header><div id="termtabs"></div><button id="termnew" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>New</button><button id="termend" type="button" hidden>End</button><button id="termfind" class="ti" type="button" aria-label="Find" aria-pressed="false" title="Find (Ctrl+Shift+F)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.500"/><path d="m15.200 15.200 4.300 4.300"/></svg></button><button id="termsplit" class="ti" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="13" rx="2.500"/><path d="M12 5.500v13"/></svg></button><button id="termbig" class="ti" type="button" aria-pressed="false" aria-label="Larger" title="Larger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button><button id="termx" class="x44" type="button" aria-label="Hide" title="Hide. What runs in it goes on"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div id="termn">
     <p id="termno" class="note" hidden></p>
     <div id="termgo">
@@ -938,7 +985,9 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
       </section>
     </div>
   </div>
+  <form id="termfb" role="search" hidden><input id="termfi" type="text" autocomplete="off" spellcheck="false" placeholder="Find" aria-label="Find in this terminal"><span id="termfn" role="status"></span><button id="termfp" class="ti" type="button" aria-label="The one before" title="The one before (Shift+Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button><button class="ti" type="submit" aria-label="The next one" title="The next one (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><button id="termfx" class="ti" type="button" aria-label="Close the search" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
   <div id="termv" hidden></div>
+  <footer id="termfoot" hidden><span id="termdir"></span><span id="termdoes"></span><button id="termwho" type="button">See who does it</button></footer>
 </section>
 <nav id="rail" aria-label="Settings" hidden>
   <button id="setupb" class="islive" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5M15 4v5M6.500 9h11v3a5.500 5.500 0 0 1-11 0zM12 17.500V21"/></svg>Set up</button>
@@ -1078,6 +1127,9 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <div class="box"><label class="opt"><input type="checkbox" id="ypresent">Presenting<small>Hides project names, files and messages everywhere on this page, for a shared screen</small></label>
   <label class="opt islive"><input type="checkbox" id="ymachine">Show how busy this computer is<small>Processor, memory and graphics card, top right</small></label>
   <label class="opt islive"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label></div>
+  <h3>Terminal</h3>
+  <div class="box"><label class="pick">Colours<select id="ytheme"><option value="office">Office</option><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="paper">Paper</option></select></label>
+  <label class="pick">Size of the letters<select id="ysize"></select></label></div>
   <h3>Speaking</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="yvoice">Speak instead of typing<small id="yvoicen"></small></label></div>
   <div class="acts"><button id="yvoiceg" type="button" hidden>Understand me on this computer</button></div>
@@ -1214,7 +1266,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
     <li>Coffee robot: shape and joints of Apollo, &copy; Apptronik, Apache License 2.0 (<a href="LICENSE-apollo.txt">licence</a>), from MuJoCo Menagerie. Simplified and recoloured, with new hands. Its movement is made for this office. Apptronik has nothing to do with this office.</li>
     <li>Lettering: Instrument Sans, &copy; 2022 The Instrument Sans Project Authors, SIL Open Font License 1.1.</li>
     <li>Rendering: three.js, &copy; three.js authors, MIT License. Light computed with Blender Cycles.</li>
-    <li>Terminal: xterm.js, &copy; The xterm.js authors, MIT License. Letters: Meslo LG, &copy; Andr&eacute; Berg, Apache 2.0, with symbols by Nerd Fonts, &copy; Ryan L McIntyre, MIT License. On Windows also node-pty, &copy; Microsoft Corporation and others, MIT License.</li>
+    <li>Terminal: xterm.js and its add-ons, &copy; The xterm.js authors, MIT License. Letters: Meslo LG, &copy; Andr&eacute; Berg, Apache 2.0, with symbols by Nerd Fonts, &copy; Ryan L McIntyre, MIT License. On Windows also node-pty, &copy; Microsoft Corporation and others, MIT License.</li>
     <li>Table tennis, Bean Drop, the film, the music and sounds, the tray robot and everything else for off duty: made for this office.</li>
     <li>Room, desks, chairs, kitchen, plants, city and surface textures: made for this office.</li>
   </ul>
