@@ -85,7 +85,7 @@ What was chosen, why, and what would be a reason to change it.
 |---|---|
 | Installers with Node inside, and a window of the browser that is there | Nobody should need a terminal. The office is a local page, and this adds about 30 MB |
 | No Electron | It brings a whole browser along, more than 100 MB, for a page that already runs in yours |
-| No Tauri for now | It still needs Node for the server, and its Linux web view is weak at 3D. Worth another look for a tray icon and updates |
+| No Tauri for now | It still needs Node for the server, and its Linux web view is weak at 3D. |
 | Set up is on the page, and the commands stay | Same code behind both, so they can't differ |
 | The office opens on a picture of itself | It turns into the room without a cut, and the wait shows something happening. No megabytes: that bar was full long before the office was ready. The new one goes by how long the last start took, so it has no number |
 | The window opens as large as the screen | Asked for. Chrome's own option for it does nothing when Chrome is already open, so the page enlarges its window itself |
@@ -109,6 +109,12 @@ What was chosen, why, and what would be a reason to change it.
 | A copy lies inside its project | Tools ask whether you trust a folder. One that trusts the project trusts what is in it. Elsewhere, each copy would ask again |
 | A limit or budget holds back new tasks, and stops none | Stopping in the middle leaves half-done files |
 | At night a question waits | A "yes" from the office would be one you didn't give |
+| The phone gets a server of its own | The main one can open terminals. A separate one with four calls can't, whatever goes wrong |
+| The phone page is off at every start | A door to the network shouldn't stay open because somebody forgot it |
+| A certificate made by the office, with a warning on the phone | Without one, others in the network could read along. A real one needs a name on the internet |
+| The icon near the clock is a small program of each system | Node can't draw one, and a library for it would need `npm install` |
+| Plugins return text and don't draw | The first try gave them a page. In Chromium 153's small build a page could still connect through WebRTC, although the policy forbids it |
+| Your yes to a plugin stays in the browser | Agents can write files. One that could allow its own plugin would make the question pointless |
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
 
 ## Tried and dropped

@@ -10,6 +10,10 @@
 - **The Antigravity CLI itself.** It couldn't be downloaded where this was made. The hook follows its documentation and the changelog up to 1.6.4, and was run with messages written from them. The Antigravity desktop app wasn't tried at all.
 - **OpenCode, Gemini CLI, Copilot CLI and Qwen Code with a real login.** OpenCode 1.19.6, Gemini CLI 0.74.1, Copilot CLI 1.0.129 and Qwen Code 0.34.0 were run for real, with a stand-in model, on Linux only. Copilot asked no permission question in those runs, so its waving follows its documentation.
 - **New task on Windows.** There the text is typed once the session shows up, instead of given at the start. This was never run. It needs a connected tool.
+- **The phone page on a real phone.** It ran in Chromium with a phone's size, on one computer. Safari and Android's warning about the certificate weren't seen. A firewall can block it.
+- **The icon near the clock.** On Linux it was tried with a stand-in for the desktop, not on a real panel. On Windows and macOS only the build checks that it starts. Desktops without `gjs` have none.
+- **Starting with the computer.** The entries were written and taken out again. Nobody has signed in with one yet.
+- **Speaking.** The browser's part was replaced by a stand-in. No real voice was heard.
 - **The board with real tools.** Copies and merges ran with the real git, and the sessions were made up. Starting a real tool is the same code as New task. A whole night wasn't tried.
 - **Tasks, messages and conversations** were tried with the real Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI and Qwen Code on Linux, with stand-in models. Antigravity's conversations can't be read, and it can't be given a first task.
 - **The next plugin format of OpenCode.** Its documentation describes a version 2. The plugin here is for the format that 1.19.6 uses.
@@ -37,7 +41,7 @@
 ## The app
 
 - The installers aren't signed, so Windows and macOS warn the first time. Signing needs a paid certificate for each.
-- It doesn't start with the computer, has no tray icon and doesn't install a new version itself. It tells you when there is one and gives you the file. The words for Windows, macOS and the AppImage weren't tried on those systems.
+- It doesn't install a new version itself. It tells you when there is one and gives you the file. The words for Windows, macOS and the AppImage weren't tried on those systems.
 - The graphics card's load shows for AMD on Linux, NVIDIA on Linux and Windows, and Macs. Others leave it out. NVIDIA and Mac were only tried with made-up answers.
 - LiteLLM can't be set up in the app: it needs `LITELLM_BASE_URL` and `LITELLM_API_KEY` in the environment the office starts from.
 - On macOS, moving the app to the bin leaves its entries in the tools' settings. Click **Disconnect** first. The Windows and `.deb` versions take them out themselves.

@@ -1431,6 +1431,15 @@ test('replay: the same states as then, quiet hours shortened, and only the time 
 import { cleanYours, quietNow, Mask, readChoices, RULES as ALERT } from '../site/js/yours.js';
 import { bars, topOf, compared } from '../site/js/costs.js';
 import { noticeText } from '../site/js/alerts.js';
+import https from 'node:https';
+import { certificate } from '../server/cert.mjs';
+import { addresses } from '../server/remote.mjs';
+import { entry, autostart, setAutostart } from '../server/autostart.mjs';
+import { helper, line, Tray } from '../server/tray.mjs';
+import { plugin, plugins, frame } from '../server/plugins.mjs';
+import { view as forPlugins } from '../site/js/plugins.js';
+import { insert } from '../site/js/voice.js';
+import { qr } from '../site/js/qr.js';
 import { nextAt, state as boardState } from '../site/js/board.js';
 test('choices: a file from somewhere else brings in only what the office knows', () => {
   const y = cleanYours({ present: 'yes', board: 'evil', items: { a: 'duck', b: 'bomb' }, art: ['javascript:1', 'data:image/jpeg;base64,AA=='], rules: { longMin: 1, from: 99, quiet: true } });
@@ -2370,4 +2379,166 @@ test('the board: own copies, hand-over, one after another, and nothing starts by
   } finally {
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+});
+
+test('the phone page: encrypted, a key of its own that a code gives once, and nothing but questions and messages', async () => {
+  const net = (address, x = {}) => [{ address, family: 'IPv4', internal: false, ...x }];
+  assert.deepEqual(
+    addresses({ lo: net('127.0.0.1', { internal: true }), wlan0: net('192.168.1.7'), docker0: net('172.17.0.1'), eth0: net('8.8.4.4'), ts: net('100.101.1.2'), x: net('172.32.0.1'), six: net('fe80::1', { family: 'IPv6' }) }),
+    ['192.168.1.7', '100.101.1.2'],
+  );
+  const o = createOffice({ token: 't', terminal: () => true, remote: { find: () => ['127.0.0.1'] } }),
+    main = `http://127.0.0.1:${await o.listen(0)}`,
+    pem = certificate('127.0.0.1').cert;
+  assert.match(new crypto.X509Certificate(pem).subjectAltName, /127\.0\.0\.1/);
+  try {
+    // it can only be switched on with the page's key
+    const sw = (key, body) => fetch(`${main}/api/setup/remote`, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', 'x-office-key': key }, body: JSON.stringify(body) });
+    assert.equal((await sw('t', { on: true })).status, 401);
+    assert.equal(o.remote.view().on, false);
+    const { url } = await (await sw(o.control.key, { on: true })).json(),
+      { host, hash } = new URL(url),
+      ca = await new Promise((ok) => {
+        const c = https.get(`https://${host}/`, { rejectUnauthorized: false }, (r) => ok(r.socket.getPeerX509Certificate().toString()) && r.resume());
+        c.on('error', ok);
+      }),
+      call = (p, { key, body, headers } = {}) =>
+        new Promise((ok, no) => {
+          // the certificate really is for this address, and signed as it should be
+          const c = https.request(`https://${host}${p}`, { ca, servername: '', checkServerIdentity: (_, c) => (c.subjectaltname === 'IP Address:127.0.0.1' ? undefined : new Error('another address')), method: body ? 'POST' : 'GET', headers: { ...(key ? { 'x-office-key': key } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers } }, (r) => {
+            let b = '';
+            r.on('data', (d) => (b += d)).on('end', () => ok([r.statusCode, r.headers['content-type'] === 'application/json' ? JSON.parse(b) : b, r.headers]));
+          });
+          c.on('error', no);
+          c.end(body && JSON.stringify(body));
+        });
+    const [s, html, h] = await call('/');
+    assert.equal(s, 200);
+    assert.match(html, /phone\.js/);
+    assert.match(h['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
+    // no other door, whatever key is brought
+    for (const p of ['/api/state', '/api/terminal', '/api/setup', '/api/tasks', '/api/control', '/../server/server.mjs', '/index.html', '/js/main.js']) assert.equal((await call(p, { key: o.control.key }))[0], 404);
+    assert.equal((await call('/', { headers: { host: 'evil.example' } }))[0], 403);
+    for (const key of [undefined, 't', o.control.key]) assert.equal((await call('/api/now', { key }))[0], 401);
+    assert.equal((await call('/api/open', { body: { code: 'x' } }))[0], 410);
+    const code = hash.slice(1),
+      key = (await call('/api/open', { body: { code } }))[1].key;
+    assert.ok(key && key !== o.control.key);
+    assert.equal(o.remote.view().paired, true);
+    assert.equal((await fetch(`${main}/api/terminal`, { headers: { 'x-office-key': key } })).status, 401, 'the phone’s key opens nothing else');
+    // the whole question, and the answer
+    o.take([{ type: 'agent.arrive', agent: 's1', project: 'shop', source: 'claude-code' }]);
+    let got = null;
+    o.control.ask({ session: 's1', tool: 'Bash', input: { command: 'rm -rf build', description: 'Clean' } }, (d) => (got = d));
+    const now = (await call('/api/now', { key }))[1];
+    assert.deepEqual([now.asks[0].name, now.asks[0].input], ['shop', { command: 'rm -rf build', description: 'Clean' }]);
+    assert.match((await call('/api/answer', { key, body: { id: now.asks[0].id } }))[1].error, /yes or no/);
+    assert.equal(got, null);
+    assert.equal((await call('/api/answer', { key, body: { id: now.asks[0].id, allow: true }, headers: { 'sec-fetch-site': 'cross-site' } }))[0], 403);
+    assert.equal((await call('/api/answer', { key, body: { id: now.asks[0].id, allow: true } }))[0], 200);
+    assert.deepEqual(got, { behavior: 'allow' });
+    assert.equal((await call('/api/say', { key, body: { session: 's1', text: 'x' } }))[0], 409);
+    let text = '';
+    o.control.wait('s1', (x) => (text = x));
+    assert.equal((await call('/api/say', { key, body: { session: 's1', text: ' go on ' } }))[0], 200);
+    assert.equal(text, 'go on');
+    // the same code again: one of the two wasn't your phone, so neither may go on
+    assert.equal((await call('/api/open', { body: { code } }))[0], 410);
+    assert.equal((await call('/api/now', { key }))[0], 401);
+    assert.equal(o.remote.view().paired, false);
+    await sw(o.control.key, { on: false });
+    await assert.rejects(call('/'));
+  } finally {
+    await o.close();
+  }
+  const none = createOffice({ token: 't', remote: { find: () => [] } });
+  assert.match((await none.remote.on()).error, /isn’t in a home or office network/);
+  await none.close().catch(() => {});
+});
+test('starting with the computer: one entry, in each system’s own way, that says nothing', () => {
+  const d = tmp(),
+    at = (x) => entry({ home: d, root: '/opt/a b/app', node: '/opt/a b/node', kind: 'deb', env: {}, ...x });
+  const l = at({ platform: 'linux' });
+  assert.equal(l.file, path.join(d, '.config', 'autostart', 'agent-office.desktop'));
+  assert.match(l.text, /^TryExec=\/opt\/a b\/node$/m);
+  assert.ok(l.text.includes(`Exec="/opt/a b/node" "${path.join('/opt/a b/app', 'bin', 'office.mjs').replace(/\\/g, '\\\\\\\\')}" "app" "--background"`));
+  assert.match(at({ platform: 'linux', kind: 'appimage', env: { APPIMAGE: '/home/x/50%$a.AppImage' } }).text, /^Exec="\/home\/x\/50%%\\\\\$a\.AppImage" "app" "--background"$/m);
+  assert.match(at({ platform: 'darwin', root: '/A&B/app' }).text, /<string>[\/\\]A&amp;B/);
+  assert.match(at({ platform: 'darwin', root: '/private/AppTranslocation/x/app' }).no, /Applications/);
+  assert.match(at({ platform: 'win32', kind: 'win' }).value, /Agent Office\.exe" --background$/);
+  assert.match(at({ platform: 'win32', kind: '' }).no, /installed app/);
+  assert.ok(at({ env: { AGENT_OFFICE_DIR: 'x' } }).no);
+  assert.deepEqual(autostart(l), { on: false });
+  assert.equal(setAutostart(true, l), '');
+  assert.deepEqual(autostart(l), { on: true });
+  assert.equal(setAutostart(false, l), '');
+  assert.deepEqual([autostart(l), fs.existsSync(l.file)], [{ on: false }, false]);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('the icon near the clock: numbers and no names, and it does what its menu says', async () => {
+  const a = (state, parent) => ({ name: 'secret-shop', state, parent });
+  assert.equal(line([]), '0\tNo session needs you\tQuit');
+  assert.equal(line([a('work'), a('think'), a('need', 's')], 1), '0\t2 sessions are working\tQuit, and end 1 terminal');
+  assert.equal(line([a('need'), a('work')], 2), '1\t1 session needs you\tQuit, and end 2 terminals');
+  const yes = () => true;
+  assert.equal(helper({ platform: 'linux', env: { PATH: '/usr/bin' }, exists: yes }), null, 'no desktop, no icon');
+  assert.match(helper({ platform: 'linux', env: { PATH: '/usr/bin', DBUS_SESSION_BUS_ADDRESS: 'x' }, exists: yes }).cmd, /gjs$/);
+  assert.match(helper({ platform: 'win32', kind: 'win', exists: yes }).cmd, /Agent Office\.exe$/);
+  assert.equal(helper({ platform: 'darwin', kind: undefined, exists: yes }), null);
+  const said = [],
+    t = new Tray({ open: () => said.push('open'), quit: () => said.push('quit'), find: () => ({ cmd: process.execPath, args: ['-e', "process.stdin.on('data',d=>process.stdout.write(String(d).startsWith('1')?'open\\nqu':'it\\nother\\n')).on('end',()=>process.exit())"] }) });
+  t.start();
+  t.tell('1\tx\ty');
+  for (let i = 0; i < 100 && said.length < 1; i++) await new Promise((ok) => setTimeout(ok, 30));
+  t.tell('0\tx\ty');
+  for (let i = 0; i < 100 && said.length < 2; i++) await new Promise((ok) => setTimeout(ok, 30));
+  assert.deepEqual(said, ['open', 'quit']);
+  t.stop();
+  assert.equal(t.on, false);
+});
+test('plugins: sealed off, only the version you allowed, and they see what the room shows', async () => {
+  const d = tmp(),
+    put = (id, j, code) => {
+      fs.mkdirSync(path.join(d, id), { recursive: true });
+      fs.writeFileSync(path.join(d, id, 'plugin.json'), j);
+      fs.writeFileSync(path.join(d, id, 'main.js'), code);
+    };
+  assert.deepEqual(plugins(path.join(d, 'no')), []);
+  put('good', '{"name":"Good\\u202e one","about":"x"}', 'const a = 1 < 2; "</script><!--"');
+  put('Bad Name', '{}', '');
+  put('broken', '{', '');
+  const l = plugins(d);
+  assert.deepEqual(l.map((p) => [p.id, p.name]), [['good', 'Good one']]);
+  assert.equal(plugin(d, '../good'), null);
+  const f = frame(l[0]);
+  assert.equal(f.html.match(/<\/script/g).length, 2, 'the plugin can’t end what it’s in');
+  assert.ok(f.html.includes('const a = 1 \\u003c 2;'));
+  assert.match(f.policy, /^sandbox allow-scripts; default-src 'none'/);
+  assert.doesNotMatch(f.policy, /connect-src|allow-same-origin|script-src[^;]*unsafe/);
+  const o = createOffice({ token: 't', pluginDir: d }),
+    url = `http://127.0.0.1:${await o.listen(0)}`;
+  try {
+    assert.equal((await fetch(`${url}/api/plugins`, { headers: { authorization: 'Bearer t' } })).status, 401);
+    const j = await (await fetch(`${url}/api/plugins`, { headers: { 'x-office-key': o.control.key } })).json();
+    assert.deepEqual(Object.keys(j.list[0]), ['id', 'name', 'about', 'mark']);
+    const get = () => fetch(`${url}/plugin?id=good&mark=${j.list[0].mark}`),
+      r = await get();
+    assert.match(r.headers.get('content-security-policy'), /^sandbox/);
+    put('good', '{"name":"Good one","about":"x"}', 'other');
+    assert.equal((await get()).status, 404, 'another version needs another yes');
+  } finally {
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+  const seen = forPlugins({ now: 1, tasks: 3, control: 'x', agents: [{ id: 'secret-id', name: 'shop', state: 'need', text: 'Needs you', need: 'q', ask: 'secret', account: 'secret', term: 'secret', source: 'codex' }] });
+  assert.doesNotMatch(JSON.stringify(seen), /secret|control|tasks/);
+  assert.equal(seen.agents[0].name, 'shop');
+});
+test('speaking and the code for the phone', () => {
+  assert.deepEqual(insert('Fix it', 6, 6, ' now please '), { text: 'Fix it now please', at: 17 });
+  assert.deepEqual(insert('a  c', 2, 2, 'b'), { text: 'a b c', at: 3 });
+  assert.deepEqual(insert('', 0, 0, 'Hello'), { text: 'Hello', at: 5 });
+  const m = qr(`https://192.168.100.100:65535/#${'0123456789ab'.repeat(4)}`);
+  assert.deepEqual([m.length, m.every((r) => r.length === 37 && r.every((x) => x === 0 || x === 1)), m[29][8]], [37, true, 1]);
+  assert.throws(() => qr('x'.repeat(107)), /Too long/);
 });

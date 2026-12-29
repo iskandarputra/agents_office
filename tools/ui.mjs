@@ -229,7 +229,7 @@ await part('demo', { test }, async (p) => {
     const R = 'https://github.com/iskandarputra/agents_office/releases/tag/v',
       github = async (url) =>
         url.endsWith('/latest') ? { status: 302, headers: new Headers({ location: `${R}9.1.0` }) } : { ok: true, status: 200, json: async () => ({ body: '## New\n- **Something** you will like\n- <b>Not</b> markup\n', assets: [{ name: 'agent-office-9.1.0-amd64.deb' }, { name: 'agent-office-9.1.0-arm64.deb' }] }) };
-    await part('setup', { test, live: true, server: { setup: S, quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
+    await part('setup', { test, live: true, server: { setup: S, terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
         await p.waitForSelector('#setupno:not([hidden])');
@@ -264,6 +264,8 @@ await part('demo', { test }, async (p) => {
       await check('setup: phone, repositories and another computer', async () => {
         await p.check('#sphone');
         await p.waitForSelector('#sphoneo:not([hidden])');
+        assert.match(await text(p, '#sauton'), /another folder/);
+        assert.ok(await p.isDisabled('#sauto'));
         assert.match(await text(p, '#sphoneu'), /^https:\/\/ntfy\.sh\/office-/);
         await p.fill('#srepos', 'nonsense');
         await p.click('#sgit button');
@@ -278,6 +280,138 @@ await part('demo', { test }, async (p) => {
         await said(p, "can't report here");
         await p.uncheck('#sphone');
         await p.waitForSelector('#sphoneo', { state: 'hidden' });
+      });
+      await check('setup: a phone scans the code, sees the whole question and answers it', async () => {
+        await p.check('#sremote');
+        await p.waitForSelector('#sremoteq svg');
+        assert.match(await text(p, '#sremotes'), /^Scan this/);
+        await p.locator('#sremoteo').scrollIntoViewIfNeeded();
+        await shot(p, 'setup-remote');
+        const { url } = await office.remote.on(), // the code in the picture is only good for one phone
+          ctx = await p.context().browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, deviceScaleFactor: 2 }),
+          m = await ctx.newPage(),
+          bad = [];
+        m.on('pageerror', (e) => bad.push(e.message));
+        try {
+          office.take([
+            { type: 'agent.arrive', agent: 'ph1', project: 'shop-api', source: 'claude-code' },
+            { type: 'agent.arrive', agent: 'ph2', project: 'website', source: 'claude-code' },
+          ]);
+          let got = null,
+            told = '';
+          office.control.ask({ session: 'ph1', tool: 'Bash', input: { command: 'npm publish --tag <b>next</b>', description: 'Publish the package' } }, (d) => (got = d));
+          office.control.wait('ph2', (x) => (told = x));
+          await m.goto(url);
+          await m.waitForSelector('.need button.main:not([disabled])');
+          assert.equal(new URL(m.url()).hash, '');
+          assert.match(await text(m, '#asks'), /shop-api needs you.*npm publish --tag <b>next<\/b>.*Publish the package/s);
+          await shot(m, 'phone-page');
+          await m.click('.need button.main');
+          await m.waitForSelector('.need', { state: 'detached' });
+          assert.deepEqual(got, { behavior: 'allow' });
+          const c = m.locator('#list .card', { hasText: 'website' });
+          await c.locator('summary').click();
+          await c.locator('textarea').fill('Go on');
+          await c.locator('button').click();
+          await m.waitForFunction(() => /Sent/.test(document.getElementById('list').textContent));
+          assert.equal(told, 'Go on');
+          await p.waitForFunction(() => /Your phone is connected/.test(document.getElementById('sremotes').textContent));
+          await p.uncheck('#sremote');
+          await p.waitForSelector('#sremoteo', { state: 'hidden' });
+          await m.waitForFunction(() => /can’t be reached/.test(document.getElementById('said').textContent), null, { timeout: 15000 });
+          assert.deepEqual(bad, []);
+        } finally {
+          await ctx.close();
+          office.take([{ type: 'agent.leave', agent: 'ph1' }, { type: 'agent.leave', agent: 'ph2' }]);
+        }
+      });
+      await check('setup: a plugin runs only after your yes, and can’t reach anything', async () => {
+        const at = path.join(d, 'plugins'),
+          put = (id, name, code) => {
+            fs.mkdirSync(path.join(at, id), { recursive: true });
+            fs.writeFileSync(path.join(at, id, 'plugin.json'), JSON.stringify({ name, about: 'A test' }));
+            fs.writeFileSync(path.join(at, id, 'main.js'), code);
+          },
+          frame = () => p.frames().find((f) => /\/plugin\?/.test(f.url())),
+          base = new URL(p.url()).origin;
+        fs.cpSync(new URL('../examples/plugins/longest-wait', import.meta.url), path.join(at, 'longest-wait'), { recursive: true });
+        put('nosy', 'Nosy', `const r = [], t = async (n, f) => { try { await f(); r.push(n); } catch { r.push('no ' + n); } };
+          (async () => {
+          await t('fetch', () => fetch('${base}/api/state'));
+          await t('internet', () => fetch('https://example.com', { mode: 'no-cors' }));
+          await t('socket', () => new Promise((ok, no) => { const s = new WebSocket('ws://127.0.0.1:${new URL(base).port}'); s.onerror = no; s.onopen = ok; }));
+          await t('page', () => document.title);
+          await t('rtc', () => new RTCPeerConnection());
+          await t('database', () => new Promise((ok, no) => { const q = indexedDB.open('x'); q.onsuccess = ok; q.onerror = no; }));
+          await t('import', () => import('${base}/js/control.js'));
+          await t('script', () => importScripts('${base}/js/qr.js'));
+          await t('eval', () => eval('1'));
+          await t('worker', () => new Promise((ok, no) => { const w = new Worker(URL.createObjectURL(new Blob(['fetch("https://example.com",{mode:"no-cors"}).then(()=>postMessage(1),()=>postMessage(0))']))); w.onmessage = (e) => (e.data ? ok() : no()); w.onerror = no; }));
+          office.on((x) => [r.join(', '), { text: '<img src=x>' + JSON.stringify(x) }]);
+          })();`);
+        await p.click('#plugsb');
+        await p.waitForSelector('#plugsl li');
+        assert.equal(frame(), undefined);
+        assert.ok(!(await shown(p, '#plugsl button:has-text("Show")')));
+        const row = (n) => p.locator('#plugsl li', { hasText: n });
+        await row('Longest wait').getByText('Allow').click();
+        await row('Nosy').getByText('Allow').click();
+        await shot(p, 'plugins');
+        office.take([{ type: 'agent.arrive', agent: 'pl1', project: 'shop-api', source: 'claude-code' }, { type: 'input.needed', agent: 'pl1', text: 'Asks something' }]);
+        await row('Longest wait').getByText('Show').click();
+        await p.waitForTimeout(700);
+        assert.match(await frame().locator('#root').textContent(), /shop-api(has just asked|has waited)/);
+        await shot(p, 'plugin');
+        await p.click('#plugx');
+        await p.waitForTimeout(100);
+        assert.equal(frame(), undefined, 'it ends with its window');
+        await p.click('#gear');
+        await p.click('#plugsb');
+        await row('Nosy').getByText('Show').click();
+        await p.waitForTimeout(1700);
+        const said = await frame().locator('#root').textContent();
+        assert.match(said, /^no fetch, no internet, no socket, no page, no rtc, no database, no import, no script, no eval, no worker<img src=x>/);
+        assert.doesNotMatch(said, /pl1/);
+        await p.click('#plugx');
+        // another version needs another yes
+        put('nosy', 'Nosy', 'office.show("new")');
+        await p.click('#gear');
+        await p.click('#plugsb');
+        await p.waitForFunction(() => /It has changed since you allowed it/.test(document.getElementById('plugsl').textContent));
+        office.take([{ type: 'agent.leave', agent: 'pl1' }]);
+        await p.click('#setupb');
+      });
+      await check('setup: speaking fills the field, sends nothing, and needs a yes', async () => {
+        await p.evaluate(() => {
+          window.webkitSpeechRecognition = window.SpeechRecognition = class {
+            static available = async () => window.__local || 'unavailable';
+            start() {
+              window.__rec = this;
+            }
+            stop() {
+              this.stopped = true;
+            }
+          };
+        });
+        assert.equal(await p.locator('.mic:not([hidden])').count(), 0);
+        await p.click('#yoursb');
+        assert.match(await text(p, '#yvoicen'), /Switch it on to see/);
+        await p.check('#yvoice');
+        await p.waitForFunction(() => /Google or Microsoft/.test(document.getElementById('yvoicen').textContent));
+        await p.waitForFunction(() => document.querySelectorAll('.mic:not([hidden])').length === 3);
+        await p.click('#yoursx');
+        await p.click('#taskb');
+        await p.fill('#termask', 'Fix the login');
+        await p.click('#termask + .mic');
+        await p.waitForFunction(() => window.__rec);
+        await p.evaluate(() => window.__rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'and test it' }], { isFinal: true })] }));
+        assert.equal(await p.inputValue('#termask'), 'Fix the login and test it');
+        await shot(p, 'voice');
+        assert.equal(office.terminals.running, 0);
+        await p.click('#termx');
+        await p.waitForFunction(() => window.__rec.stopped);
+        await p.click('#gear');
+        await p.click('#setupb').catch(() => {});
       });
       await check('setup: a newer version is offered, with the right file, and can wait', async () => {
         await p.click('#about');

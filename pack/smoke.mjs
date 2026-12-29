@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 const at = path.resolve(process.argv[2]),
   node = path.join(at, process.platform === 'win32' ? 'node.exe' : 'node'),
   bin = path.join(at, 'app', 'bin', 'office.mjs'),
@@ -79,6 +80,31 @@ try {
   assert.equal((await term('/close', { id: opened.id })).status, 200);
   await wait(1000);
   console.log('The terminal works.');
+  // the icon near the clock starts, takes a line and leaves. Linux needs a desktop for it
+  const { helper } = await import(pathToFileURL(path.join(at, 'app', 'server', 'tray.mjs')).href),
+    icon = process.platform !== 'linux' && helper();
+  if (process.platform !== 'linux') {
+    assert.ok(icon, 'the program for the icon is missing');
+    const c = spawn(icon.cmd, icon.args, { stdio: ['pipe', 'pipe', 'inherit'] });
+    let said = '';
+    c.stdout.on('data', (d) => (said += d));
+    for (let i = 0; i < 60 && !said.includes('ready'); i++) await wait(250);
+    assert.match(said, /^ready/);
+    c.stdin.write('2\t2 sessions need you\tQuit\n');
+    await wait(500);
+    assert.equal(c.exitCode, null);
+    c.stdin.end();
+    await Promise.race([new Promise((ok) => c.on('exit', ok)), wait(5000).then(() => (c.kill(), Promise.reject(new Error('The icon stayed.'))))]);
+    console.log('The icon works.');
+  }
+  // starting with the computer changes a real setting, so only on a machine that is thrown away afterwards
+  if (process.env.CI) {
+    const A = await import(pathToFileURL(path.join(at, 'app', 'server', 'autostart.mjs')).href),
+      e = A.entry(),
+      steps = [A.setAutostart(true, e), A.autostart(e).on, A.setAutostart(false, e), A.autostart(e).on];
+    assert.deepEqual(steps, ['', true, '', false], JSON.stringify([e, steps]));
+    console.log('Starting with the computer works.');
+  }
   await post('disconnect', { tool: 'claude' });
   assert.ok(!fs.readFileSync(path.join(claude, 'settings.json'), 'utf8').includes('office-hook'));
   await post('quit', {});

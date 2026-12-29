@@ -93,6 +93,7 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 | `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |
 | `costs.json` | Costs from LiteLLM, last 100 days: totals per day, model and key name. Never a key |
 | `tasks.json` | The task board: the words of each task you wrote, its tools, folder and state. Remove a task and its words are gone. No conversation, and not what you allowed to start by itself |
+| `plugins/` | Plugins that you put there. Which ones may run is kept in the browser |
 | `budget.json` | Budgets, and the projects you gave to LiteLLM keys |
 | `events.jsonl` | The last 12 hours of events. Starts a new file at 8 MB and keeps one old one |
 

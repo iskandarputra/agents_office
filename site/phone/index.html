@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agent office</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f3;--card:#fff;--ink:#181c1e;--soft:#565f63;--line:#d9dddc;--well:#e6e9e8;--need:#a84d00;--on:#f3f4f3}
+@media(prefers-color-scheme:dark){:root{--bg:#14181a;--card:#1f2527;--ink:#eef1f1;--soft:#a7b1b4;--line:#353d40;--well:#2a3134;--need:#ffb45c;--on:#14181a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+h1{margin:0 0 4px;font-size:24px}h2{margin:26px 0 8px;font-size:17px}
+p{margin:0 0 10px}small,.soft{color:var(--soft);font-size:14px}
+.card{margin:0 0 12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.card>b{display:block;font-size:17px}.card.need>b{color:var(--need)}
+pre{max-height:45vh;margin:4px 0 12px;padding:12px;overflow:auto;border-radius:12px;background:var(--well);font:14px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea,input[type=text]{width:100%;margin:6px 0 10px;padding:12px;border:0;border-radius:12px;background:var(--well);color:inherit;font:inherit}
+fieldset{margin:0 0 12px;padding:0;border:0}legend{margin-bottom:6px;padding:0;font-weight:600}
+label{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:8px 0}label input{flex:none;width:20px;height:20px;margin:2px 0}label small{display:block}
+.row{display:flex;gap:10px}.row button{flex:1}
+button{min-height:50px;padding:10px 16px;border:0;border-radius:14px;background:var(--well);color:inherit;font:600 16px/1.2 inherit;font-family:inherit}
+button.main{background:var(--ink);color:var(--on)}button:disabled{opacity:.45}
+summary{min-height:44px;line-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid #2b7de0;outline-offset:2px}
+</style>
+<h1>Agent office</h1>
+<p id="said" class="soft" role="status">One moment.</p>
+<div id="asks"></div>
+<div id="list"></div>
+<script type="module" src="phone.js"></script>
+</html>

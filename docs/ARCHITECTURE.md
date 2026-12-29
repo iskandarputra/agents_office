@@ -29,6 +29,10 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/sources/opencode.mjs`, `hook/office-opencode.mjs` | OpenCode has plugins instead of hooks: ours runs inside it and sends events itself |
 | `server/terminal.mjs` | The terminals in the office |
 | `server/tasks.mjs` | The task board: what is to do, runs and is done |
+| `server/remote.mjs`, `cert.mjs`, `site/phone/` | The page for your phone, its certificate |
+| `server/tray.mjs`, `tray-linux.js`, `pack/Tray.swift`, `pack/Start.cs` | The icon near the clock |
+| `server/autostart.mjs` | Starting with the computer |
+| `server/plugins.mjs`, `site/plugin/`, `site/js/plugins.js` | Plugins, see `docs/PLUGINS.md` |
 | `server/update.mjs` | Looks for a newer version on GitHub, every 15 minutes |
 | `server/control.mjs` | Open questions and messages from the page, in memory only |
 | `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
@@ -57,6 +61,12 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 **Copies.** `copy()` in `changes.mjs` makes a git worktree in `.agent-office/` inside the project, on a branch `office/…`, and lists that folder in `.git/info/exclude`. `bring()` merges the branch and takes the merge back when it doesn't fit. `drop()` never forces: files that aren't committed keep the copy, and commits that aren't in the project keep the branch.
 
 **The hook** speaks to the office through `node:net`: loading `node:http` alone took longer than all of its own code.
+
+**The phone page.** `POST /api/setup/remote` needs the page's key and starts a second server: HTTPS, on one address of your own network. What it has is listed in `remote.mjs`, and nothing of the main server. `Key` in `control.mjs` gives it a key of its own for a code that works once; a second use takes the key from both. It hands answers to the same `Control.answer()` and messages to the same `say` as the page. `cert.mjs` writes the certificate, because Node can sign but not make one.
+
+**The icon** is a separate small program, because Node can't draw one. It gets one line, `number <tab> text <tab> name of Quit`, and says `open` or `quit`. It ends when its input ends. **Started with the computer**, `app --background` opens no window and prints nothing: a printed link would put the key into a log.
+
+**Plugins** are served as a page with `Content-Security-Policy: sandbox`, framed without `allow-same-origin`. The page has only our script (`site/plugin/frame.js`), which runs the plugin in a worker and draws the blocks it answers with. A worker has no WebRTC, which a policy can't block in every browser.
 
 **OpenCode answers** through its plugin (`hook/opencode-answer.mjs`): it posts to `/api/control/ask` and `/wait` like Claude Code's hook, and hands your answer to OpenCode with the client that plugins get.
 

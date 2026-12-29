@@ -22,6 +22,8 @@ import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
 import { Session } from './session.js';
 import { Board } from './board.js';
+import { Plugins } from './plugins.js';
+import { Voice } from './voice.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
@@ -1051,6 +1053,7 @@ async function start() {
           $('taskb').hidden = !control.key;
           session.news();
           board.take(d.tasks);
+          plugins.take(d);
           replay.real(m.agents);
           if (!replay.on) {
             offset = Date.now() - d.now;
@@ -1134,6 +1137,7 @@ async function start() {
   if (live) {
     if (!window.__test) setTimeout(() => setup.first(), 2000); // when hello isn't open
     brief.start();
+    control.opening.then(() => control.key && plugins.load());
     setInterval(() => alerts.tick(), 15e3);
     setInterval(told, 60e3);
     setTimeout(told, 6000);
@@ -1733,6 +1737,8 @@ $('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
 const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
 $('taskb').onclick = () => terminal.task();
 const board = new Board({ key: () => control.key, see: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), terminal: (id) => terminal.show(id), task: () => terminal.task(), changes: (t) => session.changes(t) });
+const plugins = new Plugins({ key: () => control.key, opening: () => control.opening, present: () => yours.set.present });
+new Voice({ say: (t, ms) => ui.say(t, ms) }, ['sayt', 'talkt', 'termask']);
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
