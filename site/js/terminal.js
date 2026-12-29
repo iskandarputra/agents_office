@@ -108,6 +108,12 @@ export class Terminal {
     this.start();
     this.go(id || (this.list.some((t) => t.id === this.at) ? this.at : this.list.at(-1)?.id || ''));
   }
+  /** For a new task: the place to choose a folder and say what to do. */
+  async task() {
+    await this.show();
+    this.go('');
+    $('termask').focus({ preventScroll: true });
+  }
   hide() {
     $('term').hidden = true;
     $('termb').setAttribute('aria-expanded', false);
@@ -119,10 +125,14 @@ export class Terminal {
     const go = (tool) => async () => {
       for (const b of $('termt').children) b.disabled = true;
       const cwd = this.cwd || '~',
-        r = await this.ask('/open', { tool, cwd, ...this.space() });
+        task = tool ? $('termask').value : '',
+        r = await this.ask('/open', { tool, cwd, task, again: !!tool && $('termag').checked, ...this.space() });
       for (const b of $('termt').children) b.disabled = false;
       $('termsaid').textContent = r.error || '';
       if (!r.id) return;
+      if (tool) $('termask').value = '';
+      $('termag').checked = false;
+      if (task.trim()) this.waiting = r.id; // until its person walks in
       try {
         localStorage.setItem(KEY, JSON.stringify(recent(saved(), cwd)));
       } catch {
@@ -356,6 +366,17 @@ export class Terminal {
   }
   /** The feed: who works in which terminal, and who needs you. */
   agents(list) {
+    const a = this.waiting && list.find((x) => x.term === this.waiting && !x.parent);
+    if (a) {
+      const here = this.open && this.at === this.waiting;
+      this.waiting = '';
+      // the terminal has shown what it had to ask, such as whether you trust the folder. From here on there's a person for it
+      if (here)
+        setTimeout(() => {
+          this.hide();
+          this.page.came(a.id);
+        }, 600);
+    }
     const n = new Set(list.filter((a) => a.term && a.state === 'need').map((a) => a.term));
     if (n.size === this.needs.size && [...n].every((x) => this.needs.has(x))) return;
     this.needs = n;

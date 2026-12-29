@@ -9,7 +9,9 @@ import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
 import { Machine } from './machine.mjs';
-import { Control, LIMIT } from './control.mjs';
+import { Control, LIMIT, NOT_NOW } from './control.mjs';
+import { talk, TOOL } from './talk.mjs';
+import * as changes from './changes.mjs';
 import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
@@ -209,6 +211,7 @@ export function createOffice({
       if (state.feed(e)) push();
       work.feed(e, state);
       if (e.type === 'agent.leave' && !e.parent) control.end(e.agent);
+      if (e.type === 'agent.arrive' && e.term) terminals.ready(state.agents.get(e.agent), TOOL[e.source], () => free(e.agent));
     }
     return { accepted: n, rejected: bad };
   };
@@ -270,9 +273,49 @@ export function createOffice({
     r.end(typeof body === 'string' ? body : JSON.stringify(body));
   };
 
+  /** The turn of a session is over, and neither it nor a helper asks something. */
+  const free = (id) => {
+    const l = state.snapshot().filter((a) => a.id === id || a.parent === id),
+      a = l.find((x) => x.id === id);
+    return !!a && ['idle', 'failed'].includes(a.state) && l.every((x) => !x.need && (x === a || x.state !== 'work'));
+  };
+  /** What the page does with one session. Only for the page with the key. */
+  const WITH = {
+    async say(a, j) {
+      if (control.waits.has(a.id)) return control.say({ session: a.id, text: j.text });
+      const t = terminals.of(a, TOOL[a.source]);
+      if (t) return terminals.type(t, j.text ?? '', () => free(a.id));
+      return a.term && terminals.all.has(a.term) ? 'It was started by hand in a terminal, so it can’t take a message from here. Write to it there.' : NOT_NOW;
+    },
+    stop(a) {
+      const t = terminals.of(a, TOOL[a.source]);
+      if (!t) return 'It can only be stopped where it’s running.';
+      if (a.need) return 'It asks you something. Answer that first.';
+      if (!['work', 'think'].includes(state.view(a).state)) return 'It isn’t doing anything right now.';
+      terminals.stop(t);
+      return null;
+    },
+    talk: (a) => talk(a.source, a.id) || { error: a.source === 'antigravity' ? 'Antigravity keeps its conversations in a form that the office can’t read.' : 'There’s nothing to read yet.' },
+    changes: (a, j, dir) => (typeof j.file === 'string' ? changes.diff(dir, j.file) : changes.look(dir)),
+    undo: (a, j, dir) => (busyAt(dir) ? BUSY : changes.undo(dir, j.files)),
+    back: (a, j, dir) => (busyAt(dir) ? BUSY : changes.back(dir, j.id)),
+    commit: (a, j, dir) => (busyAt(dir) ? BUSY : changes.commit(dir, j.files, j.message)),
+  };
+  const BUSY = 'Someone is working in this folder. Wait until they’re done, so that nothing gets mixed up.';
+  /** The folder a session was started in. It's looked up here when it's needed, and not sent with the events. */
+  const folderOf = (a) => terminals.of(a, TOOL[a.source])?.cwd || talk(a.source, a.id)?.folder || '';
+  const near = (a, b) => !!a && !!b && [[a, b], [b, a]].some(([x, y]) => !path.relative(x, y).startsWith('..') && !path.isAbsolute(path.relative(x, y))),
+    busyAt = (dir) =>
+    state.snapshot().some((a) => !a.parent && !a.computer && ['work', 'think', 'need'].includes(a.state) && near(folderOf(a), dir));
+  const withSession = async (what, j) => {
+    const a = state.agents.get(j.session);
+    if (!a || a.parent) return 'This session has ended.';
+    if (a.computer) return 'This session runs on another computer.';
+    return (await WITH[what](a, j, ['changes', 'undo', 'back', 'commit'].includes(what) ? folderOf(a) : '')) || {};
+  };
   const controls = (q, r, what) => {
     const hook = ['/ask', '/wait'].includes(what),
-      page = ['', '/answer', '/say'].includes(what);
+      page = ['', '/answer'].includes(what) || Object.hasOwn(WITH, what.slice(1));
     if (!hook && !page) return send(r, 404, { error: 'Not found' });
     if (hook ? !ok(q.headers.authorization) : !control.ok(q.headers['x-office-key'])) {
       q.resume();
@@ -295,8 +338,10 @@ export function createOffice({
         return send(r, 400, { error: 'Not JSON' });
       }
       if (page) {
-        const bad = what === '/answer' ? control.answer(j) : control.say(j);
-        return send(r, bad ? 409 : 200, bad ? { error: bad } : {});
+        return void Promise.resolve(what === '/answer' ? control.answer(j) || {} : withSession(what.slice(1), j)).then(
+          (x) => (typeof x === 'string' ? send(r, 409, { error: x }) : send(r, x.error ? 409 : 200, x)),
+          () => send(r, 500, { error: 'That didn’t work.' }),
+        );
       }
       // stays open until you answer, or until the hook goes away
       const at = Date.now(),

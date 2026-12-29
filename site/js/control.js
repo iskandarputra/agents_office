@@ -30,7 +30,7 @@ export function request(tool, input) {
   if (tool === 'Bash' || tool === 'PowerShell') {
     title = 'Run this command?';
     add('', use('command'));
-    add('Claude says it does this', use('description'));
+    add('What it says this does', use('description'));
   } else if (tool === 'Write') {
     title = 'Write this file?';
     add('File', use('file_path'));
@@ -185,13 +185,13 @@ export class Control {
         ? 'This one can only be answered where the session is running.'
         : this.there
           ? 'Answer it where this session is running. To answer here, close this window and open the office again.'
-          : d.source === 'claude-code'
+          : ['claude-code', 'opencode'].includes(d.source)
             ? 'Answer it where this session is running. Want to answer here? Switch it on in Settings.'
             : 'Answer it where this session is running.';
     } else if (this.shown !== ask.id) this.draw(ask, box);
     // writing to it
-    const can = this.key && !d.parent && this.open.has(d.id),
-      may = this.key && !d.parent && d.source === 'claude-code' && this.there;
+    const can = this.key && !d.parent && (this.open.has(d.id) || (d.term && !d.need && ['idle', 'failed'].includes(d.state))),
+      may = this.key && !d.parent && !d.computer && (d.term || (['claude-code', 'opencode'].includes(d.source) && this.there));
     f.hidden = !may;
     if (this.who !== d.id) {
       this.who = d.id;

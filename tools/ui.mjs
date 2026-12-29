@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { TOOLS } from '../server/connect.mjs';
 import { open, step, OUT } from './browser.mjs';
 import { crowd, gone, spend } from './crowd.mjs';
 const test = { q: 1, manual: 1, dpr: 1, samples: 0, cube: 64 },
@@ -1332,11 +1334,109 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await step(p, 1);
     assert.match(await text(p, '#askq'), /in its terminal/);
     assert.match(await text(p, '#prole'), /OpenCode/);
-    await p.click('#pterm button');
+    await p.click('#pterm');
     await sees(/hello-42/);
     const apart = await p.evaluate(() => document.getElementById('panel').getBoundingClientRect().bottom <= document.getElementById('term').getBoundingClientRect().top);
     await shot(p, 'terminal-person');
     assert.ok(apart, 'the panel lies over the terminal');
+  });
+  await check('terminal: the conversation and the changes of that session, undone and brought back', async () => {
+    const id = office.terminals.list()[0].id,
+      cwd = path.join(dir, 'shop-api'),
+      git = (...a) => execFileSync('git', a, { cwd });
+    // a session as Claude Code saves it, in a settings folder of its own
+    const home = path.join(dir, 'claude', 'projects', 'p');
+    fs.mkdirSync(home, { recursive: true });
+    process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'claude');
+    const say = (type, content) => JSON.stringify({ type, cwd, message: { content } }) + '\n',
+      f = path.join(home, 'session-1.jsonl');
+    fs.writeFileSync(f, say('user', 'Make the <b>button</b> blue') + say('assistant', [{ type: 'tool_use', name: 'Edit', input: { file_path: 'button.css' } }, { type: 'text', text: 'It is blue now:\n```css\n.button { color: blue }\n```\nAnything else?' }]));
+    git('init', '-q', '-b', 'main');
+    for (const [k, v] of [['user.name', 't'], ['user.email', 't@t'], ['commit.gpgsign', 'false']]) git('config', k, v);
+    fs.writeFileSync(path.join(cwd, 'button.css'), '.button {\n  color: red;\n}\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'first');
+    fs.writeFileSync(path.join(cwd, 'button.css'), '.button {\n  color: blue;\n}\n');
+    fs.writeFileSync(path.join(cwd, 'notes.md'), 'new\n');
+    office.take([{ type: 'turn.start', agent: 'session-1', project: 'shop-api', source: 'claude-code', term: id }, { type: 'turn.end', agent: 'session-1', project: 'shop-api', source: 'claude-code', term: id }]);
+    await p.click('#termx');
+    await step(p, 1);
+    await p.evaluate(() => office.select(office.sim.ids.get('session-1')));
+    await step(p, 1);
+    assert.ok(!(await shown(p, '#pstop')), 'nothing to stop');
+    await shot(p, 'session');
+    await p.click('#ptalk');
+    await p.waitForSelector('#talkl article.agent');
+    assert.match(await text(p, '#talkl'), /Make the <b>button<\/b> blue[^]*1 step[^]*It is blue now/);
+    assert.equal(await text(p, '#talkl pre'), '.button { color: blue }');
+    fs.appendFileSync(f, say('user', 'Thanks'));
+    await p.waitForFunction(() => /Thanks/.test(document.getElementById('talkl').textContent), null, { timeout: 15000 });
+    await p.waitForTimeout(300);
+    await shot(p, 'conversation');
+    await p.fill('#talkt', 'Now green');
+    await p.click('#talkgo'); // it runs in a plain shell, where words could become commands
+    await p.waitForFunction(() => /can’t take a message/.test(document.getElementById('toast').textContent));
+    assert.equal(await p.inputValue('#talkt'), 'Now green');
+    await p.click('#talkx');
+    await p.waitForFunction(() => !document.getElementById('talkl').textContent); // nothing of it stays on the page
+    await p.click('#pchg');
+    await p.waitForSelector('#chgl li');
+    assert.match(await text(p, '#chgp'), /branch main/);
+    assert.equal(await p.locator('#chgl li').count(), 2);
+    await p.click('#chgl li:first-child > button');
+    await p.waitForSelector('.diff .plus');
+    assert.match(await text(p, '.diff .minus'), /color: red/);
+    await shot(p, 'changes');
+    await p.uncheck('#chgl li:nth-child(2) input');
+    await p.click('#chgu');
+    assert.match(await text(p, '#chgu'), /Really/);
+    assert.match(fs.readFileSync(path.join(cwd, 'button.css'), 'utf8'), /blue/);
+    await p.click('#chgu');
+    await p.waitForSelector('#chgb:not([hidden])');
+    assert.match(fs.readFileSync(path.join(cwd, 'button.css'), 'utf8'), /red/);
+    assert.ok(fs.existsSync(path.join(cwd, 'notes.md')));
+    await p.click('#chgb');
+    await p.waitForFunction(() => document.querySelectorAll('#chgl li').length === 2);
+    assert.match(fs.readFileSync(path.join(cwd, 'button.css'), 'utf8'), /blue/);
+    await p.check('#chgl li:first-child input');
+    await p.fill('#chgm', 'Blue button');
+    await p.click('#chgc');
+    await p.waitForFunction(() => /Committed as/.test(document.getElementById('chgsaid').textContent));
+    assert.match(String(git('log', '-1', '--format=%s')), /Blue button/);
+    await p.click('#chgx');
+    office.take([{ type: 'agent.leave', agent: 'session-1' }]);
+    delete process.env.CLAUDE_CONFIG_DIR;
+    await p.click('#termb');
+    await sees(/hello-42/);
+  });
+  await check('terminal: a new task starts a tool, and the person who walks in is chosen', async () => {
+    const was = office.terminals.tools,
+      bin = TOOLS.qwen.bin;
+    fs.writeFileSync(path.join(dir, 'tool'), `#!${process.execPath}\nconsole.log('GOT ' + process.argv[2]); process.stdin.resume();`, { mode: 0o755 });
+    TOOLS.qwen.bin = path.join(dir, 'tool');
+    office.terminals.tools = () => [{ id: 'qwen', name: 'Qwen Code', connected: true }];
+    try {
+      await p.click('#termx');
+      await p.click('#close').catch(() => {});
+      await p.click('#taskb');
+      await p.waitForSelector('#termt button');
+      await p.fill('#termask', 'Write the "readme"');
+      await shot(p, 'task');
+      await p.click('#termt button:first-child');
+      await sees(/GOT --prompt-interactive=Write the "readme"/);
+      const t = office.terminals.list().at(-1);
+      office.take([{ type: 'turn.start', agent: 'session-2', project: 'shop-api', source: 'qwen', term: t.id }]);
+      await p.waitForSelector('#term', { state: 'hidden' });
+      await step(p, 1);
+      await p.waitForSelector('#pstop:not([hidden])');
+      assert.equal(await p.inputValue('#termask'), '');
+      office.terminals.do('close', { id: t.id });
+      await p.click('#termb');
+      await sees(/hello-42/);
+    } finally {
+      TOOLS.qwen.bin = bin;
+      office.terminals.tools = was;
+    }
   });
   await check('terminal: it goes on while the page is away, and shows what was there', async () => {
     await p.keyboard.type('sleep 1; echo later-$((50+5))\n');

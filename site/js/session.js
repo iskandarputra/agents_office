@@ -1,0 +1,275 @@
+// What you can do with one session from its card: read the conversation and write to it, see what changed in its folder, stop it.
+// Only for the page with the key. The server reads all of it when you open it (server/talk.mjs, server/changes.mjs), nothing is kept.
+const $ = (i) => document.getElementById(i);
+const el = (t, c, ...x) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  e.append(...x.filter((y) => y || y === 0));
+  return e;
+};
+const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Messages with the steps between them put together: [{ who, text } | { steps: [text] }] */
+export function together(l) {
+  const out = [];
+  for (const m of l) {
+    if (m.who !== 'step') out.push(m);
+    else if (out.at(-1)?.steps) out.at(-1).steps.push(m.text);
+    else out.push({ steps: [m.text] });
+  }
+  return out;
+}
+/** A text with its blocks of code: [[isCode, text]] */
+export const blocks = (t) =>
+  t
+    .split(/^[ \t]*```[^\n]*\n?/m)
+    .map((x, i) => [i % 2 === 1, x.replace(/^\n+|\s+$/g, '')])
+    .filter(([, x]) => x);
+/** Which kind of line it is in a change. */
+export const kind = (l) => (l.startsWith('+') ? 'plus' : l.startsWith('-') ? 'minus' : l.startsWith('@@') ? 'at' : '');
+export class Session {
+  /** page: what main.js lends: { control, say, find(id): what the feed says about a session, terminal(id) } */
+  constructor(page) {
+    this.page = page;
+    $('ptalk').onclick = () => this.talk();
+    $('pchg').onclick = () => this.changes();
+    $('pstop').onclick = async () => (await this.ask('stop', {}, this.d?.id)) && page.say('Told it to stop.');
+    $('talkx').onclick = () => $('talkd').close();
+    $('chgx').onclick = () => $('chgd').close();
+    $('talkd').onclose = () => {
+      clearTimeout(this.again);
+      this.id = null;
+      $('talkl').replaceChildren(); // nothing of it stays on the page
+    };
+    $('chgd').onclose = () => {
+      this.folder = null;
+      $('chgl').replaceChildren();
+    };
+    $('talkf').onsubmit = async (e) => {
+      e.preventDefault();
+      const t = $('talkt'),
+        id = this.id,
+        text = t.value;
+      if (!text.trim() || $('talkgo').disabled) return;
+      $('talkgo').disabled = true;
+      $('talkn').textContent = 'Sending…';
+      const ok = await this.ask('say', { text }, id);
+      if (ok) {
+        page.control.drafts.delete(id);
+        t.value = '';
+      }
+      this.state();
+      this.load();
+    };
+    $('talkt').oninput = () => page.control.drafts.set(this.id, $('talkt').value);
+    $('talkt').onkeydown = (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      $('talkf').requestSubmit();
+    };
+    $('talkask').onclick = () => $('talkd').close();
+    $('chgf').onsubmit = (e) => {
+      e.preventDefault();
+      this.commit();
+    };
+    $('chgu').onclick = () => this.undo();
+    $('chgb').onclick = () => this.back();
+    $('chga').onclick = () => this.look();
+  }
+  /** Brings the card up to date. d: null when there's no real session to do something with. */
+  card(d) {
+    const may = !!d && !!this.page.control.key && !d.parent && !d.computer;
+    this.d = may ? d : null;
+    $('pdo').hidden = !may;
+    if (!may) return;
+    $('pterm').hidden = !d.term;
+    $('pstop').hidden = !d.term || !['work', 'think'].includes(d.state);
+  }
+  /** Returns the answer, or null after saying what's wrong. where: an element for that. */
+  async ask(what, body, id, where) {
+    let j;
+    try {
+      const r = await fetch(`api/control/${what}`, { method: 'POST', headers: { 'x-office-key': this.page.control.key || '', 'content-type': 'application/json' }, body: JSON.stringify({ session: id, ...body }), cache: 'no-store' });
+      j = await r.json();
+      if (r.ok) return j;
+    } catch {
+      j = { error: 'The office program isn’t running. Open the office again.' };
+    }
+    if (where) where.textContent = j.error;
+    else this.page.say(j.error);
+    return null;
+  }
+  // the conversation
+  talk() {
+    if (!this.d) return;
+    this.id = this.d.id;
+    this.was = '';
+    $('talkh').textContent = this.d.name;
+    $('talkt').value = this.page.control.drafts.get(this.id) || '';
+    $('talkl').replaceChildren(el('p', 'soft', 'One moment.'));
+    this.state();
+    $('talkd').showModal();
+    this.load(true);
+  }
+  state() {
+    const d = this.page.find(this.id),
+      c = this.page.control,
+      free = !!d && (c.open.has(d.id) || (!!d.term && ['idle', 'failed'].includes(d.state)));
+    $('talks').textContent = d ? d.text : 'This session has ended';
+    $('talkask').hidden = !d?.need;
+    $('talkgo').disabled = !free;
+    $('talkn').textContent = free
+      ? ''
+      : !d
+        ? ''
+        : d.need
+          ? 'Answer its question first.'
+          : ['idle', 'failed'].includes(d.state)
+            ? 'You can write to it where it’s running. To write here, start it with New task, or switch on “Answer from this page” in Settings.'
+            : 'You can send when it has finished its turn.';
+  }
+  async load(first) {
+    const id = this.id;
+    clearTimeout(this.again);
+    if (!id) return;
+    const r = await this.ask('talk', {}, id, $('talksaid'));
+    if (this.id !== id) return;
+    if (r) {
+      $('talksaid').textContent = r.more ? 'Only the last part shows here.' : '';
+      const mark = JSON.stringify(r.messages);
+      if (mark !== this.was) {
+        this.was = mark;
+        this.draw(r.messages, first);
+      }
+    } else if (first) $('talkl').replaceChildren();
+    const d = this.page.find(id);
+    this.again = setTimeout(() => this.load(), d && ['work', 'think'].includes(d.state) ? 2000 : 6000);
+  }
+  draw(l, first) {
+    const box = $('talkl'),
+      view = box.parentElement,
+      end = first || view.scrollHeight - view.scrollTop - view.clientHeight < 60,
+      open = new Set([...box.querySelectorAll('details[open]')].map((x) => x.dataset.n));
+    box.replaceChildren(
+      ...together(l).map((m, n) => {
+        if (m.steps) {
+          const s = el('details', 'steps', el('summary', '', count(m.steps.length, 'step')), el('ul', '', ...m.steps.map((t) => el('li', '', t))));
+          s.dataset.n = n;
+          s.open = open.has(String(n));
+          return s;
+        }
+        return el('article', m.who, el('h3', '', m.who === 'you' ? 'You' : $('talkh').textContent), ...blocks(m.text).map(([code, t]) => el(code ? 'pre' : 'p', '', t)));
+      }),
+    );
+    if (!l.length) box.append(el('p', 'soft', 'Nothing was said yet.'));
+    if (end) view.scrollTop = view.scrollHeight;
+  }
+  /** The feed has something new. */
+  news() {
+    if ($('talkd').open) this.state();
+  }
+  // what changed in its folder
+  changes() {
+    if (!this.d) return;
+    this.folder = this.d.id;
+    this.undone = null;
+    $('chgm').value = '';
+    $('chgp').textContent = 'One moment.';
+    for (const x of ['chgf', 'chgb', 'chga']) $(x).hidden = true;
+    $('chgsaid').textContent = '';
+    $('chgl').replaceChildren();
+    $('chgd').showModal();
+    this.look();
+  }
+  async look() {
+    const id = this.folder,
+      off = new Set((this.files || []).filter((f) => !f.on).map((f) => f.path)),
+      r = await this.ask('changes', {}, id, $('chgp'));
+    if (this.folder !== id) return;
+    this.sure = false;
+    this.files = (r?.files || []).map((f) => ({ ...f, on: f.state !== 'conflict' && !off.has(f.path) }));
+    $('chga').hidden = !r || !!r.none;
+    $('chgb').hidden = !this.undone;
+    $('chgf').hidden = !this.files.length;
+    $('chgl').hidden = !this.files.length;
+    if (!r) return;
+    $('chgp').textContent =
+      r.none ||
+      (this.files.length
+        ? `Different from the last commit${r.branch ? `, on the branch ${r.branch}` : ''}. Changes that you or others made in this folder are in here too.${r.more ? ` ${count(r.more, 'more file')} not shown.` : ''}`
+        : 'Everything is committed. There’s nothing new in this folder.');
+    $('chgl').replaceChildren(...this.files.map((f) => this.row(f)));
+    this.chosen();
+  }
+  row(f) {
+    const box = el('input'),
+      view = el('div', 'diff'),
+      cut = f.path.lastIndexOf('/') + 1,
+      name = el('button', '', el('span', '', el('b', '', f.path.slice(cut)), el('small', '', f.path.slice(0, cut))), el('small', '', { new: 'New', deleted: 'Deleted', conflict: 'Conflict' }[f.state] || ''), el('small', 'num', f.plus || f.minus ? `+${f.plus || 0} −${f.minus || 0}` : ''));
+    box.type = 'checkbox';
+    box.checked = f.on;
+    box.disabled = f.state === 'conflict';
+    box.setAttribute('aria-label', f.path);
+    box.onchange = () => {
+      f.on = box.checked;
+      this.chosen();
+    };
+    name.type = 'button';
+    name.setAttribute('aria-expanded', false);
+    view.hidden = true;
+    name.onclick = async () => {
+      view.hidden = !view.hidden;
+      name.setAttribute('aria-expanded', !view.hidden);
+      if (view.hidden) return;
+      view.textContent = 'One moment.';
+      const r = await this.ask('changes', { file: f.path }, this.folder, view);
+      if (!r) return;
+      if (r.mark !== f.mark) return (view.textContent = 'This file has just changed. Look again.');
+      view.replaceChildren(r.note ? el('p', 'soft', r.note) : el('pre', '', ...r.text.split('\n').map((l) => el('span', kind(l), l + '\n'))));
+    };
+    return el('li', '', box, name, view);
+  }
+  chosen() {
+    const n = this.files.filter((f) => f.on).length;
+    this.sure = false;
+    $('chgc').textContent = n ? `Commit ${count(n, 'file')}` : 'Commit';
+    $('chgu').textContent = n ? `Undo ${count(n, 'file')}` : 'Undo';
+    $('chgc').disabled = $('chgu').disabled = !n;
+  }
+  want() {
+    return this.files.filter((f) => f.on).map(({ path, mark }) => ({ path, mark }));
+  }
+  async do(what, body, done) {
+    for (const x of ['chgc', 'chgu', 'chgb']) $(x).disabled = true;
+    $('chgsaid').textContent = 'One moment.';
+    const r = await this.ask(what, body, this.folder, $('chgsaid'));
+    $('chgb').disabled = false;
+    if (r) {
+      done(r);
+      await this.look();
+    } else this.chosen();
+  }
+  commit() {
+    if (!$('chgm').value.trim()) return ($('chgsaid').textContent = 'Write what this change does first.'), $('chgm').focus();
+    this.do('commit', { files: this.want(), message: $('chgm').value }, (r) => {
+      $('chgm').value = '';
+      $('chgsaid').textContent = `Committed as ${r.commit}. It’s on this computer only, until you push it.`;
+    });
+  }
+  undo() {
+    if (!this.sure) {
+      this.sure = true;
+      $('chgu').textContent = 'Really undo?';
+      return;
+    }
+    this.do('undo', { files: this.want() }, (r) => {
+      this.undone = r.undone;
+      $('chgsaid').textContent = 'Undone. You can bring it back, here or later with “git stash”.';
+    });
+  }
+  back() {
+    this.do('back', { id: this.undone }, () => {
+      this.undone = null;
+      $('chgsaid').textContent = 'It’s back.';
+    });
+  }
+}

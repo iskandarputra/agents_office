@@ -9,6 +9,8 @@
 - **A real subscription login.** Claude Code 2.1.358 and Codex 0.180.0 were run for real, with stand-in model servers. Hooks don't depend on how you sign in.
 - **The Antigravity CLI itself.** It couldn't be downloaded where this was made. The hook follows its documentation and the changelog up to 1.6.4, and was run with messages written from them. The Antigravity desktop app wasn't tried at all.
 - **OpenCode, Gemini CLI, Copilot CLI and Qwen Code with a real login.** OpenCode 1.19.6, Gemini CLI 0.74.1, Copilot CLI 1.0.129 and Qwen Code 0.34.0 were run for real, with a stand-in model, on Linux only. Copilot asked no permission question in those runs, so its waving follows its documentation.
+- **New task on Windows.** There the text is typed once the session shows up, instead of given at the start. This was never run. It needs a connected tool.
+- **Tasks, messages and conversations** were tried with the real Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI and Qwen Code on Linux, with stand-in models. Antigravity's conversations can't be read, and it can't be given a first task.
 - **The next plugin format of OpenCode.** Its documentation describes a version 2. The plugin here is for the format that 1.19.6 uses.
 - **How Claude takes a message from the page.** Claude Code 2.1.358 was run for real, with a stand-in model: allowing, refusing with a note, answering a question and waking a session all worked. How the real Claude reacts to a message marked as a hook's notice wasn't seen.
 - **Walking on a real graphics card.** Movement and camera were checked in pictures and with simulated time, not by feel.

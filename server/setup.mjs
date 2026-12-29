@@ -40,7 +40,7 @@ const remember = (tool, dir, o) => {
 export async function connect(tool, dir, { usage = true, control = false, detail = false, account, steps } = {}) {
   const c = config();
   if (c.joined && control) throw new Wrong('Sessions on a joined computer can be watched, not answered.');
-  if (control && tool !== 'claude') throw new Wrong(`Answering from the page works with Claude Code only.`);
+  if (control && !['claude', 'opencode'].includes(tool)) throw new Wrong(`Answering from the page works with Claude Code and OpenCode.`);
   if (tool === 'agy' && steps === undefined) steps = canSeeSteps(await agyVersion());
   const o = { tool, account, detail, control, steps, data: dataArg(), usage: usage && !c.joined, port: c.port, usageToken: c.usageToken },
     r = C.connect(dir, o);

@@ -20,6 +20,7 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
+import { Session } from './session.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
@@ -761,7 +762,7 @@ function panel(force) {
   $('pcofb').disabled = !c.can;
   if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
-  $('pterm').hidden = true; // livePanel knows
+  session.card(null); // livePanel knows
   document.body.classList.toggle('offsel', !!a.off);
   if (a.off) return offPanel(a);
   if (a.real) return livePanel(a);
@@ -1046,6 +1047,8 @@ async function start() {
           const m = shownAs(d);
           alerts.take(m.agents);
           terminal.agents(m.agents);
+          $('taskb').hidden = !control.key;
+          session.news();
           replay.real(m.agents);
           if (!replay.on) {
             offset = Date.now() - d.now;
@@ -1339,7 +1342,7 @@ function livePanel(a) {
   }
   const mine = live && !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
   control.show(mine ? d : null);
-  $('pterm').hidden = !(mine && d.term && control.key);
+  session.card(mine ? d : null);
   if (!mine) $('ask').hidden = true;
   const f = [
     ['Role', roleName(d.job)],
@@ -1717,10 +1720,15 @@ $('pico').onchange = (e) => {
 };
 picture(true);
 const control = new Control({ say: (t) => ui.say(t) });
-control.onChange = () => sel && panel(true);
+control.onChange = () => {
+  $('taskb').hidden = !control.key;
+  if (sel) panel(true);
+};
 const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
-const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
-$('pterm').firstChild.onclick = () => sel?.d?.term && terminal.show(sel.d.term);
+const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)) });
+$('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
+const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
+$('taskb').onclick = () => terminal.task();
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),

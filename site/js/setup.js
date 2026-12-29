@@ -30,9 +30,10 @@ export class Setup {
     this.now = null;
     $('setupb').onclick = $('hook').onclick = () => this.show();
     $('setupx').onclick = () => $('setup').close();
-    const flag = (id, k) =>
-      ($(id).onchange = (e) => this.send('options', { tool: 'claude', [k]: e.target.checked }, k === 'control' && e.target.checked ? 'On, for sessions you start from now on.' : 'Saved. It counts for sessions you start from now on.'));
+    const flag = (id, k, tool = 'claude') =>
+      ($(id).onchange = (e) => this.send('options', { tool, [k]: e.target.checked }, k === 'control' && e.target.checked ? 'On, for sessions you start from now on.' : 'Saved. It counts for sessions you start from now on.'));
     flag('sanswer', 'control');
+    flag('soanswer', 'control', 'opencode');
     flag('susage', 'usage');
     flag('sdetail', 'detail');
     $('sterm').onchange = (e) => this.send('terminal', { on: e.target.checked }, e.target.checked ? 'Terminals are on.' : 'No new terminals. Those that are open go on.');
@@ -125,7 +126,8 @@ export class Setup {
   }
   draw() {
     const s = this.now,
-      claude = s.tools.find((t) => t.id === 'claude');
+      claude = s.tools.find((t) => t.id === 'claude'),
+      open = s.tools.find((t) => t.id === 'opencode');
     for (const b of document.querySelectorAll('#setup :is(button,input)')) b.disabled = false;
     $('stools').replaceChildren(
       ...s.tools.map((t) => {
@@ -139,6 +141,8 @@ export class Setup {
       }),
     );
     $('sclaude').hidden = !claude.connected;
+    $('sopen').hidden = !open.connected;
+    $('soanswer').checked = open.control;
     $('sanswer').checked = claude.control;
     $('susage').checked = claude.usage;
     $('sdetail').checked = claude.detail;

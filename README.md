@@ -117,9 +117,21 @@ Click **Off duty** at the bottom of the page to:
 
 You can also click a person, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot there. Sound is off until you turn it on.
 
+## Work from the office
+
+In the office's own window, **New task** at the left starts one: choose a folder, write what to do, and click a tool. Its terminal shows until someone walks in for it, in case it asks something first, such as whether you trust the folder. **Go on with the last session** carries on where one stopped.
+
+Click a person for:
+
+- **Conversation:** what you and it said, and a place to write back. It's read from the tool's own files when you open it, and the office keeps no copy
+- **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
+- **Stop:** for a session that runs in the office's terminal
+
+You can write to a session started here with any tool but Antigravity. For one started elsewhere, switch on **Answer from this page** below.
+
 ## Answer from the page
 
-Off until you switch it on, and for Claude Code only:
+Off until you switch it on, and for Claude Code and OpenCode. The others are answered in their terminal:
 
 ```bash
 node bin/office.mjs connect --control   # once, then restart the office and your open sessions
@@ -130,7 +142,7 @@ Open that link. When somebody waves, click them: you see the whole command, file
 
 - **Whoever has the link can let your agents run commands.** Don't share it. It changes at every start.
 - A message from the page reaches Claude marked as a notice from a hook, not as something you typed. Claude can act on it, but may not take it as your permission. Type important yeses in the terminal.
-- It can't type into a session while it works, stop it, or allow something for good.
+- It can't type into a session while it works, or allow something for good. Only a session that runs in the office's terminal can be stopped from here.
 - Run `connect` without `--control` to take it back.
 
 ## Terminal
