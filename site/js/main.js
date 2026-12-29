@@ -19,6 +19,7 @@ import { Who } from './who.js';
 import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
+import { startWindows } from './windows.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
 import { Replay } from './replay.js';
@@ -1710,6 +1711,7 @@ const yours = new Yours({
     scr.redrawAll(sim);
   },
 });
+startWindows({ live: () => live, bell: $('alert') });
 $('pitem').replaceChildren(...Object.entries(ITEMS).map(([k, n]) => new Option(n, k)));
 $('pitem').onchange = (e) => sel && !sel.off && yours.setItem(keyOf(sel), e.target.value);
 const brief = new Brief({

@@ -129,6 +129,7 @@ await part('demo', { test }, async (p) => {
   });
   await check('demo: About says what this is for, and Work shows made-up numbers as made up', async () => {
     assert.ok(!(await shown(p, '#alert')), 'nothing to be alerted about');
+    await p.click('#gear');
     await p.click('#about');
     await p.click('#why');
     assert.match(await text(p, '#hello'), /Someone waves/);
@@ -146,6 +147,7 @@ await part('demo', { test }, async (p) => {
     await p.click('#workx');
   });
   await check('demo: Picture switches effects off, and remembers it', async () => {
+    await p.click('#gear');
     await p.click('#pic');
     await step(p, 0.2);
     assert.ok(await shown(p, '#picd'));
@@ -155,6 +157,24 @@ await part('demo', { test }, async (p) => {
     const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.picture')));
     assert.deepEqual([kept.quality, kept.air, kept.shafts], ['full', false, true]);
     await p.click('#picx');
+  });
+  await check('demo: settings open again where you left them, change section in place, and close three ways', async () => {
+    const open = () => p.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join());
+    await p.click('#gear');
+    assert.equal(await open(), 'picd');
+    await p.click('#yoursb');
+    await p.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
+    assert.equal(await open(), 'yours');
+    assert.ok(!(await shown(p, '#setupb')) && !(await shown(p, '#alertsb')), 'nothing to connect or be alerted about in the demo');
+    await p.keyboard.press('Escape');
+    assert.equal(await open(), '');
+    await p.click('#gear');
+    assert.equal(await open(), 'yours');
+    await p.mouse.click(1270, 10); // beside the window
+    assert.equal(await open(), '');
+    await p.click('#gear');
+    await p.click('#yoursx');
+    assert.equal(await open(), '');
   });
   await check('demo: every effect draws at full quality', async () => {
     const r = await p.evaluate(() => {
@@ -185,6 +205,7 @@ await part('demo', { test }, async (p) => {
       t.dispatchEvent(new Event('input'));
     });
     await step(p, 1);
+    await p.click('#gear');
     await p.click('#about');
     await step(p, 0.3);
     assert.ok(await shown(p, '#info'));
@@ -206,8 +227,9 @@ await part('demo', { test }, async (p) => {
     await part('setup', { test, live: true, server: { setup: S, quit: () => gone++ } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
-        await p.waitForFunction(() => /can only watch/.test(document.body.innerText));
-        assert.ok(!(await shown(p, '#setup')));
+        await p.waitForSelector('#setupno:not([hidden])');
+        assert.match(await text(p, '#setupno'), /can only watch/);
+        assert.ok(!(await shown(p, '#stools')));
       });
       await check('setup: the code in the address is swapped for the key, and the page opens by itself', async () => {
         await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
@@ -298,7 +320,7 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.equal(await text(p, '#pname'), 'website');
     assert.match(await text(p, '#panel'), /Needs permission: running git/);
     assert.ok(!(await shown(p, '#askb')) && !(await shown(p, '#askc')) && !(await shown(p, '#say')), 'nothing to answer with unless it was switched on');
-    assert.match(await text(p, '#askq'), /Switch it on under Set up/);
+    assert.match(await text(p, '#askq'), /Switch it on in Settings/);
     await shot(p, 'needs-you');
   });
   await check('live: another provider is named', async () => {
@@ -1096,6 +1118,7 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
   });
   await check('yours: presenting takes every name and file off the page', async () => {
     const look = await p.evaluate(() => office.sim.ids.get('s9').av);
+    await p.click('#gear');
     await p.click('#yoursb');
     await p.click('#ypresent');
     await p.click('#yoursx');
@@ -1114,6 +1137,7 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     for (const s of ['#workv', '#costv', '#pullv', '#briefb', '#use']) assert.ok(!(await shown(p, s)), s);
     await shot(p, 'presenting');
     await p.evaluate(() => office.select(null));
+    await p.click('#gear');
     await p.click('#yoursb');
     await p.click('#ypresent');
     await p.click('#yoursx');
@@ -1160,6 +1184,7 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     assert.doesNotMatch(hid, /secret/);
   });
   await check('yours: a mood changes light and people, the walls show costs, a picture hangs', async () => {
+    await p.click('#gear');
     await p.click('#yoursb');
     await p.click('#moods [data-m=night]');
     await p.selectOption('#yboard', 'costs');

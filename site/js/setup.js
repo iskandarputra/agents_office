@@ -82,8 +82,11 @@ export class Setup {
     $('spcs').replaceChildren();
     this.said('');
     const no = await this.load();
-    if (no) return this.page.say(no, 12e3);
-    this.draw();
+    $('setupno').textContent = no;
+    $('setupno').hidden = !no;
+    $('setupok').hidden = !!no;
+    $('setupq').hidden = !!no;
+    if (!no) this.draw();
     if (!$('setup').open) $('setup').showModal();
   }
   /** Opens by itself while nothing is connected. */

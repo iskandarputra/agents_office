@@ -19,7 +19,7 @@ With one session you just look at the terminal. With three or more, one of them 
 | **Know if you can start something big** | Look at your plan's 5-hour and weekly limits in the corner |
 | **Know what the API costs** | With [LiteLLM](docs/USAGE.md#litellm), open **API costs**: a bar for every 4 hours, budgets that warn you, and costs per project |
 | **Catch up in the morning** | Someone walks up with the **Brief**: what finished, what failed and who is waiting. **Replay** shows the last 12 hours in about a minute |
-| **Share your screen** | **Yours**, then **Presenting**: project and file names are hidden everywhere on the page |
+| **Share your screen** | **Settings**, **Office**, then **Presenting**: project and file names are hidden everywhere on the page |
 | **Run more work side by side** | See all sessions and their helpers in one room, across accounts and tools |
 | **Explain AI agents to other people** | Show the demo. Every name in it is invented, so no client is on the screen |
 
@@ -40,7 +40,7 @@ With one session you just look at the terminal. With three or more, one of them 
 | **Ubuntu, Debian** | `…-amd64.deb` | Open it, or `sudo apt install ./agent-office-*.deb` |
 | **Other Linux** | `…-x64.AppImage` | Allow it to run as a program in its properties, then double-click it |
 
-The office opens in its own window. **Set up** opens with it: click **Connect** next to Claude Code, Codex or Antigravity, and start a session. The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
+The office opens in its own window. **Set up** opens with it: click **Connect** next to Claude Code, Codex or Antigravity, and start a session. The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Settings**, **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
 
 **With Node.js** 20 or newer, from the folder. There is nothing to install and no key to enter.
 
@@ -96,7 +96,7 @@ Your choices stay in this browser, and they only change looks.
 
 ## Picture
 
-Click **Picture** to tune visual quality, atmosphere, and office modes:
+Open **Settings**, **Picture** to tune visual quality, atmosphere, and office modes:
 
 - **Quality:** Automatic, Light, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](docs/PICTURE.md))
 - **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)

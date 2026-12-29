@@ -31,7 +31,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 
 ## Pull requests
 
-`github owner/name` shows open pull requests, their checks and what was merged, under **Pull requests** and on a wall if you choose it under **Yours**. The office asks through GitHub's own program `gh`, which has your sign-in. It only reads, every 5 minutes, and only while a page is open.
+`github owner/name` shows open pull requests, their checks and what was merged, under **Pull requests** and on a wall if you choose it in **Settings**, **Office**. The office asks through GitHub's own program `gh`, which has your sign-in. It only reads, every 5 minutes, and only while a page is open.
 
 ## Another computer
 
@@ -59,7 +59,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
-| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Yours | yes |
+| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
@@ -72,7 +72,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser. **Yours**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 

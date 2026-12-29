@@ -217,9 +217,17 @@ export class FunUI {
   say(t, ms = 4200) {
     const e = $('toast');
     e.textContent = t;
-    e.classList.add('on');
     clearTimeout(this.sayT);
-    this.sayT = setTimeout(() => e.classList.remove('on'), ms);
+    if (e.showPopover) {
+      // on top of whatever window is open
+      if (e.matches(':popover-open')) e.hidePopover();
+      e.showPopover();
+    }
+    e.classList.add('on');
+    this.sayT = setTimeout(() => {
+      e.classList.remove('on');
+      this.sayT = setTimeout(() => e.hidePopover?.(), 300);
+    }, ms);
   }
   // ---- things in the room
   label(id) {

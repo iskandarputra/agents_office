@@ -184,7 +184,7 @@ export class Control {
         : this.there
           ? 'Answer it where this session is running. To answer here, close this window and open the office again.'
           : d.source === 'claude-code'
-            ? 'Answer it where this session is running. Want to answer here? Switch it on under Set up.'
+            ? 'Answer it where this session is running. Want to answer here? Switch it on in Settings.'
             : 'Answer it where this session is running.';
     } else if (this.shown !== ask.id) this.draw(ask, box);
     // writing to it
