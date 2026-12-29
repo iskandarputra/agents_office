@@ -31,5 +31,5 @@ node pack/smoke.mjs FOLDER     # opens it, connects, sends a session, closes it.
 A tag makes a release as a draft, which nobody sees until you publish it:
 
 1. Set the version in `package.json` and `CITATION.cff`.
-2. `git tag v1.12.0 && git push origin v1.12.0`
-3. When the run is done, open the draft under Releases, try the files, and publish.
+2. `git tag v1.13.0 && git push origin v1.13.0`
+3. When the run is done, open the draft under Releases, try the files, and publish. From then on every open office tells its user, within 15 minutes. It shows the lines under `## New` in the release's text, and finds the file by its name, so keep both as they are.

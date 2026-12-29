@@ -60,24 +60,74 @@ const isDir = (p) => {
     return false;
   }
 };
-/** Folders that begin with what was typed, for choosing one. */
+/** A path the way people write it: ~ for their own folder. */
+const short = (p) => {
+  const h = os.homedir();
+  return p === h ? '~' : p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p;
+};
+const PROJECT = ['.git', 'package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'pom.xml', 'composer.json'];
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+/** The folders in a folder, for choosing one by clicking: { at, up, list }. What's typed may still be half a name: then only those that begin with it. */
 export function folders(typed) {
-  const t = String(typed || '~/'),
-    whole = /[\\/]$/.test(t),
-    at = home(t),
-    dir = whole ? at : path.dirname(at),
-    start = whole ? '' : path.basename(at).toLowerCase(),
-    front = t.slice(0, t.length - (whole ? 0 : t.split(/[\\/]/).pop().length));
+  let at = home(typed),
+    start = '';
+  if (!isDir(at)) [at, start] = [path.dirname(at), path.basename(at).toLowerCase()];
   try {
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((d) => !d.name.startsWith('.') && d.name.toLowerCase().startsWith(start) && (d.isDirectory() || (d.isSymbolicLink() && isDir(path.join(dir, d.name)))))
-      .map((d) => front + d.name)
-      .sort((a, b) => a.localeCompare(b))
-      .slice(0, 60);
+    const list = fs
+      .readdirSync(at, { withFileTypes: true })
+      .filter((d) => !d.name.startsWith('.') && d.name.toLowerCase().startsWith(start) && (d.isDirectory() || (d.isSymbolicLink() && isDir(path.join(at, d.name)))))
+      .map((d) => ({ name: d.name, path: short(path.join(at, d.name)) }))
+      .sort(byName)
+      .slice(0, 400);
+    for (const x of list) if (PROJECT.some((f) => fs.existsSync(path.join(home(x.path), f)))) x.project = true;
+    return { at: short(at), up: path.dirname(at) === at ? '' : short(path.dirname(at)), list, half: !!start };
   } catch {
-    return [];
+    return { at: short(at), up: '', list: [], half: true };
   }
+}
+// Where nobody keeps projects, or where only looking makes macOS ask for permission
+const SKIP = new Set(['node_modules', 'Library', 'AppData', 'snap', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', 'Applications', 'Music', 'Movies', 'Pictures']);
+let seen = { at: 0, all: null };
+/** Every folder within reach of the person's own one. Read when somebody searches, kept for a minute, never written down. */
+async function everything(root) {
+  const all = [],
+    until = Date.now() + 4000;
+  let level = [{ dir: root, left: 6 }];
+  while (level.length && all.length < 60e3 && Date.now() < until) {
+    const next = [];
+    for (let i = 0; i < level.length && Date.now() < until; i += 32)
+      await Promise.all(
+        level.slice(i, i + 32).map(async ({ dir, left }) => {
+          const l = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => []),
+            project = l.some((d) => PROJECT.includes(d.name));
+          if (dir !== root) all.push({ name: path.basename(dir), path: short(dir), ...(project && { project }) });
+          const deeper = Math.min(left - 1, project ? 1 : 9); // in a project, only its own parts
+          if (deeper >= 0) for (const d of l) if (d.isDirectory() && !d.name.startsWith('.') && !SKIP.has(d.name)) next.push({ dir: path.join(dir, d.name), left: deeper });
+        }),
+      );
+    level = next;
+  }
+  return all;
+}
+/** Folders with these words in their name or on the way to them. Projects and close matches first. */
+export async function find(text, root = os.homedir()) {
+  const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return { list: [] };
+  if (!seen.all || seen.root !== root || Date.now() - seen.at > 60e3) seen = { at: Date.now(), root, all: everything(root) };
+  const score = (x) => {
+    const n = x.name.toLowerCase(),
+      p = x.path.toLowerCase();
+    if (!words.every((w) => p.includes(w)) || !words.some((w) => n.includes(w))) return 0;
+    return 1 + (n === words.join(' ') ? 8 : 0) + (n.startsWith(words[0]) ? 4 : 0) + (x.project ? 5 : 0) + 3 / x.path.split(/[\\/]/).length;
+  };
+  return {
+    list: (await seen.all)
+      .map((x) => [score(x), x])
+      .filter(([k]) => k)
+      .sort((a, b) => b[0] - a[0] || byName(a[1], b[1]))
+      .slice(0, 60)
+      .map(([, x]) => x),
+  };
 }
 /** Starts a real terminal. Returns { write, size, kill }. */
 function start({ id, bin, cwd, cols, rows, data, exit }) {

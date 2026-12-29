@@ -13,6 +13,7 @@ cd tools && npm install               # once, for the browser checks below
 node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
+node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
 ```
 
@@ -26,6 +27,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/update.mjs` looks for a newer version, `site/js/update.js` shows it.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
@@ -49,7 +51,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
-- Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. Another computer comes in through a tunnel, with a key that is good for events only.
+- Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. The look for a new version goes to GitHub too: it adds nothing about the user, installs nothing, and can be switched off. Another computer comes in through a tunnel, with a key that is good for events only.
 - Panels over the room are the same frosted glass, windows are solid: use the variables at the top of the styles. A window is `dialog.win` with `.wh` (title, close), `.wb` (scrolls) and `.wf` (what you can do). Rows that belong together go in a `.box`. A setting goes into a section of Settings (`site/js/windows.js`), not into a new window. Colour is for states and for what needs the user, not for decoration.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
 - A replay shows saved events only, always says it's a replay, and ends when a real session starts or needs the user. While presenting, `Mask` in `yours.js` takes names out of the feed: anything new that shows a project must take its data from there or be hidden by `.present`.

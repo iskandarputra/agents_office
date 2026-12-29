@@ -10,10 +10,11 @@ import { Usage } from './usage.mjs';
 import { Work } from './work.mjs';
 import { Machine } from './machine.mjs';
 import { Control, LIMIT } from './control.mjs';
-import { Terminals, missing, folders as subfolders } from './terminal.mjs';
+import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
+import { Updates } from './update.mjs';
 import { Phone } from './phone.mjs';
 import { frames, readEvents } from './replay.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
@@ -56,6 +57,7 @@ export function createOffice({
   computers = () => [], // others that may report here: { name, token }
   phone = () => null,
   github = {},
+  updates = {}, // { version, kind, on }, see update.mjs. Without a version it never asks
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
   terminal = () => false, // whether the page may open terminals
@@ -80,7 +82,8 @@ export function createOffice({
     url: litellm?.url,
     read: litellm?.url ? (now) => (litellm.read || readLiteLLM)({ ...litellm, now, back: 31 }) : null,
   });
-  const pulls = new GitHub(github),
+  const fresh = new Updates(updates),
+    pulls = new GitHub(github),
     pocket = new Phone(typeof phone === 'function' ? { set: phone } : phone);
   const state = new State(rules),
     clients = new Set();
@@ -313,7 +316,7 @@ export function createOffice({
     }
     if (q.method === 'GET') {
       if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
-      if (what === 'folders') return send(r, 200, subfolders(url.searchParams.get('at')));
+      if (what === 'folders') return url.searchParams.has('find') ? void find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
         const key = control.key;
         return terminals.watch(r, () => control.key === key);
@@ -368,6 +371,10 @@ export function createOffice({
       }
       if (what.startsWith('setup/')) {
         if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
+        if (what === 'setup/update-check') {
+          await fresh.check(true);
+          return send(r, 200, fresh.report());
+        }
         if (!setup) return send(r, 404, { error: 'Not found' });
         if (what === 'setup/quit') {
           if (!quit) return send(r, 409, { error: 'Close it where you started it.' });
@@ -476,6 +483,7 @@ export function createOffice({
       if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
       return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url, terminals: terminals.running }), (e) => send(r, 500, { error: e.message }));
     }
+    if (url.pathname === '/api/update') return send(r, 200, fresh.report());
     if (url.pathname === '/api/machine') return machine.report().then((x) => send(r, 200, x));
     if (url.pathname === '/api/github') {
       pulls.check();
@@ -552,6 +560,7 @@ export function createOffice({
         server.listen(port, '127.0.0.1', () => {
           server.off('error', b);
           pocket.look(state.snapshot()); // what already waits isn't news, everything after this is
+          fresh.start();
           if (costs.read) {
             if (costs.at === null || Date.now() - costs.at > 10 * 60e3) costs.check();
             look = setInterval(() => costs.tick(), 60e3);
@@ -566,6 +575,7 @@ export function createOffice({
         clearInterval(look);
         clearTimeout(timer);
         work.end();
+        fresh.end();
         terminals.end();
         for (const c of clients) c.end();
         server.close(a);

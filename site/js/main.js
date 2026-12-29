@@ -23,6 +23,7 @@ import { Terminal } from './terminal.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
+import { startUpdates } from './update.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
 import { Replay } from './replay.js';
@@ -78,7 +79,8 @@ const composer = new EffectComposer(
 );
 composer.addPass(new RenderPass(scene, camera));
 // soft contact shadows where people, chairs and small things touch; only at full quality and inside the room
-const ao = new GTAOPass(scene, camera, 256, 256);
+const AO = T.ao ?? 0.5,
+  ao = new GTAOPass(scene, camera, 256, 256);
 ao.updateGtaoMaterial({
   radius: 0.22,
   distanceExponent: 1.4,
@@ -91,6 +93,11 @@ ao.updateGtaoMaterial({
 ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.4, rings: 2, samples: 14 });
 ao.blendIntensity = 0.72;
 ao.enabled = false;
+{
+  // at half size: these shadows are soft anyway, and at full size they took almost half of the time for a picture
+  const set = ao.setSize.bind(ao);
+  ao.setSize = (w, h) => set(Math.ceil(w * AO), Math.ceil(h * AO));
+}
 composer.addPass(ao);
 {
   const draw = ao.render.bind(ao);
@@ -198,7 +205,8 @@ function size() {
   camera.fov = you?.first ? (w < h ? 78 : 66) : w < h ? 68 : 50;
   camera.updateProjectionMatrix();
   grade.uniforms.asp.value = w / h;
-  const maxMir = Q.level > 2 ? 1024 : 768,
+  // the floor blurs what it mirrors over 30 pixels, so a small picture is enough
+  const maxMir = Q.level > 2 ? 640 : 512,
     s = Math.min(1, maxMir / Math.max(1, w * pr));
   mir.setSize(Math.max(4, Math.round(w * pr * s)), Math.max(4, Math.round(h * pr * s)));
   Q.mirror = Q.level > 1;
@@ -905,6 +913,18 @@ function tags() {
 }
 
 // ---------------------------------------------------------------- start
+/** Gets all materials ready before the first picture. The driver works on many at once, and the page goes on meanwhile. Asked for as
+    they'll be used: into a picture in memory, not onto the screen, and with reflections of the room. Otherwise each is made again. */
+async function prepare() {
+  const e = pm.fromScene(new THREE.Scene());
+  scene.environment = e.texture;
+  renderer.setRenderTarget(composer.renderTarget1);
+  const done = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await done;
+  env = e;
+}
+let updates = null;
 async function start() {
   const now = !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
   live = !!now;
@@ -996,6 +1016,7 @@ async function start() {
   light(initTod);
   sim.update(1 / 60, camera.position);
   renderer.shadowMap.needsUpdate = true;
+  await prepare();
   captureEnv();
   captureEnv();
   moveCamera(1);
@@ -1010,7 +1031,6 @@ async function start() {
     cam.t.copy(goal.t);
   }
   await intro.step(3);
-  await renderer.compileAsync(scene, camera);
   tour = T.view ? 0 : 1;
   if (live) {
     const first = new Promise((ok) => {
@@ -1064,6 +1084,9 @@ async function start() {
     setup,
     terminal,
     replay,
+    get updates() {
+      return updates;
+    },
     told,
     you,
     cast,
@@ -1101,6 +1124,7 @@ async function start() {
   intro.done();
   document.body.classList.add('ready');
   startMachine({ live: () => live, on: () => yours.set.machine });
+  updates = startUpdates({ live: () => live, key: () => control.key, opening: () => control.opening, say: (t) => ui.say(t) });
   setTimeout(hello, window.__test ? 0 : 1900); // the room first
   if (live) {
     if (!window.__test) setTimeout(() => setup.first(), 2000); // when hello isn't open
@@ -1340,6 +1364,8 @@ function livePanel(a) {
     }),
   );
 }
+let touched = 0;
+for (const e of ['pointermove', 'wheel', 'keydown', 'focus']) addEventListener(e, () => (touched = performance.now()), { passive: true });
 let prev = 0,
   ft = [],
   fn = 0;
@@ -1350,9 +1376,12 @@ function loop(now) {
     prev = now;
     return;
   }
-  const raw = now - (prev || now - 16);
+  const raw = now - (prev || now - 16),
+    aside = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
+  // you work in another window: half as many pictures are enough, and your computer keeps its power for your work
+  if (aside && raw < 30) return;
   prev = now;
-  tune(raw);
+  if (!aside) tune(raw);
   let r = Math.min(raw, 500);
   while (r > 60) {
     frame(50, false, true);
@@ -1371,7 +1400,12 @@ function tune(ms) {
   ft = [];
   $('fps').textContent = `${Math.round(stats.fps)} frames a second, ${['', 'light', 'balanced', 'full'][Q.level]} quality`;
   if (!Q.auto || ++fn < 2) return;
-  if (med > 26) {
+  // almost smooth: a slightly smaller picture does it, and every effect stays
+  if (med > 18.5 && Q.level > 2 && Q.res === 1) {
+    Q.res = 0.85;
+    fn = 0;
+    size();
+  } else if (med > 26) {
     // step down gently one notch at a time so crisp Balanced look is preserved whenever possible
     if (Q.fx && Q.level > 2) Q.fx = false;
     else if (Q.level > 2) Q.level = 2;
@@ -1474,6 +1508,9 @@ function frame(ms, first, dry) {
     fx.mirror = LOOK.mirrors ? 1 : 0;
     fx.time = calm ? 0 : air.clock;
     fx.enabled = ao.enabled && fine && (LOOK.shafts || LOOK.mirrors);
+    // the next pass puts the contact shadows into the picture as well, which saves two passes over the whole screen
+    ao.output = fx.enabled ? GTAOPass.OUTPUT.Off : GTAOPass.OUTPUT.Default;
+    ao.needsSwap = !fx.enabled;
     motion.check(dt, ao.enabled && fine && LOOK.motion && !calm);
     reflect(first);
     grade.uniforms.time.value = calm ? 0 : (performance.now() / 1000) % 10;

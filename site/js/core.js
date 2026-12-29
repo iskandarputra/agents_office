@@ -60,22 +60,25 @@ export function unb64(s) {
   return a.buffer;
 }
 const tl = new THREE.TextureLoader();
-export function tex(url, { srgb = false, repeat = true, aniso = 8, flipY = true } = {}) {
-  return new Promise((ok, no) =>
-    tl.load(
-      url,
-      (t) => {
-        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-        if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = aniso;
-        t.flipY = flipY;
-        t.needsUpdate = true;
-        ok(t);
-      },
-      undefined,
-      () => no(new Error(url)),
-    ),
-  );
+/** A picture for the graphics card. The browser unpacks it in the background, so the page doesn't stand still while many come in. */
+export async function tex(url, { srgb = false, repeat = true, aniso = 8, flipY = true } = {}) {
+  let t;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(url);
+    const b = await createImageBitmap(await r.blob(), { imageOrientation: flipY ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t = new THREE.Texture(b);
+    t.flipY = false; // it already is
+  } catch {
+    // a browser that can't do that
+    t = await new Promise((ok, no) => tl.load(url, ok, undefined, () => no(new Error(url))));
+    t.flipY = flipY;
+  }
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = aniso;
+  t.needsUpdate = true;
+  return t;
 }
 // packed mesh -> BufferGeometry (positions are 16-bit within the mesh bounds, normals 8-bit)
 export function geom(e, buf) {

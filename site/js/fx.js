@@ -19,10 +19,10 @@ export class LightPass extends Pass {
     this.needsSwap = true;
     this.haze = 1;
     this.mirror = 1;
-    this.half = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.small = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
     const inv = { value: new THREE.Matrix4() },
       depth = { value: null };
-    // sunlight on the dust in the air, at half size
+    // sunlight on the dust in the air, at a third of the size: it's blurred afterwards
     this.march = mat(
       { tDepth: depth, uInv: inv, tSun: { value: null }, uSunM: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uL: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color() }, uT: { value: 0 } },
       `${COMMON} uniform sampler2D tSun; uniform mat4 uSunM; uniform vec3 uEye,uL,uCol; uniform float uT;
@@ -47,10 +47,10 @@ export class LightPass extends Pass {
       for(int i=-4;i<=4;i++){ if(i==0) continue; vec4 q=texture2D(t,vUv+uD*float(i)); float k=exp(-float(i*i)*.09)*step(abs(q.a-c.a),.12+c.a*.06); s+=q.rgb*k; w+=k; } gl_FragColor=vec4(s/w,c.a); }`,
     );
     this.join = mat(
-      { tDepth: depth, uInv: inv, tDiffuse: { value: null }, tNormal: { value: null }, tAir: { value: null }, uP: { value: new THREE.Matrix4() }, uPI: { value: new THREE.Matrix4() }, uMirror: { value: 1 }, uAir: { value: 1 } },
-      `${COMMON} uniform sampler2D tDiffuse,tNormal,tAir; uniform mat4 uP,uPI; uniform float uMirror,uAir;
+      { tDepth: depth, uInv: inv, tDiffuse: { value: null }, tNormal: { value: null }, tAir: { value: null }, uP: { value: new THREE.Matrix4() }, uPI: { value: new THREE.Matrix4() }, uMirror: { value: 1 }, uAir: { value: 1 }, tAO: { value: null }, uAO: { value: 0 } },
+      `${COMMON} uniform sampler2D tDiffuse,tNormal,tAir,tAO; uniform mat4 uP,uPI; uniform float uMirror,uAir,uAO;
       vec3 vp(vec2 uv){ vec4 p=uPI*vec4(vec3(uv,texture2D(tDepth,uv).x)*2.-1.,1.); return p.xyz/p.w; }
-      void main(){ vec4 c=texture2D(tDiffuse,vUv); vec3 col=c.rgb;
+      void main(){ vec4 c=texture2D(tDiffuse,vUv); vec3 col=c.rgb*mix(vec3(1.),texture2D(tAO,vUv).rgb,uAO); // the contact shadows
         // the room's materials leave in alpha how smooth they are, see core.js: up to .5 is polished, above is metal
         float g=1.-c.a;
         if (uMirror>.5 && g>.03) {
@@ -59,9 +59,9 @@ export class LightPass extends Pass {
           float cs=clamp(dot(-V,N),0.,1.), F=mix(.045,.55,metal); F+=(1.-F)*pow(1.-cs,5.); F*=gl*smoothstep(.0,.2,cs+.12);
           if (F>.01) {
             float j=ign(gl_FragCoord.xy), t=.006+.008*j, pt=0., hit=0.; vec2 u=vUv; vec3 q=P+N*.006;
-            for(int i=0;i<38;i++){ vec3 r=q+R*t; vec4 k=uP*vec4(r,1.); if(k.w<=0.) break; u=k.xy/k.w*.5+.5; if(u.x<0.||u.x>1.||u.y<0.||u.y>1.) break;
-              float dz=vp(u).z-r.z; if(dz>0. && dz<.05+t*.14){ hit=1.; break; } pt=t; t=t*1.12+.008; }
-            if(hit>.5){ float a=pt,b=t; for(int i=0;i<7;i++){ float m=(a+b)*.5; vec3 r=q+R*m; vec4 k=uP*vec4(r,1.); u=k.xy/k.w*.5+.5; if(vp(u).z>r.z) b=m; else a=m; }
+            for(int i=0;i<28;i++){ vec3 r=q+R*t; vec4 k=uP*vec4(r,1.); if(k.w<=0.) break; u=k.xy/k.w*.5+.5; if(u.x<0.||u.x>1.||u.y<0.||u.y>1.) break;
+              float dz=vp(u).z-r.z; if(dz>0. && dz<.05+t*.14){ hit=1.; break; } pt=t; t=t*1.18+.009; }
+            if(hit>.5){ float a=pt,b=t; for(int i=0;i<6;i++){ float m=(a+b)*.5; vec3 r=q+R*m; vec4 k=uP*vec4(r,1.); u=k.xy/k.w*.5+.5; if(vp(u).z>r.z) b=m; else a=m; }
               vec2 e=smoothstep(vec2(0.),vec2(.09),u)*smoothstep(vec2(0.),vec2(.09),1.-u);
               float far=1.-smoothstep(1.8,4.,b), sp=(1.-gl)*min(b,1.5)*.012+.0007; vec3 h=vec3(0.);
               for(int i=0;i<4;i++){ float an=(float(i)+j)*1.5708; h+=min(texture2D(tDiffuse,u+vec2(cos(an),sin(an))*sp).rgb,vec3(6.)); }
@@ -72,7 +72,7 @@ export class LightPass extends Pass {
     this.quad = new FullScreenQuad(this.march);
   }
   setSize(w, h) {
-    for (const t of this.half) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    for (const t of this.small) t.setSize(Math.ceil(w / 3), Math.ceil(h / 3));
   }
   draw(r, m, to) {
     this.quad.material = m;
@@ -85,7 +85,7 @@ export class LightPass extends Pass {
       j = this.join.uniforms,
       s = this.sun,
       map = s.shadow.map?.depthTexture,
-      [A, B] = this.half;
+      [A, B] = this.small;
     m.tDepth.value = this.ao.depthTexture;
     m.uInv.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse);
     const air = this.haze > 0 && map && s.intensity > 0.05;
@@ -108,6 +108,8 @@ export class LightPass extends Pass {
     j.tAir.value = A.texture;
     j.tDiffuse.value = read.texture;
     j.tNormal.value = this.ao.normalTexture;
+    j.tAO.value = this.ao.gtaoMap;
+    j.uAO.value = this.ao.blendIntensity;
     j.uP.value.copy(c.projectionMatrix);
     j.uPI.value.copy(c.projectionMatrixInverse);
     this.draw(r, this.join, this.renderToScreen ? null : write);

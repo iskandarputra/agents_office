@@ -127,6 +127,7 @@ export async function view() {
       };
     }),
     terminal: c.terminal !== false,
+    updates: c.updates !== false,
     phone: c.phone ? { url: c.phone.url, quiet: c.phone.quiet || null } : null,
     github: { repos: c.github || [], gh: c.github?.length ? gh.state : '' },
     computers: (c.computers || []).map((x) => x.name),
@@ -151,6 +152,7 @@ export async function change(what, j) {
   } else if (what === 'phone') phone.set(j.on === false ? 'off' : typeof j.url === 'string' && j.url ? j.url : config().phone ? '' : 'new', typeof j.quiet === 'string' ? j.quiet : undefined);
   else if (what === 'phone-test') await phone.test();
   else if (what === 'terminal') config({ terminal: j.on === false ? false : undefined });
+  else if (what === 'updates') config({ updates: j.on === false ? false : undefined });
   else if (what === 'github') {
     github(words(j.repos));
     gh.at = 0;

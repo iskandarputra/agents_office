@@ -2,6 +2,7 @@
 // and only for the page with the key. It goes on when it's hidden or the window is closed. Drawn by xterm.js, loaded on first use.
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.folders';
+const FONT = '"MesloLGSDZ Nerd Font"';
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -53,10 +54,24 @@ export class Terminal {
     let wait = 0;
     f.oninput = () => {
       clearTimeout(wait);
-      wait = setTimeout(async () => {
-        const r = await this.ask(`/folders?at=${encodeURIComponent(f.value)}`);
-        if (Array.isArray(r)) $('termfl').replaceChildren(...r.map((x) => Object.assign(document.createElement('option'), { value: x })));
-      }, 120);
+      wait = setTimeout(() => this.look(f.value), 160);
+    };
+    f.onkeydown = (e) => {
+      const first = $('termd').querySelector('button');
+      if (e.key === 'ArrowDown') first?.focus();
+      else if (e.key === 'Enter') {
+        clearTimeout(wait);
+        this.look(f.value).then((exact) => exact || $('termd').querySelector('button')?.click());
+      } else return;
+      e.preventDefault();
+    };
+    $('termd').onkeydown = (e) => {
+      const to = { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' }[e.key];
+      if (!to) return;
+      e.preventDefault();
+      let b = document.activeElement[to];
+      while (b && b.tagName !== 'BUTTON') b = b[to];
+      (b || (e.key === 'ArrowUp' ? f : null))?.focus();
     };
     new ResizeObserver(() => this.fit()).observe($('termv'));
   }
@@ -103,7 +118,7 @@ export class Terminal {
   start() {
     const go = (tool) => async () => {
       for (const b of $('termt').children) b.disabled = true;
-      const cwd = $('termf').value.trim() || '~',
+      const cwd = this.cwd || '~',
         r = await this.ask('/open', { tool, cwd, ...this.space() });
       for (const b of $('termt').children) b.disabled = false;
       $('termsaid').textContent = r.error || '';
@@ -119,10 +134,61 @@ export class Terminal {
       ...(this.now.tools || []).map((t) => button('', go(t.id), el('b', '', t.name), el('small', '', t.connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings'))),
       button('', go(''), el('b', '', 'Just a terminal'), el('small', '', 'Your own shell')),
     );
-    const l = saved();
-    if (!$('termf').value) $('termf').value = l[0] || '~';
-    $('termr').hidden = l.length < 2;
-    $('termr').replaceChildren(...l.map((x) => button('', () => ($('termf').value = x), x)));
+    if (!this.cwd) this.into(saved()[0] || '~', true);
+  }
+  /** What the field says: a path, or words to search for. Returns whether it's a folder that is there. */
+  async look(text) {
+    const t = text.trim(),
+      n = (this.asked = (this.asked || 0) + 1);
+    if (!t) return this.into(this.cwd || '~', true), true;
+    if (/^(~|[\\/]|[a-z]:)/i.test(t)) {
+      const r = await this.ask(`/folders?at=${encodeURIComponent(t)}`);
+      if (n !== this.asked || r.error) return false;
+      if (!r.half) return this.show1(r), true;
+      this.rows(r.list, 'No folder there begins like that.');
+      return false;
+    }
+    if (!$('termd').querySelector('button')) this.rows([], 'Searching…');
+    const r = await this.ask(`/folders?find=${encodeURIComponent(t)}`);
+    if (n !== this.asked || r.error) return false;
+    this.rows(r.list, 'No folder with that name in your own files. Click through the folders instead, or type its path.', true);
+    return false;
+  }
+  /** Goes into a folder. It's the chosen one from then on. fresh: the ones used last show too. */
+  async into(path, fresh) {
+    const n = (this.asked = (this.asked || 0) + 1);
+    let r = await this.ask(`/folders?at=${encodeURIComponent(path)}`);
+    if (!r.error && r.half && path !== '~') r = await this.ask('/folders?at=~'); // it was moved or deleted
+    if (n !== this.asked || r.error) return;
+    $('termf').value = '';
+    this.show1(r, fresh && saved().filter((x) => x !== r.at));
+  }
+  show1(r, last) {
+    this.cwd = r.at;
+    const parts = r.at.split(/[\\/]/),
+      sep = r.at.includes('\\') ? '\\' : '/',
+      crumbs = [];
+    parts.forEach((x, i) => {
+      if (!x && i) return;
+      const to = parts.slice(0, i + 1).join(sep) + (i === 0 && x !== '~' ? sep : '');
+      crumbs.push(el('span', '', i ? '›' : ''), button('', () => this.into(to), x === '~' ? 'Home' : x || 'Computer'));
+    });
+    if (parts[0] === '~') crumbs.unshift(button('', () => this.into(/^[a-z]:/i.test(r.up) ? r.up : '/'), 'Computer'), el('span', '', '›'));
+    $('termc').replaceChildren(...crumbs);
+    $('termin').textContent = r.at === '~' ? 'your home folder' : parts.filter(Boolean).at(-1) || 'Computer';
+    $('termpath').textContent = r.at;
+    this.rows(r.list, 'No folders in here.');
+    if (last?.length) $('termd').prepend(el('h3', '', 'Used last'), ...last.map((x) => this.row({ name: x.split(/[\\/]/).pop(), path: x }, true)), el('h3', '', r.at === '~' ? 'Your folders' : 'In this folder'));
+  }
+  row(x, where) {
+    const b = button('', () => this.into(x.path), el('span', '', x.name), el('small', '', where ? x.path.replace(/[\\/][^\\/]*$/, '') || '/' : x.project ? 'Project' : ''));
+    b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500h6l2 2h9v10h-17z"/></svg>');
+    b.title = x.path;
+    return b;
+  }
+  rows(list, none, where) {
+    $('termd').replaceChildren(...(list.length ? list.map((x) => this.row(x, where)) : [el('p', 'soft', none)]));
+    $('termd').scrollTop = 0;
   }
   /** The terminals of this office, as they come. One connection for all of them. */
   async watch() {
@@ -183,12 +249,15 @@ export class Terminal {
   /** The screen of one terminal, made when it's first needed. */
   async view(id) {
     if (this.views.has(id)) return this.views.get(id);
-    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs')]);
+    // the letters first: xterm measures them once, when it starts
+    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs'), document.fonts.load(`700 13px ${FONT}`).catch(() => {})]);
     const [X, F] = await this.lib;
     if (this.views.has(id)) return this.views.get(id);
     const box = el('div', 'tscreen'),
       term = new X.Terminal({
-        fontFamily: 'ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace',
+        fontFamily: `${FONT},ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace`,
+        fontWeight: 700, // the one that comes along
+        fontWeightBold: 700,
         fontSize: 13,
         lineHeight: 1.15,
         scrollback: 5000,
