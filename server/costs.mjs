@@ -117,7 +117,9 @@ export class Costs {
     const checked = dayOf(this.at);
     if (day > checked) return null;
     if (day === dayOf(now)) return round(sum(Object.entries(this.days).flatMap(([d, x]) => (d >= day ? [x] : []))));
-    return this.days[day]?.cost ?? 0;
+    // the last check came before that day was over, or the day is older than what was ever asked for
+    if (day === checked || (!this.days[day] && day < dayOf(this.at - 29 * DAY))) return null;
+    return this.days[day]?.cost ?? 0; // LiteLLM leaves out days on which nothing was used
   }
   report(now = Date.now()) {
     if (!this.read) return { state: 'none' };
@@ -169,6 +171,15 @@ export class Costs {
       settings: { every: this.set.every, day: this.set.day, month: this.set.month },
     };
   }
+  /** Per day, for the projects you gave a key to. */
+  projects() {
+    if (!this.read || this.at === null) return null;
+    return Object.entries(this.days).flatMap(([day, x]) => {
+      const by = {};
+      for (const [k, c] of Object.entries(x.keys || {})) if (this.set.projects[k]) by[this.set.projects[k]] = (by[this.set.projects[k]] || 0) + c.cost;
+      return Object.entries(by).map(([project, cost]) => ({ day, project, cost: round(cost) }));
+    });
+  }
   /** What is worth telling about, each with an id so that it is told once. */
   notices(now = Date.now()) {
     if (!this.read || this.at === null) return [];
@@ -181,6 +192,8 @@ export class Costs {
       const level = max && used !== null && LEVELS.find((l) => used >= (max * l) / 100);
       if (level) out.push({ id: `budget-${period}-${key}-${max}-${level}`, kind: 'budget', period, level });
     }
+    if (this.set.month && r.guess > this.set.month && r.month < this.set.month)
+      out.push({ id: `forecast-${dayOf(now).slice(0, 7)}-${this.set.month}`, kind: 'forecast' });
     const b = this.blocks.at(-1),
       usual = this.blocks.slice(-43, -1).filter((x) => x.cost > 0 && x.t - x.f >= this.set.every * HOUR * 0.5);
     if (b && b.t > now - this.set.every * HOUR && usual.length >= 6) {

@@ -2,12 +2,15 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { config, dataDir, ensureDir } from '../server/paths.mjs';
 import { createOffice } from '../server/server.mjs';
 import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
 import { canSeeSteps } from '../server/sources/antigravity.mjs';
+import { phoneUrl, newTopic, hours, post } from '../server/phone.mjs';
+import { isRepo } from '../server/github.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
 const [cmd = 'help', ...rest] = process.argv.slice(2),
   all = (n) => rest.flatMap((x, i) => (x === n && rest[i + 1] ? [rest[i + 1]] : [])),
@@ -27,6 +30,8 @@ const VALUE = [
     '--parent',
     '--source',
     '--job',
+    '--quiet',
+    '--key',
   ],
   known = {
     start: ['--port'],
@@ -34,8 +39,13 @@ const VALUE = [
     disconnect: ['--dir'],
     status: [],
     settings: ['--account', '--detail'],
-    send: VALUE.slice(3),
+    send: VALUE.slice(3, -2),
     roles: [],
+    computers: [],
+    join: ['--key', '--port'],
+    leave: [],
+    phone: ['--quiet'],
+    github: [],
     help: [],
   };
 const fail = (m) => {
@@ -67,6 +77,8 @@ const linked = () => config().linked || [],
   };
 try {
   if (cmd === 'start') {
+    if (config().joined)
+      fail(`This computer reports to the office on your other one, as "${config().joined}". Open http://127.0.0.1:${config().port} while the tunnel is up. To have an office here instead, run: node bin/office.mjs leave`);
     const want = one('--port'),
       port = want === undefined ? config().port : Number(want);
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail('The port must be a number from 1 to 65535.');
@@ -78,6 +90,9 @@ try {
       workFile: path.join(ensureDir(), 'work.jsonl'),
       costsFile: path.join(ensureDir(), 'costs.json'),
       budgetFile: path.join(ensureDir(), 'budget.json'),
+      computers: () => config().computers || [],
+      phone: () => config().phone,
+      github: { repos: () => config().github || [] },
       litellm: process.env.LITELLM_BASE_URL && { url: process.env.LITELLM_BASE_URL, key: process.env.LITELLM_API_KEY },
       codex: linked()
         .filter((x) => x.tool === 'codex' && x.usage !== false)
@@ -121,6 +136,8 @@ try {
     const t = tool(),
       d = all('--dir');
     if (!d.length) d.push(C.defaultDir(t));
+    const away = !!config().joined; // limits and answering stay with the office's own computer
+    if (away && has('--control')) fail('Sessions on a joined computer can be watched, not answered. Leave out --control.');
     if (one('--account') && d.length > 1) fail('Use --account with one --dir at a time.');
     if (has('--control') && t !== 'claude')
       fail(`Answering from the page works with Claude Code only. Connect ${C.TOOLS[t].name} without --control to watch it.`);
@@ -131,7 +148,7 @@ try {
         account: one('--account'),
         detail: has('--detail'),
         data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
-        usage: !has('--no-usage'),
+        usage: !has('--no-usage') && !away,
         control: has('--control'),
         steps: canSeeSteps(steps),
         port: config().port,
@@ -143,7 +160,7 @@ try {
         `Connected ${C.TOOLS[t].name}: ${r.file}${r.backup ? `\n  Your earlier settings are saved in ${r.backup}` : ''}`,
       );
     }
-    if (t === 'claude' && !has('--no-usage'))
+    if (t === 'claude' && !has('--no-usage') && !away)
       console.log(
         "Usage is on: your plan limits come from the status line, token counts from Claude Code's own telemetry. Both go only to this computer.",
       );
@@ -222,6 +239,86 @@ try {
     } catch {
       console.log("The office isn't running. Start it with: node bin/office.mjs start");
     }
+  } else if (cmd === 'computers') {
+    const l = config().computers || [],
+      [what, name = ''] = words;
+    if (what === 'add') {
+      if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,23}$/u.test(name)) fail('Give it a short name, for example: computers add laptop');
+      if (l.some((x) => x.name === name)) fail(`There's already a computer called ${name}. Take it away first: computers remove ${name}`);
+      const token = crypto.randomBytes(24).toString('hex'),
+        port = config().port;
+      config({ computers: [...l, { name, token }] });
+      console.log(`Added ${name}. Now, on ${name}, in its own copy of this folder:
+
+  node bin/office.mjs join "${name}" --key ${token} --port ${port}
+  node bin/office.mjs connect
+
+Then keep a tunnel open from here to there:
+
+  ssh -N -R ${port}:127.0.0.1:${port} YOU@${name}
+
+The key lets ${name} tell this office what its sessions do, and nothing else. While the tunnel is open, whoever uses ${name} can also look at
+this office, so add only computers you trust.`);
+    } else if (what === 'remove') {
+      if (!l.some((x) => x.name === name)) fail(`There's no computer called ${name || '(no name given)'}.`);
+      config({ computers: l.filter((x) => x.name !== name) });
+      console.log(`${name} can't report here any more. Its people leave after a while.`);
+    } else if (what) fail('Use computers, computers add NAME or computers remove NAME.');
+    else console.log(l.length ? `May report to this office: ${l.map((x) => x.name).join(', ')}` : 'Only this computer reports to this office. To add another: node bin/office.mjs computers add laptop');
+  } else if (cmd === 'join') {
+    const c = config(),
+      port = Number(one('--port') || c.port);
+    if (!words[0] || !/^[0-9a-f]{48}$/.test(one('--key') || '')) fail('Copy the whole line that "computers add" printed on the computer with the office.');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) fail('The port must be a number from 1 to 65535.');
+    config({ joined: words[0], port, token: one('--key') });
+    console.log(`Sessions here now show in the office on your other computer, as long as the tunnel is open.${linked().length ? '' : ' Nothing is connected here yet, so run: node bin/office.mjs connect'}`);
+  } else if (cmd === 'leave') {
+    if (!config().joined) fail("This computer doesn't report to another one.");
+    config({ joined: undefined, token: crypto.randomBytes(24).toString('hex') });
+    console.log('This computer has its own office again. Start it with: node bin/office.mjs start');
+  } else if (cmd === 'phone') {
+    const p = config().phone,
+      what = words[0],
+      q = one('--quiet');
+    if (has('--quiet') && q !== 'off' && !hours(q)) fail('Quiet hours look like this: --quiet 22-7, or --quiet off');
+    const quiet = has('--quiet') ? hours(q) : p?.quiet || null,
+      where = (x) => new URL(x).host;
+    if (what === 'off') {
+      config({ phone: undefined });
+      console.log('No more messages to your phone.');
+    } else if (what === 'test') {
+      if (!p?.url) fail('Set it up first: node bin/office.mjs phone new');
+      try {
+        await post(p.url, 'This is a test from your Agent office.');
+        console.log(`Sent through ${where(p.url)}. If nothing arrives, check that the app follows the right address.`);
+      } catch (e) {
+        fail(`${where(p.url)} didn't take it. ${e.message}`);
+      }
+    } else if (what || has('--quiet')) {
+      const url = what === 'new' ? newTopic() : what ? phoneUrl(what) : p?.url;
+      if (!url) fail(what ? 'That has to be a whole address that starts with https, for example one from ntfy.' : 'Set it up first: node bin/office.mjs phone new');
+      config({ phone: { url, quiet } });
+      console.log(`When a session has waited a minute for you, or may be stuck, ${where(url)} gets a message for your phone. It says only that, never which session or project.${quiet ? ` Quiet from ${quiet.from}:00 to ${quiet.to}:00.` : ''}
+In the ntfy app, follow this address and don't share it: whoever knows it can read along.
+
+  ${url}
+
+To try it: node bin/office.mjs phone test`);
+    } else console.log(p?.url ? `Messages go through ${where(p.url)}.${quiet ? ` Quiet from ${quiet.from}:00 to ${quiet.to}:00.` : ''}\n  ${p.url}` : 'No messages go to your phone. To set it up: node bin/office.mjs phone new');
+  } else if (cmd === 'github') {
+    const l = config().github || [];
+    if (words[0] === 'off') {
+      config({ github: undefined });
+      console.log('The office asks GitHub for nothing any more.');
+    } else if (words.length) {
+      const bad = words.find((x) => !isRepo(x));
+      if (bad) fail(`${bad} doesn't look like a repository. Write it like this: owner/name`);
+      config({ github: [...new Set(words)] });
+      const ok = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', timeout: 8000 });
+      console.log(`The office shows pull requests of ${words.join(', ')}. It asks GitHub through gh, only reads, and only while a page is open.`);
+      if (ok.error) console.log("GitHub's program gh isn't installed yet. Get it from https://cli.github.com, then run gh auth login.");
+      else if (ok.status) console.log("gh isn't signed in yet. Run: gh auth login");
+    } else console.log(l.length ? `Pull requests of ${l.join(', ')}` : 'No repositories yet. Add yours: node bin/office.mjs github owner/name');
   } else if (cmd === 'roles') {
     const f = rolesFile(ensureDir()),
       fresh = !fs.existsSync(f);
@@ -297,6 +394,12 @@ A change shows with the next thing a session does.`);
   roles                        Choose a role for each project folder
   status                       Check what is connected and running
   settings [claude|codex|agy]  Print the settings instead of changing any file
+  github OWNER/NAME [...]      Show pull requests of these repositories (needs gh). "github off" stops it
+  phone new                    A message to your phone when a session waits for you
+        [ADDRESS|test|off]     Your own ntfy address, a test, or no more messages
+        [--quiet 22-7]         Hours without messages
+  computers [add|remove NAME]  Let sessions on another computer of yours show here
+  join, leave                  On that other computer: report to this office, or stop
   send TYPE --name WHO [...]   Report something from your own script. See docs/EVENTS.md
 
 The office keeps its own files in ${dataDir()}.`);

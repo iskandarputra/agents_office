@@ -41,6 +41,24 @@ const only = process.argv[2],
 
 await part('demo', { test }, async (p) => {
   await check('demo: says it is a demo', async () => assert.match(await text(p, '#mode'), /demo|sample/i));
+  await check('demo: the brief is there and says it is made up', async () => {
+    await p.click('#briefb');
+    assert.match(await text(p, '#briefw'), /^Made up/);
+    assert.match(await text(p, '#briefl'), /website is waiting for you/);
+    await shot(p, 'demo-brief');
+    await p.click('#briefweek');
+    await p.waitForFunction(() => document.getElementById('work').open);
+    assert.match(await text(p, '#workb'), /7 days before/);
+    await shot(p, 'weeks');
+    await p.click('#workx');
+    await p.click('#briefx');
+  });
+  await check('demo: pull requests are samples, in the view and on the wall', async () => {
+    await p.click('#pullv');
+    assert.match(await text(p, '#pullb'), /made up[^]*Checks failed/);
+    await shot(p, 'pulls');
+    await p.click('#pullx');
+  });
   await check('demo: every view opens', async () => {
     for (const v of ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'robots']) {
       await p.click(`#views [data-v=${v}]`);
@@ -513,8 +531,20 @@ await part('you', { test, day: 'off' }, async (p) => {
     assert.ok(Math.hypot(b.x - c.x, b.z - c.z) < 0.3, 'you stop when you let go');
   });
   await check('you: sit, stand up with E, solder nothing twice, coffee in the hand', async () => {
-    await p.evaluate(() => office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who))));
+    await p.evaluate(() => {
+      // nobody off duty may take the sofa first: that is right in the office, but not what this checks
+      const f = office.fun,
+        can = f.can;
+      f.can = function () {
+        const { sofa, nap, ...o } = can.call(this);
+        return o;
+      };
+      window.sofasBack = () => (f.can = can);
+      for (const a of f.off()) if (['sofa', 'nap'].includes(a.kind) && !a.seat) f.send(a, 'chat');
+      office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who)));
+    });
     await till(p, () => office.you.a.seat && !office.you.a.p.mv);
+    await p.evaluate(() => window.sofasBack());
     await p.keyboard.press('e');
     await till(p, () => !office.you.a.seat && !office.you.a.p.mv, 8);
     await p.evaluate(() => office.you.run(office.you.visit('kitchen', office.you.coffee())));
@@ -626,6 +656,24 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     assert.equal(await p.getAttribute('#dayo', 'aria-pressed'), 'true');
     assert.equal(await p.locator('#offlist li').count(), 10);
     assert.equal(await p.getAttribute('#jfollow', 'aria-pressed'), 'true');
+  });
+  await check('offduty: the demo replays a made-up day, says so, and goes back', async () => {
+    await p.click('#replayb');
+    await p.waitForFunction(() => office.replay.on);
+    await step(p, 0.3);
+    assert.match(await text(p, '#mode'), /made-up/);
+    assert.match(await text(p, '#replayt'), /made-up day/);
+    await p.waitForFunction(() => office.sim.real.length > 0, null, { timeout: 15000 });
+    await p.click('#replayx');
+    await p.click('#dayw');
+    await p.waitForFunction(() => document.body.dataset.day === 'work');
+    await p.click('#replayb');
+    await p.waitForFunction(() => office.replay.on && document.body.dataset.day === 'off');
+    await p.click('#replayx');
+    await p.waitForFunction(() => document.body.dataset.day === 'work' && !office.replay.on);
+    await p.click('#dayo');
+    await p.waitForFunction(() => document.body.dataset.day === 'off');
+    await step(p, 1);
   });
   await check('offduty: a person waves when asked', async () => {
     await p.evaluate(() => document.querySelector('#offlist li:nth-child(5) button').click());
@@ -870,6 +918,10 @@ const spent = { cost: 2.5, n: 9, tokens: 4000, models: { 'sample/large': { cost:
   },
   office = {
     log: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'office-ui-')), 'events.jsonl'),
+    github: {
+      repos: () => ['me/secret-client'],
+      run: async (a) => JSON.stringify(a.includes('open') ? [{ number: 3, title: 'Fix the secret thing', url: 'https://github.com/me/secret-client/pull/3', headRefOid: 'a', statusCheckRollup: [{ conclusion: 'FAILURE' }] }] : []),
+    },
     litellm: { url: 'http://localhost:4000', key: 'sk-KEY', read: async ({ now }) => ({ state: 'ok', days: { [key(now)]: structuredClone(spent) } }) },
   };
 await part('yours', { test, live: true, server: office }, async (p, office) => {
@@ -910,7 +962,10 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.click('#costx');
   });
   await check('yours: a budget is told once', async () => {
-    await p.evaluate(() => office.told());
+    await p.evaluate(() => {
+      office.yours.set.rules.checks = false; // one at a time, and this is about the budget
+      return office.told();
+    });
     assert.match(await text(p, '#toast'), /passed 80% of today's budget/);
     await p.evaluate(() => ((document.getElementById('toast').textContent = ''), office.told()));
     assert.equal(await text(p, '#toast'), '');
@@ -920,7 +975,7 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.click('#briefb');
     await p.waitForFunction(() => !document.getElementById('brief').hidden);
     assert.match(await text(p, '#briefl'), /1 request finished/);
-    assert.match(await text(p, '#briefl'), /today about \$2\.90/);
+    assert.match(await text(p, '#briefl'), /today has cost about \$2\.90/);
     assert.match(await text(p, '#briefs'), /not a session/);
     await step(p, 10);
     assert.deepEqual(await p.evaluate(() => [office.fun.reporter?.off, office.fun.reporter?.kind, office.sim.real.length]), [true, 'report', n]);
@@ -982,7 +1037,7 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     assert.match(seen, /Project 1/);
     assert.equal(await p.evaluate(() => office.sim.ids.get('s9').av), look, 'the same person');
     assert.deepEqual(await p.evaluate(() => [...office.gear.items.values()].map((x) => x.what)), ['duck'], 'the same desk');
-    for (const s of ['#workv', '#costv', '#briefb', '#use']) assert.ok(!(await shown(p, s)), s);
+    for (const s of ['#workv', '#costv', '#pullv', '#briefb', '#use']) assert.ok(!(await shown(p, s)), s);
     await shot(p, 'presenting');
     await p.evaluate(() => office.select(null));
     await p.click('#yoursb');
@@ -990,6 +1045,45 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.click('#yoursx');
     await step(p, 0.5);
     assert.match(await text(p, '#list'), /secret-client/);
+  });
+  await check('yours: a session that keeps failing is said to be stuck', async () => {
+    for (let i = 0; i < 4; i++)
+      office.take([
+        { type: 'tool.start', agent: 's9', call: `f${i}`, kind: 'run', text: 'Running npm' },
+        { type: 'tool.error', agent: 's9', call: `f${i}` },
+      ]);
+    await p.waitForFunction(() => /secret-client may be stuck/.test(document.getElementById('toast').textContent));
+    await p.evaluate(() => office.select(office.sim.ids.get('s9')));
+    await step(p, 0.3);
+    assert.match(await text(p, '#facts'), /keeps failing/);
+    await p.evaluate(() => office.select(null));
+  });
+  await check('yours: pull requests on the wall, without names while presenting', async () => {
+    await p.click('#pullv');
+    await p.waitForFunction(() => /Fix the secret thing/.test(document.getElementById('pullb').textContent));
+    assert.equal(await p.getAttribute('#pullb a', 'href'), 'https://github.com/me/secret-client/pull/3');
+    await p.click('#pullx');
+    const drawn = (on) =>
+      p.evaluate((on) => {
+        const o = [],
+          P = CanvasRenderingContext2D.prototype,
+          f = P.fillText;
+        P.fillText = function (t, ...x) {
+          o.push(t);
+          return f.call(this, t, ...x);
+        };
+        office.yours.set.board = 'pulls';
+        office.yours.set.present = on;
+        office.scr.drawBoard(office.sim);
+        P.fillText = f;
+        office.yours.set.present = false;
+        office.yours.set.board = 'usual';
+        return o.join('|');
+      }, on);
+    assert.match(await drawn(false), /secret/);
+    const hid = await drawn(true);
+    assert.match(hid, /Checks failed/);
+    assert.doesNotMatch(hid, /secret/);
   });
   await check('yours: a mood changes light and people, the walls show costs, a picture hangs', async () => {
     await p.click('#yoursb');

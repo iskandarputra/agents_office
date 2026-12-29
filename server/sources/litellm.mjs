@@ -58,7 +58,7 @@ export function daysOf(pages) {
       for (const [id, x] of Object.entries(d.breakdown?.api_keys || {})) {
         const k = id.slice(0, 16), // LiteLLM gives a hash, and its start is enough to tell keys apart
           t = (o.keys[k] ??= { name: '', cost: 0 });
-        t.name = String(x.metadata?.key_alias || `Key ${id.slice(0, 6)}`).slice(0, 80);
+        t.name = String(x.metadata?.key_alias || (id.startsWith('litellm_proxy_master') ? 'Master key' : '') || `Key ${id.slice(0, 6)}`).slice(0, 80);
         t.cost += +x.metrics?.spend || 0;
       }
     }

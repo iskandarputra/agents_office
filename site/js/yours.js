@@ -5,8 +5,8 @@ const $ = (i) => document.getElementById(i),
 /** The browser keys that Save my choices takes along. Never the key for answering, which isn't kept there. */
 export const KEPT = ['picture', 'people', 'offduty', 'you', 'yours'].map((k) => `agent-office.${k}`);
 export const ITEMS = { '': 'Nothing', plant: 'Plant', duck: 'Rubber duck', trophy: 'Trophy', rocket: 'Rocket', globe: 'Globe' };
-export const WALLS = ['usual', 'costs'];
-export const RULES = { need: true, long: true, done: true, money: true, limit: true, longMin: 10, quiet: false, from: 22, to: 7 };
+export const WALLS = ['usual', 'costs', 'pulls'];
+export const RULES = { need: true, long: true, stuck: true, done: true, money: true, limit: true, checks: true, longMin: 10, quiet: false, from: 22, to: 7 };
 /** What each mood changes. All of it can also be set one by one. */
 export const MOODS = {
   focus: { look: { theme: 'hq', weather: 'clear', tags: false, ambience: false, director: false, realtime: false }, day: 1, fun: 'quiet' },
@@ -20,7 +20,7 @@ export function cleanYours(x) {
   const j = obj(x),
     r = obj(j.rules),
     rules = { ...RULES };
-  for (const k of ['need', 'long', 'done', 'money', 'limit', 'quiet']) if (typeof r[k] === 'boolean') rules[k] = r[k];
+  for (const k of ['need', 'long', 'stuck', 'done', 'money', 'limit', 'checks', 'quiet']) if (typeof r[k] === 'boolean') rules[k] = r[k];
   if ([5, 10, 20, 30].includes(r.longMin)) rules.longMin = r.longMin;
   rules.from = hour(r.from, RULES.from);
   rules.to = hour(r.to, RULES.to);
@@ -66,6 +66,7 @@ export class Mask {
           role: a.parent ? 'Helper' : 'Session',
           job: '',
           account: 'default',
+          computer: '',
           text: a.state === 'work' ? DOES[a.kind] || 'Using a tool' : a.state === 'need' ? 'Needs you' : a.state === 'think' ? 'Thinking' : a.text,
           need: a.need ? 'Needs you' : null,
           ask: '',

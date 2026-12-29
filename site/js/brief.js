@@ -1,7 +1,7 @@
 // The brief: what happened since you last looked. Somebody who's off duty walks up as the office manager while it's open. The card
 // is there at once and doesn't wait for them, and every number comes from the server's counts (server/brief.mjs).
 import { time } from './work.js';
-import { usd } from './costs.js';
+import { usd, costs } from './costs.js';
 import { face, nameOf } from './cast.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.seen',
@@ -13,13 +13,16 @@ const today = (d = new Date()) => d.toDateString(),
 export function lines(b) {
   const out = [];
   if (b.waiting.length) out.push({ need: true, text: `${names(b.waiting)} ${b.waiting.length > 1 ? 'are' : 'is'} waiting for you.` });
+  if (b.stuck?.length) out.push({ need: true, text: `${names(b.stuck)} may be stuck.` });
   if (b.failed) out.push({ text: `${many(b.failed, 'request')} stopped by an error.` });
   if (b.finished) out.push({ text: `${many(b.finished, 'request')} finished.` });
   if (b.working) out.push({ text: `${many(b.working, 'session')} working right now.` });
   if (b.spent) {
     const y = b.spent.yesterday,
       t = b.spent.today;
-    if (y !== null && t !== null && (y || t)) out.push({ text: `Through LiteLLM, yesterday cost about ${usd(y)} and today about ${usd(t)} so far.` });
+    // a day that isn't known is left out, and only a day that is known can have cost nothing
+    if (y) out.push({ text: `Through LiteLLM, yesterday cost about ${usd(y)}${t === null ? '' : ` and today about ${usd(t)} so far`}.` });
+    else if (t) out.push({ text: `Through LiteLLM, today has cost about ${usd(t)} so far${y === 0 ? ', and yesterday nothing' : ''}.` });
   }
   if (b.week.waited) out.push({ text: `${b.week.waited.project} waited ${time(b.week.waited.ms)} for you in the last 7 days, the most of all projects.` });
   if (b.week.before) {
@@ -28,7 +31,7 @@ export function lines(b) {
   }
   return out;
 }
-export const markText = (m) => (m.kind === 'asks' ? `${m.project} has reached ${m.n} requests.` : 'Yesterday no session waited 10 minutes for you.');
+export const markText = (m) => (m.kind === 'merge' ? `${m.project}: a pull request was merged.` : m.kind === 'asks' ? `${m.project} has reached ${m.n} requests.` : 'Yesterday no session waited 10 minutes for you.');
 export class Brief {
   /** page: what main.js lends: { live, sim(), say, select, free(), set, party(text), changed } */
   constructor(page) {
@@ -42,6 +45,7 @@ export class Brief {
     if (!Array.isArray(this.mem.told)) this.mem.told = [];
     $('briefb').onclick = () => (this.open ? this.close() : this.show());
     $('briefx').onclick = () => this.close();
+    $('briefweek').onclick = () => this.page.week();
   }
   get open() {
     return !$('brief').hidden;
@@ -74,6 +78,7 @@ export class Brief {
     document.addEventListener('visibilitychange', look);
   }
   async get() {
+    if (this.page.demo()) return sample();
     const r = await fetch(`api/brief?since=${this.mem.since || ''}`, { cache: 'no-store' });
     if (!r.ok) throw 0;
     return r.json();
@@ -93,10 +98,11 @@ export class Brief {
       who = a && nameOf(a.want || a.av);
     $('brieff').hidden = !a;
     if (a) $('brieff').style.backgroundImage = `url(${face(a.want || a.av)})`;
+    $('briefs').hidden = !who;
     $('brieft').textContent = who ? `${who} has the news` : 'The news';
     $('briefs').textContent = who ? 'Office manager for a minute, not a session' : '';
     const from = new Date(b.since);
-    $('briefw').textContent = `Since ${from.toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`;
+    $('briefw').textContent = `${this.page.demo() ? 'Made up for the demo, since' : 'Since'} ${from.toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`;
     $('briefl').replaceChildren(
       ...(L.length ? L : [{ text: 'Nothing new. No request has finished since then.' }]).map((x) => {
         const li = document.createElement('li');
@@ -129,3 +135,15 @@ export class Brief {
     this.page.party(markText(m));
   }
 }
+/** Made-up news for the demo. */
+const sample = () => ({
+  since: Date.now() - 15 * H,
+  finished: 14,
+  failed: 1,
+  waiting: ['website'],
+  stuck: [],
+  working: 2,
+  spent: { yesterday: 3.6, today: costs()?.today ?? null },
+  week: { work: 31 * H, before: 26 * H, waited: { project: 'website', ms: 1.4 * H } },
+  marks: [],
+});

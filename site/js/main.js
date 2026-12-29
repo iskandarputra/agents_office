@@ -16,8 +16,9 @@ import { Screens } from './screens.js';
 import { free } from './nav.js';
 import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
-import { startWork } from './work.js';
+import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
+import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
 import { Replay } from './replay.js';
 import { Yours, ITEMS } from './yours.js';
@@ -909,6 +910,7 @@ async function start() {
   startUsage(live);
   startWork(live);
   startCosts(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)));
+  startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
   const all = firstLooks(now || []);
   const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
@@ -1162,6 +1164,10 @@ function open(kind) {
 /** The demo's switch between a working day and the office off duty. */
 let opening = false;
 async function openDay(kind) {
+  if (replay.on) {
+    replay.home = null;
+    replay.stop();
+  }
   if (live || kind === day || opening) return;
   opening = true;
   if (kind === 'work') await Promise.all(rosterLooks().map((id) => lib.load(id)));
@@ -1226,7 +1232,9 @@ function header() {
     h = $('mode'),
     e = $('empty');
   $('dot').className = !live || replay?.on ? 'demo' : link === 'live' ? 'on' : 'off';
-  h.textContent = !live
+  h.textContent = !live && replay?.on
+    ? 'Replay of a made-up day'
+    : !live
     ? 'Demo with invented agents'
     : replay?.on
       ? 'Replay of earlier, not live'
@@ -1297,7 +1305,9 @@ function livePanel(a) {
   if (!mine) $('ask').hidden = true;
   const f = [
     ['Role', roleName(d.job)],
+    ['Stuck?', d.stuck === 'failing' && 'The same kind of step keeps failing'],
     ['Folder', d.project],
+    ['Computer', d.computer],
     ['Model', d.model],
     ['AI service', d.provider],
     ['Tokens', used && `${short(used.in + used.write)} in, ${short(used.out)} out`],
@@ -1699,6 +1709,8 @@ const yours = new Yours({
 $('pitem').replaceChildren(...Object.entries(ITEMS).map(([k, n]) => new Option(n, k)));
 $('pitem').onchange = (e) => sel && !sel.off && yours.setItem(keyOf(sel), e.target.value);
 const brief = new Brief({
+  demo: () => !live,
+  week: () => openWork('weeks'),
   sim: () => sim,
   say: (t) => ui.say(t),
   set: () => yours.set,
@@ -1717,12 +1729,19 @@ const brief = new Brief({
   },
 });
 const replay = new Replay({
+  demo: () => !live,
   say: (t, ms) => ui.say(t, ms),
-  clear() {
+  async clear() {
     if (brief.open) brief.close();
     select(null);
     ui.open(false);
     ui.setFollow(false);
+    if (!live && day === 'work') {
+      // the made-up day is acted out by people like in the live office; afterwards the demo goes on where it was
+      await openDay('off');
+      replay.home = 'work';
+    }
+    pretend?.stop();
     if (!you.on) view('desks');
   },
   now: () => newest?.agents || [],
@@ -1734,8 +1753,14 @@ const replay = new Replay({
   back() {
     select(null);
     sim.replay = false;
-    offset = Date.now() - newest.now;
-    take(shownAs(newest));
+    if (live) {
+      offset = Date.now() - newest.now;
+      return take(shownAs(newest));
+    }
+    offset = 0;
+    take({ now: Date.now(), events: 1, agents: [] });
+    if (replay.home) openDay(replay.home);
+    replay.home = null;
   },
 });
 /** Says once what this is for. About shows it again. */

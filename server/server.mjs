@@ -11,6 +11,8 @@ import { Work } from './work.mjs';
 import { Control, LIMIT } from './control.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
+import { GitHub } from './github.mjs';
+import { Phone } from './phone.mjs';
 import { frames, readEvents } from './replay.mjs';
 import { fromTelemetry } from './sources/telemetry.mjs';
 import { readLiteLLM } from './sources/litellm.mjs';
@@ -37,6 +39,9 @@ export function createOffice({
   litellm = null,
   costsFile = null,
   budgetFile = null,
+  computers = () => [], // others that may report here: { name, token }
+  phone = () => null,
+  github = {},
   codex = [],
   codexCommand,
   agy = false,
@@ -54,6 +59,8 @@ export function createOffice({
     url: litellm?.url,
     read: litellm?.url ? (now) => (litellm.read || readLiteLLM)({ ...litellm, now, back: 31 }) : null,
   });
+  const pulls = new GitHub(github),
+    pocket = new Phone(typeof phone === 'function' ? { set: phone } : phone);
   const state = new State(rules),
     clients = new Set();
   let timer = null,
@@ -137,14 +144,30 @@ export function createOffice({
       usage.request({ ...e, session, agent: e.agent, id: e.call });
     }
   };
-  const take = (list) => {
+  // another computer's clock may be off. The fastest of its last messages says by how much
+  const clocks = new Map(),
+    late = (name, ts, now) => {
+      const l = clocks.get(name) || clocks.set(name, []).get(name);
+      l.push(now - ts);
+      if (l.length > 20) l.shift();
+      const off = Math.min(...l);
+      return Math.abs(off) > 2000 ? off : 0;
+    };
+  /** from: the name of another computer. Its sessions keep to themselves: it can't speak for one that runs here. */
+  const take = (list, from = '') => {
     let n = 0,
       bad = 0;
     for (const x of list) {
-      const e = clean(x);
+      const now = Date.now(),
+        e = clean(from && Number.isFinite(x?.ts) ? { ...x, ts: x.ts + late(from, x.ts, now) } : x);
       if (!e) {
         bad++;
         continue;
+      }
+      delete e.computer;
+      if (from) {
+        e.computer = from;
+        for (const k of ['agent', 'parent']) if (e[k]) e[k] = `${from}~${e[k]}`;
       }
       n++;
       count++;
@@ -290,10 +313,14 @@ export function createOffice({
     const url = new URL(q.url, 'http://x');
     if (sf && sf !== 'same-origin' && sf !== 'none' && url.pathname.startsWith('/api/'))
       return send(r, 403, { error: 'Not allowed from another site' });
+    const known = (a) => computers().find((c) => c?.token && c.name && ok(a, c.token))?.name || '';
     const telemetry = url.pathname === '/api/usage/telemetry',
       limits = url.pathname === '/api/usage/limits';
     if ((url.pathname === '/api/events' || telemetry || limits) && q.method === 'POST') {
-      if (!ok(q.headers.authorization, telemetry ? usageToken : token)) {
+      // another computer may tell what its sessions do, and nothing more
+      const own = ok(q.headers.authorization, telemetry ? usageToken : token),
+        from = !own && !telemetry && !limits ? known(q.headers.authorization) : '';
+      if (!own && !from) {
         q.resume();
         return send(r, 401, { error: 'Wrong or missing token' });
       }
@@ -327,7 +354,7 @@ export function createOffice({
         }
         const l = Array.isArray(j) ? j : [j];
         if (l.length > 500) return send(r, 413, { error: 'At most 500 events at once' });
-        const o = take(l);
+        const o = take(l, from);
         send(r, o.accepted || !o.rejected ? 200 : 400, o);
       });
       return;
@@ -341,14 +368,18 @@ export function createOffice({
       ask.forEach((f) => f());
       return send(r, 200, usage.report());
     }
-    if (url.pathname === '/api/work') return send(r, 200, work.report(usage.projects()));
+    if (url.pathname === '/api/work') return send(r, 200, { ...work.report(usage.projects()), litellm: costs.projects() });
     if (url.pathname === '/api/costs') return send(r, 200, costs.report());
-    if (url.pathname === '/api/notices') return send(r, 200, [...costs.notices(), ...usage.notices()]);
+    if (url.pathname === '/api/notices') return send(r, 200, [...costs.notices(), ...usage.notices(), ...pulls.notices()]);
+    if (url.pathname === '/api/github') {
+      pulls.check();
+      return send(r, 200, pulls.report());
+    }
     if (url.pathname === '/api/brief') {
       const now = Date.now(),
         n = Number(url.searchParams.get('since')),
         since = Math.min(now, Math.max(now - 7 * 24 * 3600e3, n > 0 ? n : now - 24 * 3600e3));
-      return send(r, 200, brief({ work, agents: state.snapshot(), costs, since, now }));
+      return send(r, 200, brief({ work, agents: state.snapshot(), costs, github: pulls, since, now }));
     }
     if (url.pathname === '/api/replay')
       return send(r, 200, { now: Date.now(), hours: keepHours, frames: log ? frames(readEvents(log, Date.now() - keepHours * 3600e3), { rules }) : [] });
@@ -393,6 +424,7 @@ export function createOffice({
   });
   const tick = setInterval(() => {
     if (state.tick()) push();
+    pocket.look(state.snapshot());
   }, 15e3);
   tick.unref();
   let look = null; // for costs: once a minute it sees whether it's time to ask
@@ -403,12 +435,15 @@ export function createOffice({
     work,
     control,
     costs,
+    pulls,
+    phone: pocket,
     take,
     listen: (port) =>
       new Promise((a, b) => {
         server.once('error', b);
         server.listen(port, '127.0.0.1', () => {
           server.off('error', b);
+          pocket.look(state.snapshot()); // what already waits isn't news, everything after this is
           if (costs.read) {
             if (costs.at === null || Date.now() - costs.at > 10 * 60e3) costs.check();
             look = setInterval(() => costs.tick(), 60e3);

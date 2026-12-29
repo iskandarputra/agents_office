@@ -37,7 +37,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/replay.mjs` | The saved events of 12 hours as at most about 120 pictures of the office |
 | `server/server.mjs` | Web server, live stream, activity log |
 
-**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. `GET /api/costs`, `/api/notices`, `/api/brief` and `/api/replay` serve the views with those names. `POST /api/costs/settings` and `/check` work only from the office's own page. Everything else is a file from `site/`.
+**Addresses.** `POST /api/events` needs the token. `GET /api/state` gives the picture once, `GET /api/stream` keeps sending it. `GET /api/usage` gives limits and tokens, `GET /api/work` time per project. `GET /api/costs`, `/api/notices`, `/api/brief`, `/api/github` and `/api/replay` serve the views with those names. `POST /api/costs/settings` and `/check` work only from the office's own page. Everything else is a file from `site/`.
 
 **Protection.** The server listens on 127.0.0.1 only. It refuses other host names (so a website can't reach it through a trick address), and refuses `/api/` requests that a browser marks as coming from another site. Events need the token from `config.json`, which only your user account can read.
 

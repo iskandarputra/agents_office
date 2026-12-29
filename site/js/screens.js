@@ -1,6 +1,8 @@
 // Live pictures: monitors, the task board, the meeting display, the whiteboard and the prints.
 import { nearest, tokensOf, short } from './usage.js';
 import { drawCosts } from './costs.js';
+import { drawPulls } from './pulls.js';
+const WALL = { costs: drawCosts, pulls: drawPulls };
 import * as THREE from 'three';
 import { patch, cube6 } from './core.js';
 import { STATE } from './sim.js';
@@ -1108,8 +1110,8 @@ export class Screens {
     this.meet.t.needsUpdate = true;
   }
   drawBoard(sim) {
-    if (this.walls.board === 'costs') {
-      drawCosts(this.board.c, 1420, 800, this.theme || 'hq');
+    if (WALL[this.walls.board]) {
+      WALL[this.walls.board](this.board.c, 1420, 800, this.theme || 'hq');
       this.board.t.needsUpdate = true;
       return;
     }
@@ -1192,8 +1194,8 @@ export class Screens {
     this.board.t.needsUpdate = true;
   }
   drawMeet(sim) {
-    if (this.walls.meet === 'costs' && !sim.fun?.film) {
-      drawCosts(this.meet.c, 1280, 720, this.theme || 'hq');
+    if (WALL[this.walls.meet] && !sim.fun?.film) {
+      WALL[this.walls.meet](this.meet.c, 1280, 720, this.theme || 'hq');
       this.meet.t.needsUpdate = true;
       return;
     }

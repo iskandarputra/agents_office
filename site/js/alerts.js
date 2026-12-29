@@ -65,8 +65,14 @@ export class Alerts {
         busy = a.state === 'work' || a.state === 'think' || a.state === 'need' || (a.state === 'idle' && a.helpers > 0),
         start = busy ? (old?.start ?? Date.now()) : null,
         boss = agents.find((x) => x.id === a.parent);
-      now.set(a.id, { state: a.state, start });
+      now.set(a.id, { state: a.state, start, stuck: a.stuck });
       if (a.state !== old?.state) this.close(a.id);
+      if (this.was && a.stuck && a.stuck !== old?.stuck && rules.stuck) {
+        const who = boss ? `${boss.name}, ${a.name}` : a.name,
+          why = a.stuck === 'quiet' ? 'There is no news from it.' : 'The same kind of step keeps failing.';
+        if (document.hasFocus()) !quietNow(rules) && this.say(`${who} may be stuck. ${why}`, 8000);
+        else this.tell(a.id, `${who} may be stuck`, why);
+      }
       if (!this.was || a.state === old?.state) continue;
       const name = boss ? `${boss.name}, ${a.name}` : a.name;
       if (a.state === 'need') rules.need && this.tell(a.id, `${name} needs you`, 'Click to see who.');
@@ -97,7 +103,7 @@ export class Alerts {
   notices(list) {
     const r = this.rules();
     for (const n of list) {
-      if (this.told.includes(n.id) || !(n.kind === 'limit' ? r.limit : r.money) || quietNow(r)) continue;
+      if (this.told.includes(n.id) || !r[{ limit: 'limit', checks: 'checks' }[n.kind] || 'money'] || quietNow(r)) continue;
       const [title, body] = noticeText(n);
       if (document.hasFocus()) this.say(title, 9000);
       else if (this.on) this.tell(n.id, title, body);
@@ -132,6 +138,8 @@ export function noticeText(n) {
   const at = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (n.kind === 'budget')
     return [n.level >= 100 ? `API costs have used up ${n.period === 'day' ? "today's" : "this month's"} budget` : `API costs passed ${n.level}% of ${n.period === 'day' ? "today's" : "this month's"} budget`, 'Nothing is stopped. Open the costs to see why.'];
+  if (n.kind === 'checks') return ['Checks failed on a pull request', 'Open Pull requests to see which.'];
+  if (n.kind === 'forecast') return ["At this pace, API costs will pass this month's budget", 'An estimate. Open the costs to see why.'];
   if (n.kind === 'spike') return [`API costs since ${at(n.from)} are much higher than usual`, 'Open the costs to see why.'];
   return [`${TOOL[n.source] || n.source}: at this pace the ${n.window === 'Week' ? 'weekly' : n.window === '5 hours' ? '5-hour' : 'spend'} limit is used up around ${at(n.at)}`, 'An estimate from the last hour and a half.'];
 }

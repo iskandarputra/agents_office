@@ -17,6 +17,10 @@ import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
 import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
 import { fromAgyUsage } from '../server/sources/antigravity-account.mjs';
+import { projectOf } from '../server/project.mjs';
+import { Phone, phoneUrl, hours } from '../server/phone.mjs';
+import { GitHub, checks, isRepo } from '../server/github.mjs';
+import { weekly, weeklyText, weeklyCsv } from '../site/js/work.js';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
@@ -42,6 +46,8 @@ test('commands show only the program', () => {
   for (const [c, p] of [
     ['FOO=secret npm test', 'npm'],
     ['cd /x && git push origin', 'git'],
+    ['cd /x/y\nnpm test', 'npm'],
+    ['export A="b c"\nexport D=e; node x.mjs', 'node'],
     ['sudo -k', ''],
     ['/usr/bin/python3 a.py --key=abc', 'python3'],
     ['"$X" y', ''],
@@ -962,7 +968,7 @@ test('the licence and every credit are where they have to be', () => {
 // ---- answering from the page
 const ANSWER = path.join(here, '..', 'hook', 'office-answer.mjs'),
   hookRun = (args, input, env) => {
-    const c = spawn(process.execPath, args, { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', ...env } });
+    const c = spawn(process.execPath, args, { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_ENVIRONMENT_KIND: '', ...env } });
     const o = { c, out: '', err: '' };
     c.stdout.on('data', (x) => (o.out += x));
     c.stderr.on('data', (x) => (o.err += x));
@@ -1436,4 +1442,184 @@ test('the cost chart: late checks are marked, the scale is round, and an alert n
   assert.match(compared({ today: 10, usual: 4 }), /2\.5 times/);
   assert.equal(compared({ today: null, usual: 4 }), '');
   assert.doesNotMatch(noticeText({ kind: 'budget', period: 'day', level: 80 }).join(' '), /\$/);
+});
+
+test('projects: the folder a session began in, and a worktree counts as its project', () => {
+  const d = tmp(),
+    main = path.join(d, 'shop-api'),
+    tree = path.join(d, 'trees', 'fix-1');
+  fs.mkdirSync(path.join(main, '.git', 'worktrees', 'fix-1'), { recursive: true });
+  fs.mkdirSync(tree, { recursive: true });
+  fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'fix-1')}\n`);
+  assert.equal(projectOf(main, path.join(main, 'tools')), main);
+  assert.equal(projectOf('', path.join(main, 'tools')), path.join(main, 'tools'), 'without a start folder nothing is guessed');
+  assert.equal(projectOf(tree, tree), main);
+  assert.equal(projectOf('', undefined), '');
+  const [e] = fromHook({ hook_event_name: 'Stop', session_id: 's', cwd: '/secret/place/tools' }, { project: '/secret/place/shop' });
+  assert.equal(e.project, 'shop');
+  assert.ok(!JSON.stringify(e).includes('secret'));
+});
+test('stuck: the same step four times, and not when it works in between or a new request comes', () => {
+  const s = new State(),
+    go = (text, type, n) => {
+      s.feed(E('tool.start', { text, call: `${n}` }));
+      s.feed(E(type, { call: `${n}` }));
+      return one(s).stuck;
+    };
+  s.feed(E('turn.start'));
+  assert.deepEqual([1, 2, 3].map((n) => go('Running npm', 'tool.error', n)), ['', '', '']);
+  assert.equal(go('Editing a.js', 'tool.end', 4), '', 'another step in between changes nothing');
+  assert.equal(go('Running npm', 'tool.error', 5), 'failing');
+  assert.equal(go('Running npm', 'tool.end', 6), '');
+  for (let i = 7; i < 11; i++) go('Running npm', 'tool.error', i);
+  assert.equal(one(s).stuck, 'failing');
+  s.feed(E('turn.start'));
+  assert.equal(one(s).stuck, '');
+  s.tick(Date.now() + 11 * 60e3);
+  assert.equal(one(s).stuck, 'quiet');
+});
+test('costs: a day that was not finished or never asked for is not known, a quiet one is 0', () => {
+  const c = new Costs({ url: 'http://x', read: async () => ({}) }),
+    D = 24 * H;
+  c.settings({ month: 40, projects: { k1: 'acme' } });
+  c.take({ '2026-12-10': { ...spent(12), keys: {} }, '2026-12-20': { ...spent(20), keys: { k1: { name: 'a', cost: 5 }, k2: { name: 'b', cost: 15 } } } }, mid);
+  assert.equal(c.cost('2026-12-19', mid), 0);
+  assert.equal(c.cost('2026-12-20', mid + D), null, 'the last check was in the middle of it');
+  assert.equal(c.cost('2026-11-01', mid), null);
+  assert.deepEqual(c.projects(), [{ day: '2026-12-20', project: 'acme', cost: 5 }]);
+  assert.deepEqual(c.notices(mid).map((n) => n.kind), ['budget', 'forecast']);
+  assert.equal(new Costs({}).projects(), null);
+});
+test('phone: one message after a minute, that names nothing, and quiet hours hold', async () => {
+  const got = [];
+  let set = { url: 'https://ntfy.sh/office-x' };
+  const p = new Phone({ set: () => set, get: async (u, o) => (got.push(`${u} ${o.body} ${JSON.stringify(o.headers)}`), { ok: true }) }),
+    t = +new Date(2026, 11, 20, 12),
+    a = (id, x) => ({ id, name: 'secret-client', project: 'secret-client', text: 'Needs permission: running rm', state: 'need', since: t, stuck: '', ...x });
+  await p.look([a('old')], t);
+  await p.look([a('old')], t + 5 * 60e3);
+  assert.equal(got.length, 0, 'what already waited when it began is not news');
+  await p.look([a('old'), a('b', { since: t + 300e3 })], t + 330e3);
+  assert.equal(got.length, 0);
+  await p.look([a('old'), a('b', { since: t + 300e3 })], t + 361e3);
+  await p.look([a('old'), a('b', { since: t + 300e3 })], t + 400e3);
+  assert.equal(got.length, 1);
+  assert.match(got[0], /A session needs you\./);
+  assert.doesNotMatch(got[0], /secret|rm/);
+  await p.look([a('c', { state: 'work', stuck: 'failing' })], t + 500e3);
+  assert.match(got[1], /may be stuck/);
+  set = { ...set, quiet: hours('11-13') };
+  await p.look([a('d', { since: t + 500e3 })], t + 600e3);
+  assert.equal(got.length, 2);
+  set = null;
+  await p.look([a('e')], t + 900e3);
+  assert.equal(got.length, 2, 'off is off');
+  assert.deepEqual(['http://ntfy.sh/a', 'https://ntfy.sh/', 'file:///x', 'https://u:p@x.y/z', 'http://127.0.0.1:1/a'].map((u) => !!phoneUrl(u)), [false, false, false, false, true]);
+  assert.deepEqual([hours('22-7'), hours('7-7'), hours('x')], [{ from: 22, to: 7 }, null, null]);
+});
+test('pull requests: checks in one word, errors in plain words, and only repositories you listed', async () => {
+  assert.deepEqual(
+    [[], [{ conclusion: 'SUCCESS' }, { conclusion: 'FAILURE' }], [{ status: 'IN_PROGRESS', conclusion: '' }], [{ state: 'SUCCESS' }, { conclusion: 'SKIPPED' }]].map(checks),
+    ['none', 'failed', 'running', 'passed'],
+  );
+  assert.deepEqual(['a/b', 'a', '-R/x', 'a/b/c', 'a/b;rm', '--x/y'].map(isRepo), [true, false, false, false, false, false]);
+  const asked = [],
+    t = Date.now(),
+    g = new GitHub({
+      repos: () => ['me/shop', 'me/gone', '--bad'],
+      run: async (x) => {
+        asked.push(x.join(' '));
+        if (x.includes('me/gone')) throw Object.assign(new Error(), { err: 'Could not resolve to a Repository' });
+        return JSON.stringify(
+          x.includes('open')
+            ? [{ number: 3, title: 'Fix', url: 'javascript:alert(1)', headRefOid: 'abc', statusCheckRollup: [{ conclusion: 'FAILURE' }] }]
+            : [{ number: 2, title: 'Done', url: 'https://github.com/me/shop/pull/2', mergedAt: new Date(t - 60e3).toISOString() }, { number: 1, title: 'Old', url: '', mergedAt: '2020-01-01T00:00:00Z' }],
+        );
+      },
+    });
+  assert.equal(g.report().state, 'wait');
+  await g.check(t);
+  await g.check(t + 60e3);
+  assert.equal(asked.length, 4, 'not again within five minutes');
+  assert.ok(asked.every((x) => x.startsWith('pr list ') && !x.includes('--bad')));
+  const r = g.report();
+  assert.equal(r.repos[0].open[0].url, '', 'only web addresses');
+  assert.match(r.repos[1].error, /doesn't know/);
+  assert.deepEqual(g.notices(), [{ id: 'checks-me/shop-3-abc', kind: 'checks' }]);
+  assert.deepEqual(g.marks(t), [{ id: 'merge-me/shop-2', kind: 'merge', project: 'shop' }]);
+  assert.deepEqual(new GitHub().report(), { state: 'none' });
+  for (const kind of ['checks', 'forecast']) assert.doesNotMatch(noticeText({ kind, id: 'x-secret' }).join(), /secret|\$/);
+});
+test('other computers: their own key, only events, and never in the name of a session here', async () => {
+  let list = [{ name: 'laptop', token: 'b'.repeat(48) }];
+  const o = createOffice({ token: 'tok', computers: () => list }),
+    port = await o.listen(0),
+    send = (path, body, token) =>
+      fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.status);
+  try {
+    await send('/api/events', { type: 'turn.start', agent: 's', project: 'shop', computer: 'fake' }, 'tok');
+    const slow = Date.now() - 3600e3; // a clock that is an hour behind
+    assert.equal(await send('/api/events', { type: 'turn.start', agent: 's', project: 'shop', ts: slow }, 'b'.repeat(48)), 200);
+    await send('/api/events', { type: 'agent.arrive', agent: 'h', parent: 's', name: 'Explore', ts: slow + 10 }, 'b'.repeat(48));
+    const l = o.state.snapshot();
+    assert.deepEqual(l.map((a) => [a.id, a.name, a.computer, a.parent]), [
+      ['s', 'shop', '', null],
+      ['laptop~s', 'shop on laptop', 'laptop', null],
+      ['laptop~h', 'Explore', 'laptop', 'laptop~s'],
+    ]);
+    assert.ok(Date.now() - l[1].ts < 5000, 'its time was set right');
+    await send('/api/events', { type: 'agent.leave', agent: 's' }, 'b'.repeat(48));
+    assert.deepEqual(o.state.snapshot().map((a) => a.id), ['s'], 'it can only end its own');
+    for (const p of ['/api/usage/limits', '/api/usage/telemetry', '/api/control/ask', '/api/control/wait']) assert.equal(await send(p, {}, 'b'.repeat(48)), 401, p);
+    list = [];
+    assert.equal(await send('/api/events', { type: 'turn.start', agent: 's' }, 'b'.repeat(48)), 401);
+    assert.equal(await send('/api/events', { type: 'turn.start', agent: 's' }, 'undefined'), 401);
+  } finally {
+    await o.close();
+  }
+});
+test('answers: a session in Remote Control may be answered, a program it starts may not', { skip: process.platform === 'win32' }, async () => {
+  const d = tmp(),
+    o = createOffice({ token: 'tok' }),
+    port = await o.listen(0);
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+  // stands in for Claude Code: starts the hook through a shell, as Claude Code does
+  const claude = path.join(d, 'claude.mjs');
+  fs.writeFileSync(
+    claude,
+    `import { spawn } from 'node:child_process';
+const c = spawn('/bin/sh', ['-c', ${JSON.stringify(`"${process.execPath}" "${ANSWER}" ask --data "${d}"; exit $?`)}], { stdio: ['pipe', 'inherit', 'inherit'] });
+process.stdin.pipe(c.stdin);
+c.on('close', (x) => process.exit(x));`,
+  );
+  const s = { session_id: 's', tool_name: 'Bash', tool_input: { command: 'ls' } },
+    env = { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli', CLAUDE_CODE_ENVIRONMENT_KIND: 'bridge' };
+  try {
+    assert.deepEqual(await hookRun([claude, '--print'], s, env).done, { code: 0, out: '', err: '' });
+    assert.deepEqual(await hookRun([claude, '--sdk-url', 'x'], s, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }).done, { code: 0, out: '', err: '' });
+    const h = hookRun([claude, '--print', '--sdk-url', 'https://example.test/s'], s, env);
+    await until(() => o.control.asks.size);
+    assert.equal(o.control.answer({ id: [...o.control.asks.keys()][0], allow: true }), null);
+    assert.equal(JSON.parse((await h.done).out).hookSpecificOutput.decision.behavior, 'allow');
+  } finally {
+    await o.close();
+  }
+});
+test('two weeks: per project, one project alone, and nothing to compare with stays empty', () => {
+  const now = new Date(2026, 11, 20, 12),
+    P = (name, work) => ({ name, work, wait: 0, asks: 2, sessions: 1, tokens: null }),
+    r = {
+      since: +new Date(2026, 11, 1),
+      days: [
+        { day: '2026-12-18', work: 9, wait: 0, asks: 4, projects: [P('acme', 2 * H), P('secret-client', H)] },
+        { day: '2026-12-10', work: 9, wait: 0, asks: 2, projects: [P('acme', H)] },
+      ],
+      litellm: [{ day: '2026-12-18', project: 'acme', cost: 1.5 }],
+    };
+  assert.deepEqual(weekly(r, '', now).projects.map((p) => [p.name, p.work, p.before, p.cost, p.costBefore]), [['acme', 2 * H, H, 1.5, null], ['secret-client', H, 0, null, null]]);
+  for (const f of [weeklyText(r, 'acme', false, now), weeklyCsv(r, 'acme', now)]) assert.doesNotMatch(f, /secret-client/);
+  assert.match(weeklyText(r, 'acme', false, now), /acme: AI agents worked 2 h \(1 h before\), 2 requests, through LiteLLM about \$1\.50 \(estimate\)/);
+  assert.match(weeklyCsv(r, 'acme', now), /2026-12-07,2026-12-13,acme,60,2,\r\n$/);
+  const young = weekly({ ...r, since: +new Date(2026, 11, 12) }, '', now);
+  assert.deepEqual([young.full, young.projects[0].before], [false, null]);
 });

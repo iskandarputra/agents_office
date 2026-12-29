@@ -141,7 +141,7 @@ Those three put their own things on the desk and the monitors. Any other words s
 
 ## Work
 
-Click **Work** on the left for today, 7 days, this month or last month:
+Click **Work** on the left for today, 7 days, this month or last month. **Two weeks** compares each project's last 7 days with the 7 before:
 
 - **Worked** is the time agents worked. It isn't your own time. Two sessions side by side in one project count once.
 - **Waited** is how long sessions stood still because they needed an answer from you. Alerts help to bring it down.
@@ -154,6 +154,16 @@ Time is counted while the office program runs, and kept for 100 days on this com
 The bars in the corner show your 5-hour and weekly limits side by side for **Claude Code** and **Antigravity (`agy`)**. Click them for tokens by model and by session, for 5 hours, today or 7 days. Subscription work and API work are listed apart.
 
 Claude Code limits appear after the first answer in a session on a Claude subscription, and Antigravity limits are polled automatically via `agy usage --json` when `agy` is installed. Tokens are counted from the moment you connect. If you run [LiteLLM](https://docs.litellm.ai) for your API work, the office can show its numbers too. See [docs/USAGE.md](docs/USAGE.md).
+
+## Your phone, pull requests and other computers
+
+All three are off until you set them up. [docs/SETTINGS.md](docs/SETTINGS.md) says how, and what leaves your computer.
+
+```bash
+node bin/office.mjs phone new              # "A session needs you" on your phone, never which one
+node bin/office.mjs github owner/name      # pull requests and their checks, on a wall too
+node bin/office.mjs computers add laptop   # sessions of another computer in this office
+```
 
 ## Other AI
 

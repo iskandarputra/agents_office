@@ -22,11 +22,13 @@ export const PERIODS = [
   ['week', '7 days'],
   ['month', 'This month'],
   ['last', 'Last month'],
+  ['weeks', 'Two weeks'],
 ];
 /** First and last day of a period, as on the calendar. */
 export function range(period, now = new Date()) {
   const d = (y, m, x) => key(new Date(y, m, x)),
     [y, m, x] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  if (period === 'weeks') return [d(y, m, x - 13), d(y, m, x)];
   return period === 'today'
     ? [d(y, m, x), d(y, m, x)]
     : period === 'week'
@@ -59,6 +61,45 @@ export function sum(report, [from, to], only = '') {
   }
   return { all, projects: [...by.values()].sort((a, b) => (b.work ?? -1) - (a.work ?? -1)) };
 }
+/** The last 7 days and the 7 before, per project. A week that wasn't counted from its first day is null, not less. */
+export function weekly(report, only = '', now = new Date()) {
+  const d = (n) => key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)),
+    spans = [
+      [d(6), d(0)],
+      [d(13), d(7)],
+    ],
+    full = !report.since || key(new Date(report.since)) <= spans[1][0],
+    [a, b] = spans.map((s) => sum(report, s, only).projects),
+    paid = (n, [f, t]) => {
+      const l = (report.litellm || []).filter((x) => x.project === n && x.day >= f && x.day <= t);
+      return l.length ? l.reduce((k, x) => k + x.cost, 0) : null;
+    },
+    all = new Set([...a, ...b].map((p) => p.name));
+  for (const x of report.litellm || []) if (x.day >= spans[1][0] && (!only || x.project === only)) all.add(x.project);
+  return {
+    spans,
+    full,
+    projects: [...all]
+      .map((name) => {
+        const p = a.find((x) => x.name === name),
+          q = b.find((x) => x.name === name),
+          work = p ? p.work : 0,
+          before = full ? (q ? q.work : 0) : null;
+        return { name, work, before, asks: p ? p.asks : 0, asksBefore: full ? (q ? q.asks : 0) : null, cost: paid(name, spans[0]), costBefore: paid(name, spans[1]) };
+      })
+      .sort((x, y) => (y.work ?? -1) - (x.work ?? -1)),
+  };
+}
+const change = (a, b) => (a === null || b === null ? '–' : Math.abs(a - b) < 60e3 ? 'same' : `${time(Math.abs(a - b))} ${a > b ? 'more' : 'less'}`),
+  paidText = (p) => (p.cost === null && p.costBefore === null ? '' : `through LiteLLM about ${p.cost === null ? 'nothing' : usd(p.cost)}${p.costBefore === null ? '' : `, ${usd(p.costBefore)} the week before`}`);
+export function weeklyText(report, only, demo, now) {
+  const w = weekly(report, only, now);
+  return [
+    ...(demo ? ['Sample from the demo, all numbers are made up'] : []),
+    `${dates(w.spans[0])}, compared with the 7 days before`,
+    ...w.projects.map((p) => `${p.name}: AI agents worked ${time(p.work)}${p.before === null ? '' : ` (${time(p.before)} before)`}, ${p.asks === null ? 'requests not known' : many(p.asks, 'request')}${paidText(p) ? `, ${paidText(p)} (estimate)` : ''}`),
+  ].join('\n');
+}
 const GROUP = { plan: 'on a subscription', api: 'on an API key', unknown: 'plan not confirmed' };
 const used = (p) =>
   Object.keys(GROUP)
@@ -81,16 +122,26 @@ export function summary(report, days, only, demo) {
     ),
   ].join('\n');
 }
+const cell = (v) => {
+    if (v === null || v === undefined) return '';
+    let s = String(v);
+    if (typeof v === 'string' && /^[=+\-@\t]/.test(s)) s = `'${s}`; // a spreadsheet would run this as a formula
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  },
+  min = (ms) => (ms === null ? null : Math.round(ms / 6e3) / 10);
+/** Two lines per project, one for each week. */
+export function weeklyCsv(report, only, now) {
+  const w = weekly(report, only, now),
+    fix = (n) => (n === null ? null : +n.toFixed(4)),
+    line = (p, [f, t], ...x) => [f, t, cell(p.name), ...x.map(cell)].join(',');
+  return (
+    ['from,to,project,agents_worked_minutes,requests,litellm_cost_estimate_usd', ...w.projects.flatMap((p) => [line(p, w.spans[0], min(p.work), p.asks, fix(p.cost)), line(p, w.spans[1], min(p.before), p.asksBefore, fix(p.costBefore))])].join('\r\n') +
+    '\r\n'
+  );
+}
 /** One line per day and project, for a spreadsheet. An empty cell means not known. */
 export function csv(report, [from, to], only) {
-  const cell = (v) => {
-      if (v === null || v === undefined) return '';
-      let s = String(v);
-      if (typeof v === 'string' && /^[=+\-@\t]/.test(s)) s = `'${s}`; // a spreadsheet would run this as a formula
-      return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-    },
-    min = (ms) => (ms === null ? null : Math.round(ms / 6e3) / 10),
-    head = 'date,project,agents_worked_minutes,waited_for_you_minutes,requests,sessions,tokens_subscription,tokens_api,tokens_plan_not_confirmed,api_cost_estimate_usd';
+  const head = 'date,project,agents_worked_minutes,waited_for_you_minutes,requests,sessions,tokens_subscription,tokens_api,tokens_plan_not_confirmed,api_cost_estimate_usd';
   const rows = [...report.days]
     .reverse()
     .filter((d) => d.day >= from && d.day <= to)
@@ -125,6 +176,7 @@ function body() {
   pick.value = only;
   const { all, projects } = sum(now, days, only),
     out = [];
+  if (period === 'weeks') return weeks(out);
   if (demo) out.push(el('p', 'soft', 'This is the demo. The numbers are made up.'));
   if (!projects.length)
     out.push(el('p', 'soft', now.days.length ? 'Nothing in this period.' : 'Nothing yet. Work you start from now on is counted, as long as the office is open.'));
@@ -153,11 +205,40 @@ function body() {
     );
   }
   $('workb').replaceChildren(...out);
+  foot(!projects.length);
+}
+function foot(none) {
   for (const b of $('workper').children) b.setAttribute('aria-pressed', b.dataset.p === period);
-  $('workc').disabled = $('works').disabled = !projects.length;
+  $('workc').disabled = $('works').disabled = none;
   $('workn').textContent =
     "Worked is the agents' time, not yours. Sessions that work side by side count once. Time without news isn't counted. Costs are estimates." +
     (now.since ? ` Counted on this computer since ${nice(key(new Date(now.since)))}.` : '');
+}
+function weeks(out) {
+  const w = weekly(now, only);
+  if (demo) out.push(el('p', 'soft', 'This is the demo. The numbers are made up.'));
+  if (!w.projects.length) out.push(el('p', 'soft', 'Nothing in these two weeks.'));
+  else
+    out.push(
+      el(
+        'table',
+        'weeks',
+        el('thead', '', el('tr', '', ...['', 'Last 7 days', '7 days before', 'Change'].map((x) => el('th', '', x)))),
+        el(
+          'tbody',
+          '',
+          ...w.projects.map((p) => el('tr', '', el('th', '', p.name, el('small', '', paidText(p))), ...[time(p.work), time(p.before), change(p.work, p.before)].map((x) => el('td', '', x)))),
+        ),
+      ),
+    );
+  if (w.projects.length && !w.full) out.push(el('p', 'soft', "The week before wasn't counted from its first day, so there is nothing to compare with yet."));
+  $('workb').replaceChildren(...out);
+  foot(!w.projects.length);
+}
+/** Opens the view on a period, for the brief. */
+export function openWork(p) {
+  period = p;
+  $('workv').onclick();
 }
 export function startWork(live) {
   demo = !live;
@@ -195,7 +276,7 @@ export function startWork(live) {
   };
   $('workc').onclick = async () => {
     try {
-      await navigator.clipboard.writeText(summary(now, range(period), only, demo));
+      await navigator.clipboard.writeText(period === 'weeks' ? weeklyText(now, only, demo) : summary(now, range(period), only, demo));
       said('Copied.');
     } catch {
       said("The browser didn't allow copying. Save as CSV instead.");
@@ -204,7 +285,7 @@ export function startWork(live) {
   $('works').onclick = () => {
     const a = el('a'),
       days = range(period);
-    a.href = URL.createObjectURL(new Blob(['\ufeff', csv(now, days, only)], { type: 'text/csv' }));
+    a.href = URL.createObjectURL(new Blob(['\ufeff', period === 'weeks' ? weeklyCsv(now, only) : csv(now, days, only)], { type: 'text/csv' }));
     a.download = `${demo ? 'sample-' : ''}work${only ? `-${only.replace(/[^\p{L}\p{N}]+/gu, '-')}` : ''}-${days[0]}-to-${days[1]}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -246,5 +327,6 @@ function sample() {
       all = L.reduce((n, p) => n + p.work, 0);
     days.push({ day: key(d), work: top + (all - top) * 0.5, wait: L.reduce((n, p) => n + p.wait, 0) * 0.8, asks: L.reduce((n, p) => n + p.asks, 0), projects: L });
   }
-  return { now: Date.now(), since: null, days };
+  const litellm = days.flatMap((d) => d.projects.filter((p) => p.name === 'radio-tools').map((p) => ({ day: d.day, project: p.name, cost: p.tokens.api.cost })));
+  return { now: Date.now(), since: null, days, litellm };
 }

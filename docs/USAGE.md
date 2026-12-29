@@ -82,7 +82,7 @@ Under Usage, a limit says when it's used up at the pace of the last hour and a h
 - **Waited** runs from a question to the answer. A question that stays open overnight counts for the whole night, up to 12 hours.
 - **Silence isn't counted:** more than 10 minutes without news, or 45 during a long step, adds nothing, and what showed until then goes away again. A session that was killed, or an office that was closed, can't add hours nobody worked. A real step longer than 45 minutes is missing for the same reason.
 - **Requests** are your messages. A helper's result that starts a turn by itself isn't one.
-- Tokens stay apart by how they're paid for, as above. A cost appears only for Claude models on an API key. What goes through LiteLLM isn't in this view, because LiteLLM doesn't know your projects.
+- Tokens stay apart by how they're paid for, as above. A cost appears only for Claude models on an API key. What goes through LiteLLM shows only under **Two weeks**, on its own, for projects you gave a LiteLLM key to.
 - A dash or an empty cell means not known, such as the time for days before this view existed.
 
 To start again, close the office and delete `work.jsonl`.

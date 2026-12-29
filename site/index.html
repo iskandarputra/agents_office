@@ -84,8 +84,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 /* the list */
 #side{position:fixed;left:16px;top:16px;width:268px;max-height:calc(100% - 128px);display:flex;flex-direction:column;overflow:hidden}
-#side header,#pretend,#use,#needr,#workv,#costv,#againr{flex:none}
-#againr{margin:0 12px 8px}
+#side header,#pretend,#use,#needr,#costv,#pullv,#againr{flex:none}
+#againr{margin:0 12px 8px;grid-template-columns:repeat(3,1fr)}
 #needr{display:flex;gap:6px;margin:0 12px 8px}
 #needr:not(:has(>:not([hidden]))){display:none}
 #alert{flex:none;display:grid;place-items:center;width:44px;border-radius:14px;background:var(--well);color:var(--soft)}
@@ -93,10 +93,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #alert svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #alert[aria-pressed=true]{background:var(--solid);color:var(--onsolid)}
 body:not(.live) #alert{display:none}
-#workv,#costv{display:flex;justify-content:space-between;align-items:center;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);font-size:13px;color:var(--ink);min-height:44px}
+#costv,#pullv{display:flex;justify-content:space-between;align-items:center;margin:0 12px 8px;padding:10px 14px;border-radius:14px;background:var(--well);font-size:13px;color:var(--ink);min-height:44px}
 #costv b{font-weight:400}
-:is(#workv,#costv) span{color:var(--soft)}
-#workv:hover,#costv:hover{background:var(--press)}
+#side :is(#costv,#pullv) span{color:var(--soft)}
+#costv:hover,#pullv:hover{background:var(--press)}
 #side header{padding:18px 18px 12px}
 #side h2{margin:0;font-size:19px;line-height:1.2;font-weight:600;letter-spacing:-.015em}
 #side header p{margin:3px 0 0;font-size:13px;color:var(--soft)}
@@ -207,7 +207,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 .cset label{display:grid;gap:4px;font-size:13px;color:var(--soft)}
 .cset :is(input,select){width:100%;color:var(--ink)}
 /* hiding names while presenting, and a replay that can't be taken for now */
-.present :is(#use,#workv,#costv,#againr,#plook,#pitemr,#people){display:none!important}
+.present :is(#use,#workv,#costv,#pullv,#againr,#plook,#pitemr,#people){display:none!important}
 .replaying :is(#need,#alert,#plook,#pitemr){display:none!important}
 #replay{position:fixed;left:0;right:0;bottom:96px;margin:auto;width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;z-index:6;font-variant-numeric:tabular-nums}
 #replay b{font-weight:600;font-size:14px;white-space:nowrap}
@@ -319,11 +319,19 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 .sheet h2{margin:0}
 .sheet h3{margin:22px 0 4px;font-size:16px;letter-spacing:-.01em}
 .sheet p{margin:0 0 8px}
+#costn{margin-top:12px!important}
 .sheet :is(.soft,small){color:var(--soft);font-size:13px}
 .sheeth{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .ulim{display:grid;gap:8px;padding:10px 0}
 .ulim p{display:flex;justify-content:space-between;margin:0!important}
 .ulim .uw{grid-template-columns:76px 1fr 38px;font-size:14px}
+.plist{list-style:none;margin:0 0 10px;padding:0}
+.plist li{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.plist i{width:8px;height:8px;border-radius:50%}
+.plist :is(a,span){color:var(--ink);overflow-wrap:anywhere}
+.plist small{grid-column:2}
+#pullx{margin-top:8px}
+#briefweek{width:100%;margin-top:14px}
 .usum{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 0 12px;border-radius:16px;background:var(--well)}
 .usum div{padding:12px 16px}
 .usum div+div{border-left:1px solid var(--line)}
@@ -333,6 +341,8 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 .sheet caption{text-align:left;color:var(--soft);font-size:13px;padding:6px 0 2px}
 .sheet thead th{font-weight:400;font-size:12px;color:var(--soft);text-align:right}
 .sheet td{text-align:right;width:74px;font-variant-numeric:tabular-nums}
+.sheet .weeks td{width:92px}
+@media(min-width:760px){.sheet .weeks td{white-space:nowrap}.sheet .weeks td:last-child{width:128px}}
 .sheet tbody th{text-align:left;font-weight:500;overflow-wrap:anywhere}
 .sheet tbody th small{margin-left:7px;font-weight:400}
 .sheet tbody tr>*{padding:7px 0;border-top:1px solid var(--line)}
@@ -450,9 +460,9 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <header><h2>Agent office</h2><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <button id="use" type="button">Usage</button>
-  <button id="workv" type="button">Work<span>Time per project</span></button>
   <button id="costv" type="button" hidden>API costs<span></span></button>
-  <div id="againr" class="acts islive"><button id="briefb" type="button">Brief</button><button id="replayb" type="button">Replay</button></div>
+  <button id="pullv" type="button" hidden>Pull requests<span></span></button>
+  <div id="againr" class="acts"><button id="workv" type="button" title="Time per project">Work</button><button id="briefb" type="button">Brief</button><button id="replayb" type="button">Replay</button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><p id="hook">Not connected yet? In the office folder, run <code>node bin/office.mjs connect</code></p><a href="?demo">See the demo</a></div>
   <div id="lists"><ul id="list"></ul>
@@ -477,6 +487,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <button id="briefx" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
   <div id="brieff" aria-hidden="true"></div><h2 id="brieft"></h2><p id="briefs"></p>
   <h3 id="briefw"></h3><ul id="briefl"></ul>
+  <button id="briefweek" class="btn" type="button">This week by project</button>
 </section>
 <section id="fun" class="card" hidden aria-labelledby="funt">
   <button id="funx" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
@@ -535,7 +546,13 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
     <p class="soft">You're told at 50, 80 and 100%, after the check that finds it. A budget here stops nothing. LiteLLM has its own limits for that.</p>
     <div class="row"><button id="costx" type="button">Close</button><button id="costsave" class="btn" type="submit">Save budget</button><button id="costgo" class="btn" type="button">Refresh now</button><span id="costsaid" class="soft" role="status"></span></div>
   </form>
-  <p id="costn" class="soft" style="margin-top:12px"></p>
+  <p id="costn" class="soft"></p>
+</dialog>
+<dialog id="pulls" class="sheet" aria-labelledby="pullt">
+  <h2 id="pullt">Pull requests</h2>
+  <div id="pullb"></div>
+  <p class="soft">Read from GitHub every 5 minutes while this page is open. The office changes nothing there.</p>
+  <button id="pullx" class="btn main" type="button">Close</button>
 </dialog>
 <dialog id="yours" class="sheet" aria-labelledby="yourst">
   <h2 id="yourst">Make it yours</h2>
@@ -545,8 +562,8 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   <label class="opt"><input type="checkbox" id="ypresent">Presenting<small>Hides project names, files and messages everywhere on this page, for a shared screen</small></label>
   <label class="opt islive"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label>
   <h3>Walls</h3>
-  <label class="pick">Big board<select id="yboard"><option value="usual">Sessions</option><option value="costs">API costs</option></select></label>
-  <label class="pick">Meeting room screen<select id="ymeet"><option value="usual">Activity and limits</option><option value="costs">API costs</option></select></label>
+  <label class="pick">Big board<select id="yboard"><option value="usual">Sessions</option><option value="costs">API costs</option><option value="pulls">Pull requests</option></select></label>
+  <label class="pick">Meeting room screen<select id="ymeet"><option value="usual">Activity and limits</option><option value="costs">API costs</option><option value="pulls">Pull requests</option></select></label>
   <p class="soft">Your own pictures for the three frames by the sofas. They stay in this browser.</p>
   <div id="yart"><button type="button" data-i="0"></button><button type="button" data-i="1"></button><button type="button" data-i="2"></button></div>
   <input id="yfile" type="file" accept="image/*" hidden>
@@ -556,9 +573,11 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
     <label class="opt"><input type="checkbox" name="need">A session needs you</label>
     <label class="opt"><input type="checkbox" name="long">It has waited long<small>A second alert that stays until you see it</small></label>
     <label class="pick">Long means<select id="ylongMin"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select></label>
+    <label class="opt"><input type="checkbox" name="stuck">A session may be stuck<small>The same kind of step fails four times in a row, or there is no news for a long time</small></label>
     <label class="opt"><input type="checkbox" name="done">A session is finished or stopped by an error</label>
-    <label class="opt"><input type="checkbox" name="money">API costs pass a budget, or are unusual</label>
+    <label class="opt"><input type="checkbox" name="money">API costs pass a budget, are on the way there, or are unusual</label>
     <label class="opt"><input type="checkbox" name="limit">A plan limit is about to run out</label>
+    <label class="opt"><input type="checkbox" name="checks">Checks fail on a pull request</label>
     <label class="opt"><input type="checkbox" name="quiet">Quiet hours<small>No alerts at all. The tab's title still counts who needs you</small></label>
     <div class="cset"><label>From<select id="yfrom"></select></label><label>To<select id="yto"></select></label></div>
   </div>
