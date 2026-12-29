@@ -324,7 +324,8 @@ export const current = (dir, t = 'claude') => {
   if (t === 'opencode') return ownText(dir, t).includes(JSON.stringify(pathToFileURL(PLUGIN).href));
   const s = read(file(dir, t)),
     all = JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] : s.hooks || '');
-  return all.includes(JSON.stringify(q(HOOK)).slice(1, -1)) && all.includes(JSON.stringify(q(node)).slice(1, -1));
+  // Gemini CLI uses PowerShell on Windows, which quotes differently
+  return [HOOK, node].every((x) => [q, ps].some((quote) => all.includes(JSON.stringify(quote(x)).slice(1, -1))));
 };
 export function connect(dir, o = {}) {
   const f = file(dir, o.tool),

@@ -14,6 +14,7 @@ import { TOOLS, connected, defaultDir } from './connect.mjs';
 import { linked } from './setup.mjs';
 export const LIMIT = { open: 12, keep: 400e3, write: 2e5 };
 const WIN = process.platform === 'win32',
+  MAC = process.platform === 'darwin',
   require = createRequire(import.meta.url),
   num = (v, d, lo, hi) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d),
   sh = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -45,7 +46,7 @@ export const missing = () =>
 export function surroundings(id, env = process.env) {
   const e = { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', AGENT_OFFICE_TERMINAL: id };
   for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|SSE_PORT|CHILD_SESSION)|APPDIR|APPIMAGE|ARGV0|OWD|TERM_PROGRAM.*)$/.test(k)) delete e[k];
-  if (!WIN && !/UTF-?8/i.test(e.LC_ALL || e.LC_CTYPE || e.LANG || '')) e.LC_CTYPE = process.platform === 'darwin' ? 'UTF-8' : 'C.UTF-8'; // an app opened from a menu may have none
+  if (!WIN && !/UTF-?8/i.test(e.LC_ALL || e.LC_CTYPE || e.LANG || '')) e.LC_CTYPE = MAC ? 'UTF-8' : 'C.UTF-8'; // an app opened from a menu may have none
   return e;
 }
 export const home = (p) => {
@@ -92,14 +93,19 @@ function start({ id, bin, cwd, cols, rows, data, exit }) {
   // the first thing it says is which terminal it got and which process runs in it, needed for its size and for closing it
   const run = bin ? `${sh(usual())} -lic ${sh(`exec ${bin}`)}` : `${sh(shell())} -l`,
     inner = `printf '\\033]777;%s;%s\\007' "$(tty)" "$$"; stty rows ${rows} cols ${cols}; exec ${run}`,
-    args = process.platform === 'darwin' ? ['-q', '/dev/null', '/bin/sh', '-c', inner] : ['-qfec', inner, '/dev/null'],
-    p = spawn('script', args, { cwd, env: { ...env, SHELL: '/bin/sh' }, stdio: ['pipe', 'pipe', 'ignore'] });
+    // Node's pipes are sockets, and "script" on macOS stops at once when it reads from one. cat in between makes it a real pipe.
+    // When script is over, the whole group goes, or cat would wait for one more key
+    p = MAC
+      ? spawn('/bin/sh', ['-c', 'cat | { script -q /dev/null /bin/sh -c "$1"; echo $? >&3; kill 0; }', 'office', inner], { cwd, env: { ...env, SHELL: '/bin/sh' }, stdio: ['pipe', 'pipe', 'ignore', 'pipe'], detached: true })
+      : spawn('script', ['-qfec', inner, '/dev/null'], { cwd, env: { ...env, SHELL: '/bin/sh' }, stdio: ['pipe', 'pipe', 'ignore'] });
   let tty = '',
     pid = 0,
     head = Buffer.alloc(0),
     want = null,
+    said = '',
     over = false;
-  const size = (c, r) => (tty ? execFile('stty', [process.platform === 'darwin' ? '-f' : '-F', tty, 'rows', String(r), 'cols', String(c)], () => {}) : (want = [c, r])),
+  p.stdio[3]?.on('data', (d) => (said += d));
+  const size = (c, r) => (tty ? execFile('stty', [MAC ? '-f' : '-F', tty, 'rows', String(r), 'cols', String(c)], () => {}) : (want = [c, r])),
     end = (code) => {
       if (over) return;
       over = true;
@@ -122,7 +128,7 @@ function start({ id, bin, cwd, cols, rows, data, exit }) {
   });
   p.stdin.on('error', () => {});
   p.on('error', () => end(-1));
-  p.on('close', (code) => end(code ?? 0));
+  p.on('close', (code) => end(said ? Number(said) || 0 : code ?? 0));
   const signal = (n, s) => {
     try {
       process.kill(n, s);
@@ -130,6 +136,7 @@ function start({ id, bin, cwd, cols, rows, data, exit }) {
       // it's gone
     }
   };
+  const stop = () => (MAC ? signal(-p.pid, 'SIGKILL') : p.kill('SIGKILL'));
   return {
     write: (d) => p.stdin.write(d),
     size,
@@ -137,8 +144,8 @@ function start({ id, bin, cwd, cols, rows, data, exit }) {
     // what a closed terminal window does: everything in it is told to hang up, and the terminal itself goes
     kill: (now) => {
       if (pid) signal(pid, 'SIGHUP');
-      if (now) return p.kill('SIGKILL');
-      setTimeout(() => p.kill('SIGKILL'), 700).unref();
+      if (now) return stop();
+      setTimeout(stop, 700).unref();
     },
   };
 }
