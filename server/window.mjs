@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { dataDir } from './paths.mjs';
 const onPath = (names, env, exists) =>
-  names.flatMap((n) => (env.PATH || '').split(path.delimiter).map((d) => d && path.join(d, n))).find((f) => f && exists(f));
+  names.flatMap((n) => (env.PATH || '').split(':').map((d) => d && path.posix.join(d, n))).find((f) => f && exists(f));
 const usual = (url, platform) =>
   platform === 'darwin' ? { cmd: '/usr/bin/open', args: [url], own: false } : platform === 'win32' ? { cmd: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url], own: false } : { cmd: 'xdg-open', args: [url], own: false };
 /** The command that opens an address, and whether it gives the office its own window. */
