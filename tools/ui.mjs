@@ -415,7 +415,8 @@ await part('demo', { test }, async (p) => {
       });
       await check('setup: a newer version is offered, with the right file, and can wait', async () => {
         await p.click('#about');
-        assert.match(await text(p, '#updbox'), /1\.0\.0/); // it may have looked by itself already
+        assert.match(await text(p, '#infoh'), /Version 1\.0\.0.*Iskandar Putra/s);
+        await shot(p, 'about');
         await p.click('#updk');
         await p.waitForFunction(() => document.getElementById('updt').textContent === 'Version 9.1.0 is here');
         assert.match(await p.getAttribute('#updg', 'href'), /download\/v9\.1\.0\/agent-office-9\.1\.0-(amd|arm)64\.deb$/);
@@ -441,6 +442,26 @@ await part('demo', { test }, async (p) => {
         await p.click('#stools [aria-label="Connect Claude Code, work"]');
         await said(p, 'Connected. Start Claude Code');
         assert.match(fs.readFileSync(path.join(at, 'settings.json'), 'utf8'), /--account \\"work\\"/);
+        // New task has a button for each, and starts the one you click
+        const was = [office.terminals.tools, office.terminals.open];
+        let got = null;
+        office.terminals.tools = () => [{ id: 'claude', name: 'Claude Code', connected: true, accounts: [{ dir: '~/claude', name: 'main', connected: true }, { dir: '~/.claude-work', name: 'work', connected: true }] }];
+        office.terminals.open = (x) => ((got = x), { error: 'Not in this check.' });
+        try {
+          await p.click('#setupx');
+          await p.click('#termb');
+          await p.waitForSelector('#termt button');
+          assert.deepEqual(await p.locator('#termt b').allTextContents(), ['Claude Code, main', 'Claude Code, work', 'Just a terminal']);
+          await p.waitForFunction(() => document.getElementById('termpath').textContent);
+          await shot(p, 'terminal-accounts');
+          await p.click('#termt button:nth-child(2)');
+          await p.waitForFunction(() => /Not in this check/.test(document.getElementById('termsaid').textContent));
+          assert.deepEqual([got.tool, got.account], ['claude', '~/.claude-work']);
+        } finally {
+          [office.terminals.tools, office.terminals.open] = was;
+        }
+        await p.click('#termx');
+        await p.evaluate(() => window.office.setup.show());
         await p.click('#stools [aria-label="Disconnect Claude Code, work"]');
         await said(p, 'Claude Code, work is disconnected');
         assert.match(settings(), /office-hook/, 'the other account stays connected');

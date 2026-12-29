@@ -31,10 +31,10 @@ Don't send agent hours as if you had worked them. The API cost is an estimate fr
 **The problem:** you switch between terminals to see who is done.
 
 1. Put the office on a second screen, or leave it in a tab with alerts on.
-2. Someone waves: go to that session and answer, or [answer on the page](../README.md#answer-from-the-page) if you switched that on. Someone's tag says finished: give them the next thing.
+2. Someone waves: go to that session and answer, or [answer on the page](GUIDE.md#answer-from-the-page) if you switched that on. Someone's tag says finished: give them the next thing.
 3. Look at **Waited** under **Work** after a week. If it's high, sessions often ask for things you always allow. Claude Code's own permission settings are the place to change that.
 4. Check the limits in the corner before you start something long.
-5. Several things in one project: give each task [a copy of its own](../README.md#work-from-the-office), and bring in the ones you like. Put the rest on the board and let them run one after another.
+5. Several things in one project: give each task [a copy of its own](GUIDE.md#work-from-the-office), and bring in the ones you like. Put the rest on the board and let them run one after another.
 
 ## More than one account or tool
 

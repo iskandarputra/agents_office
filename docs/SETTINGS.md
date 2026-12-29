@@ -30,7 +30,7 @@ Other accounts of Claude Code and Codex are found by their folder's name, such a
 
 ## Terminal
 
-Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the README, under Terminal.
+Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the [guide](GUIDE.md#terminal).
 
 ## New versions
 

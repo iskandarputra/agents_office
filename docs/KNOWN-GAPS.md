@@ -45,6 +45,7 @@
 - The graphics card's load shows for AMD on Linux, NVIDIA on Linux and Windows, and Macs. Others leave it out. NVIDIA and Mac were only tried with made-up answers.
 - LiteLLM can't be set up in the app: it needs `LITELLM_BASE_URL` and `LITELLM_API_KEY` in the environment the office starts from.
 - On macOS, moving the app to the bin leaves its entries in the tools' settings. Click **Disconnect** first. The Windows and `.deb` versions take them out themselves.
+- The window is one of your own Chrome's, without tabs and address bar. On Linux the dock shows it as the office only with Chrome and its first profile; with another browser or profile it has that browser's icon. On Windows and macOS it has the browser's icon.
 - Without Chrome, Edge or Brave the office opens as a normal browser tab, and **Quit the office** can't close that tab.
 - The build tries each app on GitHub's computers, without a graphics card and without a person. Nobody has clicked through the Windows and macOS installers yet.
 

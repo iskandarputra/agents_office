@@ -29,8 +29,9 @@ export function startUpdates(page) {
     $('upd').hidden = !n || later() === n.version || !page.live();
     $('updbox').hidden = !now?.version;
     if (!now?.version) return;
+    $('infov').textContent = `Version ${now.version}`;
     if (n) $('updv').textContent = n.version;
-    $('updt').textContent = n ? `Version ${n.version} is here` : `Version ${now.version}`;
+    $('updt').textContent = n ? `Version ${n.version} is here` : 'New versions';
     $('updn').textContent = n
       ? `You have ${now.version}.`
       : now.error
@@ -56,8 +57,9 @@ export function startUpdates(page) {
     $('updo').checked = now.on;
     $('updo').disabled = $('updk').disabled = !page.key();
   }
-  async function load() {
-    if (!page.live()) return;
+  /** asked: you opened About, which shows the version in the demo too. */
+  async function load(asked) {
+    if (!page.live() && !asked) return;
     try {
       const r = await fetch('api/update', { cache: 'no-store' });
       if (r.ok) now = await r.json();
@@ -91,9 +93,9 @@ export function startUpdates(page) {
     await send('update-check', {});
   };
   $('updo').onchange = (e) => send('updates', { on: e.target.checked });
-  $('about').addEventListener('click', load);
-  setInterval(load, 5 * 60e3);
-  setTimeout(load, 25e3); // the server's first look comes after 20 seconds
+  $('about').addEventListener('click', () => load(true));
+  setInterval(() => load(), 5 * 60e3);
+  setTimeout(() => load(), 25e3); // the server's first look comes after 20 seconds
   load();
   page.opening().then(draw);
   return { load };

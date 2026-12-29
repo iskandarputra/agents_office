@@ -98,6 +98,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 ## More
 
+- `README.md` is the short front page: keep it that way. What a feature does goes into `docs/GUIDE.md`
 - `docs/USE-CASES.md`: who it's for and how they use it. Check a new feature against it
 - `docs/ARCHITECTURE.md`: how the parts fit together
 - `docs/OFF-DUTY.md`: what people do when no session needs them, and how to add to it (skill: `off-duty`)

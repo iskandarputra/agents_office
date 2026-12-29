@@ -67,7 +67,8 @@ Exec=${exec}
 Icon=agent-office
 Terminal=false
 Categories=Development;
-`;
+StartupWMClass=chrome-127.0.0.1__-Default
+`; // the last line is what Chrome calls the office's window, so the dock shows it as the office and not as Chrome
 const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
 if (kind === 'deb') {
   const at = path.join(stage, 'opt', 'agent-office');

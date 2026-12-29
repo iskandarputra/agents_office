@@ -358,6 +358,11 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 #info :is(p,ul){margin:0 0 8px}
 #info ul{padding-left:18px}
 #info li{margin:5px 0}
+#infoh{display:flex;align-items:center;gap:14px;margin:0 0 16px}
+#infoh svg{flex:none;width:52px;height:52px}
+#infoh b{font-size:18px;font-weight:600}
+#infov{margin-left:8px;color:var(--soft)}
+#infoh small{display:block;margin-top:2px;font-size:13.5px;color:var(--soft)}
 #info summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--soft)}
 #info details p{font-size:13px}
 #info a{color:inherit}
@@ -1237,6 +1242,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <dialog id="info" class="win set" aria-labelledby="infot">
   <header class="wh"><h2 id="infot">About</h2><button id="infox" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
+  <div id="infoh"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#173c3a"/><circle cx="8" cy="8" r="3.4" fill="#f09a2e"/></svg><div><b>Agent office</b><span id="infov"></span><small>Made by <a href="https://github.com/iskandarputra" target="_blank" rel="noopener">Iskandar Putra</a>. <a href="https://github.com/iskandarputra/agents_office" target="_blank" rel="noopener">Project page</a></small></div></div>
   <div id="updbox" class="box islive" hidden>
     <div class="opt" id="updtop"><b id="updt"></b><small id="updn" role="status"></small><button id="updk" type="button">Check now</button></div>
     <div id="updnew" hidden><ul id="updl"></ul>
