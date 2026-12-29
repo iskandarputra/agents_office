@@ -51,7 +51,7 @@ function picture(n) {
     },
     in_ = (x, y, a, b, r) => (x - a) ** 2 + (y - b) ** 2 <= r * r,
     ring = (x, y, a) => in_(x, y, a, 0.5, 0.2) && !in_(x, y, a, 0.5, 0.098),
-    letter = (x, y) => ring(x, y, 0.33) || (x > 0.44 && x < 0.54 && y > 0.3 && y < 0.7);
+    letter = (x, y) => ring(x, y, 0.31) || (x > 0.408 && x < 0.51 && y > 0.3 && y < 0.7);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       let r = 0, g = 0, b = 0, a = 0;
@@ -59,8 +59,7 @@ function picture(n) {
         const x = (i + ((s % S) + 0.5) / S) / n,
           y = (j + (Math.floor(s / S) + 0.5) / S) / n;
         if (!round(x, y, 0.24)) continue;
-        const a_ = letter(x, y),
-            c = ring(x, y, 0.67) ? (need ? (a_ ? [196, 97, 26] : [255, 160, 40]) : a_ ? [84, 92, 96] : [138, 148, 152]) : a_ ? [244, 246, 246] : BACK;
+        const c = ring(x, y, 0.69) ? (need ? [255, 160, 40] : [138, 148, 152]) : letter(x, y) && !in_(x, y, 0.69, 0.5, 0.23) ? [244, 246, 246] : BACK;
         (r += c[0]), (g += c[1]), (b += c[2]), a++;
       }
       if (a) px.set([Math.round((a / S / S) * 255), Math.round(r / a), Math.round(g / a), Math.round(b / a)], (j * n + i) * 4);
