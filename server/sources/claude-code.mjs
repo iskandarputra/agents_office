@@ -17,7 +17,7 @@ export function program(cmd) {
   let s = cmd.trim();
   for (let i = 0; i < 6; i++) {
     const n = s.replace(
-      /^(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+|(?:sudo|env|time|nohup|exec|command)\s+|\(\s*)/,
+      /^(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;|\n)\s*|export\s+\w+=(?:"[^"]*"|'[^']*'|[^\s;&]*)\s*(?:&&|;|\n)\s*|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+|(?:sudo|env|time|nohup|exec|command)\s+|\(\s*)/,
       '',
     );
     if (n === s) break;
@@ -79,7 +79,7 @@ export function describe(tool, input = {}) {
 
 export function fromHook(
   h,
-  { account = 'default', now = Date.now(), detail = false, source = 'claude-code', provider, billing, via, tell = describe } = {},
+  { account = 'default', now = Date.now(), detail = false, source = 'claude-code', project, provider, billing, via, tell = describe } = {},
 ) {
   if (!h || typeof h !== 'object' || !h.session_id) return [];
   const session = String(h.session_id),
@@ -91,7 +91,7 @@ export function fromHook(
     account,
     ts: now,
     agent: me,
-    project: base(h.cwd) || undefined,
+    project: base(project || h.cwd) || undefined,
     model: typeof h.model === 'string' ? h.model : undefined,
     provider: provider || maker(h.model),
   };

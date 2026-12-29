@@ -7,6 +7,7 @@ export const RULES = {
   forgetQuiet: 60 * MIN,
   forgetHelper: 20 * MIN,
   log: 24,
+  stuck: 4, // the same step failed this often in a row
   max: 200,
 };
 
@@ -22,7 +23,7 @@ export class State {
 
   name(e) {
     // sessions are named after their folder; a second one in the same folder gets a number
-    const base = (e.name || e.project || 'Session').slice(0, 40);
+    const base = (e.name || e.project || 'Session').slice(0, 40) + (e.computer && !e.parent ? ` on ${e.computer}` : '');
     if (e.parent) return base;
     const used = new Set([...this.agents.values()].filter((a) => !a.parent).map((a) => a.name));
     let n = base,
@@ -37,6 +38,7 @@ export class State {
       parent: e.parent || null,
       source: e.source,
       account: e.account || 'default',
+      computer: e.computer || '', // another computer of yours, see "computers"
       project: e.project || this.agents.get(e.parent)?.project || '',
       name: this.name(e),
       role: (e.role !== 'auto' && e.role) || (e.parent ? 'Helper' : 'Session'),
@@ -57,6 +59,7 @@ export class State {
       turns: 0,
       tools: 0,
       errors: 0,
+      fails: null, // { text, n }: a step that keeps failing
       tasks: 0,
       done: 0,
       log: [],
@@ -92,6 +95,7 @@ export class State {
     if (e.provider) a.provider = e.provider;
     if (e.job) a.job = e.job === 'none' ? '' : e.job;
     if (e.project && !a.parent && !a.project) a.project = e.project;
+    if (['turn.start', 'turn.end', 'turn.stopped', 'turn.failed'].includes(e.type)) a.fails = null;
     if (e.name && !a.parent && e.type === 'agent.arrive' && !a.name.startsWith(e.name)) a.name = this.name(e);
     const late = e.ts < a.ts - 250;
     a.ts = Math.max(a.ts, e.ts);
@@ -156,7 +160,10 @@ export class State {
         break;
       case 'tool.end':
       case 'tool.error': {
-        const k = e.call || e.tool || 'tool';
+        const k = e.call || e.tool || 'tool',
+          step = a.run.get(k)?.text;
+        if (step && e.type === 'tool.error') a.fails = { text: step, n: a.fails?.text === step ? a.fails.n + 1 : 1 };
+        else if (step && a.fails?.text === step) a.fails = null;
         if (!a.run.delete(k) && e.call) {
           (a.ended ??= new Set()).add(k);
           if (a.ended.size > 40) a.ended.clear();
@@ -296,8 +303,8 @@ export class State {
     return { ...this.view0(a), helpers };
   }
   view0(a) {
-    const { run, ended, need, failed, stopped, tidy, quiet, turn, ask, ...v } = a;
-    return { ...v, need: need ? need.text : null, running: run.size, ask: ask || '' };
+    const { run, ended, need, failed, stopped, tidy, quiet, turn, ask, fails, ...v } = a;
+    return { ...v, stuck: a.quiet ? 'quiet' : fails?.n >= this.r.stuck && !need ? 'failing' : '', need: need ? need.text : null, running: run.size, ask: ask || '' };
   }
   snapshot() {
     return [...this.agents.values()].sort((a, b) => a.order - b.order).map((a) => this.view(a));

@@ -12,7 +12,10 @@
 - **Walking on a real graphics card.** Movement and camera were checked in pictures and with simulated time, not by feel.
 - **DeepSeek itself.** The settings come from its documentation, and the example ran against a stand-in server.
 - **Plan limits from a real subscription.** The status line ran in the real Claude Code, but the limits themselves came from the example in its documentation, because they need a subscription login. The token counts were compared with the real tool: 10 requests made, 10 counted, 2 of them for a helper.
-- **LiteLLM with its database.** LiteLLM 1.115.1 was run for real without a database, for the error messages, and its own access check confirmed the limited key. The usage reply was made with LiteLLM's own code, not by a running database.
+- **API costs over days.** LiteLLM 1.115.1 ran for real with a database and invented answers: totals, keys and one block matched its own records exactly. Several days in a row weren't tried.
+- **Answering in Remote Control with the real Claude app.** Claude Code 2.1.358 was run for real in the same mode, with a stand-in model and a small program in the app's place. The question showed in both places, the first answer counted, and a message woke the session.
+- **Another computer over a real network.** The keys and the sessions were tested on one computer, without the SSH tunnel.
+- **A message on a real phone.** It was sent to a stand-in for ntfy.
 - **Codex limits on a signed-in account.** Codex 0.180.0 answered that no one was signed in. The numbers follow the format that Codex describes itself.
 - **Windows and macOS.** The server and hook have nothing specific to Linux, but they only ran there. On Windows, file permissions don't protect the token.
 - **Safari and Firefox.** Only Chromium was used.
@@ -28,8 +31,14 @@
 
 ## Limits
 
-- Alerts need an open tab. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.
-- Work is counted only while the office program runs, on this computer, for one person. There's no team view.
+- Alerts in the browser need an open tab. Messages to your phone don't. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.
+- Costs are collected only while the office program runs. LiteLLM's daily totals fill the days in between, but not the hours.
+- A replay shows at most about 120 moments, so something very short can be missing. In the demo, the replay and the brief are made up.
+- Presenting hides what comes from sessions. It can't hide an office name or pictures you added yourself.
+- Claude Code sessions started through Remote Control on this computer show up like any other, because they run the same hooks. With `connect --control` you can answer them on the page too, on Linux and macOS. On Windows the office can't tell them from a program, so it leaves them alone. Sessions that run in the cloud are not seen, since no hook runs here.
+- "May be stuck" goes by the kind of step, such as running npm, because the office doesn't see the whole command. Four failing test runs with edits in between look the same.
+- Pull requests come from GitHub only.
+- Work is counted only while the office program runs, for one person. There's no team view.
 - Work with real sessions over days wasn't tested. The counting was checked with made-up events and a restart.
 - The browser's own alert window wasn't seen: the test replaces it with a stand-in.
 - LiteLLM calls the usage address a beta that will change. If it does, `fromLiteLLM()` is the place to adapt.

@@ -1,5 +1,8 @@
 // Live pictures: monitors, the task board, the meeting display, the whiteboard and the prints.
 import { nearest, tokensOf, short } from './usage.js';
+import { drawCosts } from './costs.js';
+import { drawPulls } from './pulls.js';
+const WALL = { costs: drawCosts, pulls: drawPulls };
 import * as THREE from 'three';
 import { patch, cube6 } from './core.js';
 import { STATE } from './sim.js';
@@ -721,6 +724,7 @@ export class Screens {
     this.n = 0;
     const L = room.layout;
     this.tiles = [];
+    this.walls = { board: 'usual', meet: 'usual' }; // what you chose under Yours
     const cv = (this.cv = document.createElement('canvas'));
     cv.width = TW * 4;
     cv.height = TH * 4;
@@ -848,6 +852,7 @@ export class Screens {
     };
     this.sketch(this.white.c);
     print(this.white.m, this.white.t, 0.25);
+    this.prints = [];
     L.art.forEach((a, i) => {
       const q = document.createElement('canvas');
       q.width = 520;
@@ -861,6 +866,7 @@ export class Screens {
       m.rotation.y = Math.PI / 2;
       scene.add(m);
       print(m, t, 0.6);
+      this.prints.push({ c: q.getContext('2d'), t, own: null });
     });
     // clock hands
     const h = new THREE.MeshBasicMaterial({ color: 0x15181a }),
@@ -1031,7 +1037,7 @@ export class Screens {
       .join('   ·   ');
     mono(c, 15);
     c.fillStyle = '#89a9a8';
-    c.fillText(fit(c, evs ? `LIVE FEED  |  ${evs}` : 'LIVE FEED  |  Standing by for sessions', W - 88), 44, H - 17);
+    c.fillText(fit(c, sim.replay ? `REPLAY, NOT LIVE  |  ${evs}` : evs ? `LIVE FEED  |  ${evs}` : 'LIVE FEED  |  Standing by for sessions', W - 88), 44, H - 17);
     this.board.t.needsUpdate = true;
   }
   liveMeet(sim) {
@@ -1104,6 +1110,11 @@ export class Screens {
     this.meet.t.needsUpdate = true;
   }
   drawBoard(sim) {
+    if (WALL[this.walls.board]) {
+      WALL[this.walls.board](this.board.c, 1420, 800, this.theme || 'hq');
+      this.board.t.needsUpdate = true;
+      return;
+    }
     if (this.live) return this.liveBoard(sim);
     const c = this.board.c,
       W = 1420,
@@ -1183,6 +1194,11 @@ export class Screens {
     this.board.t.needsUpdate = true;
   }
   drawMeet(sim) {
+    if (WALL[this.walls.meet] && !sim.fun?.film) {
+      WALL[this.walls.meet](this.meet.c, 1280, 720, this.theme || 'hq');
+      this.meet.t.needsUpdate = true;
+      return;
+    }
     if (this.live) return this.liveMeet(sim);
     const c = this.meet.c,
       t = this.t,
@@ -1397,6 +1413,26 @@ export class Screens {
     c.fillStyle = 'rgba(60,70,80,.05)';
     c.fillRect(150, 420, 220, 90);
     note(110, 430, 4, '#1c7a4a');
+  }
+  /** Your own pictures on the wall. list: one address or null for each frame. */
+  hang(list) {
+    this.prints.forEach((p, i) => {
+      const u = list[i] || null;
+      if (p.own === u) return;
+      p.own = u;
+      if (!u) {
+        this.art(p.c, i);
+        p.t.needsUpdate = true;
+        return;
+      }
+      const im = new Image();
+      im.onload = () => {
+        if (p.own !== u) return;
+        p.c.drawImage(im, 0, 0, 520, 720);
+        p.t.needsUpdate = true;
+      };
+      im.src = u;
+    });
   }
   art(c, i) {
     c.fillStyle = '#ece8df';

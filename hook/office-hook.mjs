@@ -10,6 +10,7 @@ import { fromCodex } from '../server/sources/codex.mjs';
 import { fromAgy } from '../server/sources/antigravity.mjs';
 import { dataDir, accountOf } from '../server/paths.mjs';
 import { hostOf } from '../server/usage.mjs';
+import { projectOf } from '../server/project.mjs';
 import { folders, roleOf, NONE } from '../server/roles.mjs';
 const now = Date.now(),
   done = () => process.exit(0);
@@ -40,6 +41,7 @@ process.stdin.on('end', () => {
   const list = (codex ? fromCodex : agy ? fromAgy : fromHook)(said, {
     account,
     now,
+    project: projectOf(claude ? process.env.CLAUDE_PROJECT_DIR : '', said.cwd),
     detail: process.argv.includes('--detail'),
     provider: !claude ? undefined : service(process.env.ANTHROPIC_BASE_URL),
     billing: !claude ? undefined : paidPerToken(process.env),

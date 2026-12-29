@@ -32,6 +32,7 @@ export class Work {
     this.r = { ...RULES, ...rules };
     this.spans = []; // { p: project, s: session, a: agent, k: 'work' or 'wait', f: from, t: to }
     this.asks = new Map(); // `session time` -> { p, s, q: time }
+    this.ends = new Map(); // `session time` -> { p, s, e: time, x: 'done' or 'failed' }
     this.at = new Map(); // what each agent was doing at its last event
     this.open = new Map(); // spans that may still grow
     this.done = new Map(); // what is saved already, so that reading the activity log again after a restart adds nothing twice
@@ -44,6 +45,7 @@ export class Work {
         const j = JSON.parse(l);
         if (typeof j.p !== 'string' || typeof j.s !== 'string') continue;
         if (Number.isFinite(j.q) && j.q > old) this.asks.set(`${j.s} ${j.q}`, j);
+        else if (Number.isFinite(j.e) && j.e > old) this.ends.set(`${j.s} ${j.e}`, j);
         else if (KIND[j.k === 'wait' ? 'need' : j.k] && j.t > j.f && j.t > old) {
           this.spans.push(j);
           this.done.set(j.a, Math.max(this.done.get(j.a) || 0, j.t));
@@ -53,7 +55,7 @@ export class Work {
       }
     }
     const t = `${this.file}.tmp`;
-    fs.writeFileSync(t, [...this.asks.values(), ...this.spans].map((x) => JSON.stringify(x) + '\n').join(''), { mode: 0o600 });
+    fs.writeFileSync(t, [...this.asks.values(), ...this.ends.values(), ...this.spans].map((x) => JSON.stringify(x) + '\n').join(''), { mode: 0o600 });
     fs.renameSync(t, this.file);
   }
   write(x) {
@@ -91,6 +93,24 @@ export class Work {
       this.asks.set(`${q.s} ${q.q}`, q);
       this.write(q);
     }
+    const x = { 'turn.end': 'done', 'turn.failed': 'failed' }[e.type];
+    if (x && a && !a.parent && !this.ends.has(`${a.id} ${e.ts}`)) {
+      const n = { p: a.project || a.name, s: a.id, e: e.ts, x };
+      this.ends.set(`${n.s} ${n.e}`, n);
+      this.write(n);
+    }
+  }
+  /** The longest time one agent waited for you on a day, from when it asked. */
+  longestWait(day) {
+    const last = new Map();
+    let most = 0;
+    for (const x of [...this.spans].filter((x) => x.k === 'wait').sort((a, b) => a.f - b.f)) {
+      const o = last.get(x.a),
+        f = o && x.f - o.t < 1000 ? o.f : x.f; // long waits are saved in pieces
+      last.set(x.a, { f, t: x.t });
+      if (dayOf(x.f) === day || dayOf(x.t) === day) most = Math.max(most, x.t - f);
+    }
+    return most;
   }
   add(was, to) {
     const from = Math.max(was.ts, this.done.get(was.id) || 0);
@@ -119,6 +139,7 @@ export class Work {
     const old = now - KEEP,
       days = new Map();
     this.spans = this.spans.filter((x) => x.t > old);
+    for (const [k, x] of this.ends) if (x.e <= old) this.ends.delete(k);
     const day = (k) => days.get(k) || days.set(k, { work: [], wait: [], asks: 0, projects: new Map() }).get(k),
       project = (d, p) =>
         d.projects.get(p) || d.projects.set(p, { work: [], wait: [], asks: 0, sessions: new Set(), tokens: null }).get(p);

@@ -9,7 +9,7 @@ npm test                              # unit tests, no browser, about 2 s
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -24,6 +24,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/work.mjs` keeps how long agents worked and waited per project, `site/js/work.js` shows it, `site/js/alerts.js` tells you when a session needs you. What all this is for: `docs/USE-CASES.md`.
 - `hook/office-hook.mjs` runs inside Claude Code, Codex and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
+- `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
+- `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
+- `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).
 - `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
@@ -37,13 +40,14 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 - The office only watches, unless the user chose `connect --control`. Then a session gets exactly what the user clicked or wrote, and nothing else: no answer by default, by timer or from an alert, no "always allow". The whole request is shown before it can be allowed.
 - What is asked and answered stays in memory: never in a file, the log, `/api/state` or `/api/stream`. The page's key is made at each start and never written to a file, because agents can read files. The token in `config.json` must not be enough to answer.
-- `hook/office-hook.mjs` must never print, block or fail. Claude Code reads what a hook prints. The one exception: for Antigravity it prints `{}`, which means "no opinion". `hook/office-answer.mjs` may wait and print, but only the user's answer, and it leaves at once for `claude -p` and when anything is wrong.
+- `hook/office-hook.mjs` must never print, block or fail. Claude Code reads what a hook prints. The one exception: for Antigravity it prints `{}`, which means "no opinion". `hook/office-answer.mjs` may wait and print, but only the user's answer, and it leaves at once for `claude -p` (not for Remote Control, where the user is there) and when anything is wrong.
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
-- Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen.
-- Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key.
+- Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
+- Listen on 127.0.0.1 only. Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. Another computer comes in through a tunnel, with a key that is good for events only.
 - Everything on the page is the same frosted glass: use the variables at the top of the styles. Colour is for states and for what needs the user, not for decoration.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
+- A replay shows saved events only, always says it's a replay, and ends when a real session starts or needs the user. While presenting, `Mask` in `yours.js` takes names out of the feed: anything new that shows a project must take its data from there or be hidden by `.present`.
 - Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, usage or desk of their own (`a.home`). They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
 - The user's character is `sim.you`, never in `sim.agents`. Use `sim.all` only for bodies: drawing, looks, walking around each other. It never moves a session's person, and gives up its seat when a session needs it.

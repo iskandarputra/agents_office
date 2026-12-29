@@ -7,7 +7,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { dataDir } from '../server/paths.mjs';
 const what = process.argv[2],
   arg = (n) => {
@@ -19,7 +19,7 @@ const what = process.argv[2],
 process.on('uncaughtException', quit);
 process.on('unhandledRejection', quit);
 // "claude -p" and programs built on it have nobody in front of them and expect an answer at once
-if (/^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) quit();
+if (/^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '') && !remote()) quit();
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, quit);
 // Claude Code ends this program with itself. If it was killed, nobody does, so look now and then whether it's still there.
 const parent = process.ppid,
@@ -66,6 +66,22 @@ process.stdin.on('end', async () => {
   }
   quit();
 });
+/** Remote Control starts sessions the way programs do, but you are there, in the Claude app. The app keeps showing the question too, and
+ *  whichever answer comes first counts. A "claude -p" that such a session starts inherits the marker, so the program itself is checked. */
+function remote() {
+  if (process.env.CLAUDE_CODE_ENVIRONMENT_KIND !== 'bridge' || process.platform === 'win32') return false;
+  const see = (pid) => {
+    try {
+      const m = /^\s*(\d+)\s+(.*)$/s.exec(execFileSync('ps', ['-ww', '-o', 'ppid=,args=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 }));
+      return { up: +m[1], args: m[2] };
+    } catch {
+      return { up: 0, args: '' };
+    }
+  };
+  let p = see(process.ppid);
+  if (p.args.includes('office-answer.mjs')) p = see(p.up); // a shell stands between
+  return /\s--sdk-url[\s=]/.test(p.args);
+}
 function post(file, body) {
   return new Promise((a) => {
     let cfg;

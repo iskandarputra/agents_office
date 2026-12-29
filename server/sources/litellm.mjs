@@ -39,7 +39,33 @@ export function fromLiteLLM(pages, now = Date.now()) {
       .slice(0, 12),
   };
 }
-export async function readLiteLLM({ url, key, now = Date.now(), get = fetch }) {
+/** The same reply by date, with each key. A key's name is the one it has in LiteLLM; the page never gets the key itself. */
+export function daysOf(pages) {
+  const out = {};
+  for (const p of pages)
+    for (const d of p?.results || []) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(d.date)) continue;
+      const o = (out[d.date] ??= { cost: 0, n: 0, tokens: 0, models: {}, keys: {} }),
+        m = d.metrics || {};
+      o.cost += +m.spend || 0;
+      o.n += +m.api_requests || 0;
+      o.tokens += (+m.prompt_tokens || 0) + (+m.completion_tokens || 0);
+      for (const [name, x] of Object.entries(d.breakdown?.models || {})) {
+        const t = (o.models[name] ??= { cost: 0, n: 0 });
+        t.cost += +x.metrics?.spend || 0;
+        t.n += +x.metrics?.api_requests || 0;
+      }
+      for (const [id, x] of Object.entries(d.breakdown?.api_keys || {})) {
+        const k = id.slice(0, 16), // LiteLLM gives a hash, and its start is enough to tell keys apart
+          t = (o.keys[k] ??= { name: '', cost: 0 });
+        t.name = String(x.metadata?.key_alias || (id.startsWith('litellm_proxy_master') ? 'Master key' : '') || `Key ${id.slice(0, 6)}`).slice(0, 80);
+        t.cost += +x.metrics?.spend || 0;
+      }
+    }
+  return out;
+}
+/** back: how many days. The page's own view needs 7, server/costs.mjs asks for a month and gets it by date. */
+export async function readLiteLLM({ url, key, now = Date.now(), get = fetch, back = 7 }) {
   const bad = (message) => ({ state: 'error', message, at: now });
   let base;
   try {
@@ -54,7 +80,7 @@ export async function readLiteLLM({ url, key, now = Date.now(), get = fetch }) {
     for (let page = 1; page <= 20; page++) {
       const u = new URL(base.pathname.replace(/\/(v1\/?)?$/, '') + '/user/daily/activity', base);
       u.search = new URLSearchParams({
-        start_date: local(now - 6 * DAY),
+        start_date: local(now - (back - 1) * DAY),
         end_date: local(now),
         page,
         page_size: 1000,
@@ -83,5 +109,5 @@ export async function readLiteLLM({ url, key, now = Date.now(), get = fetch }) {
   } catch {
     return bad("LiteLLM didn't answer. Is it running?");
   }
-  return { state: 'ok', at: now, ...fromLiteLLM(pages, now) };
+  return { state: 'ok', at: now, ...(back > 7 ? { days: daysOf(pages) } : fromLiteLLM(pages, now)) };
 }

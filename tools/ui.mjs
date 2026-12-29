@@ -1,5 +1,7 @@
 // Clicks through the page like a person would: views, list, selecting, moving, a question, the live office, a phone.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { open, step, OUT } from './browser.mjs';
 import { crowd, gone, spend } from './crowd.mjs';
@@ -39,6 +41,24 @@ const only = process.argv[2],
 
 await part('demo', { test }, async (p) => {
   await check('demo: says it is a demo', async () => assert.match(await text(p, '#mode'), /demo|sample/i));
+  await check('demo: the brief is there and says it is made up', async () => {
+    await p.click('#briefb');
+    assert.match(await text(p, '#briefw'), /^Made up/);
+    assert.match(await text(p, '#briefl'), /website is waiting for you/);
+    await shot(p, 'demo-brief');
+    await p.click('#briefweek');
+    await p.waitForFunction(() => document.getElementById('work').open);
+    assert.match(await text(p, '#workb'), /7 days before/);
+    await shot(p, 'weeks');
+    await p.click('#workx');
+    await p.click('#briefx');
+  });
+  await check('demo: pull requests are samples, in the view and on the wall', async () => {
+    await p.click('#pullv');
+    assert.match(await text(p, '#pullb'), /made up[^]*Checks failed/);
+    await shot(p, 'pulls');
+    await p.click('#pullx');
+  });
   await check('demo: every view opens', async () => {
     for (const v of ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'robots']) {
       await p.click(`#views [data-v=${v}]`);
@@ -511,8 +531,20 @@ await part('you', { test, day: 'off' }, async (p) => {
     assert.ok(Math.hypot(b.x - c.x, b.z - c.z) < 0.3, 'you stop when you let go');
   });
   await check('you: sit, stand up with E, solder nothing twice, coffee in the hand', async () => {
-    await p.evaluate(() => office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who))));
+    await p.evaluate(() => {
+      // nobody off duty may take the sofa first: that is right in the office, but not what this checks
+      const f = office.fun,
+        can = f.can;
+      f.can = function () {
+        const { sofa, nap, ...o } = can.call(this);
+        return o;
+      };
+      window.sofasBack = () => (f.can = can);
+      for (const a of f.off()) if (['sofa', 'nap'].includes(a.kind) && !a.seat) f.send(a, 'chat');
+      office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who)));
+    });
     await till(p, () => office.you.a.seat && !office.you.a.p.mv);
+    await p.evaluate(() => window.sofasBack());
     await p.keyboard.press('e');
     await till(p, () => !office.you.a.seat && !office.you.a.p.mv, 8);
     await p.evaluate(() => office.you.run(office.you.visit('kitchen', office.you.coffee())));
@@ -624,6 +656,24 @@ await part('offduty', { test, day: 'off' }, async (p) => {
     assert.equal(await p.getAttribute('#dayo', 'aria-pressed'), 'true');
     assert.equal(await p.locator('#offlist li').count(), 10);
     assert.equal(await p.getAttribute('#jfollow', 'aria-pressed'), 'true');
+  });
+  await check('offduty: the demo replays a made-up day, says so, and goes back', async () => {
+    await p.click('#replayb');
+    await p.waitForFunction(() => office.replay.on);
+    await step(p, 0.3);
+    assert.match(await text(p, '#mode'), /made-up/);
+    assert.match(await text(p, '#replayt'), /made-up day/);
+    await p.waitForFunction(() => office.sim.real.length > 0, null, { timeout: 15000 });
+    await p.click('#replayx');
+    await p.click('#dayw');
+    await p.waitForFunction(() => document.body.dataset.day === 'work');
+    await p.click('#replayb');
+    await p.waitForFunction(() => office.replay.on && document.body.dataset.day === 'off');
+    await p.click('#replayx');
+    await p.waitForFunction(() => document.body.dataset.day === 'work' && !office.replay.on);
+    await p.click('#dayo');
+    await p.waitForFunction(() => document.body.dataset.day === 'off');
+    await step(p, 1);
   });
   await check('offduty: a person waves when asked', async () => {
     await p.evaluate(() => document.querySelector('#offlist li:nth-child(5) button').click());
@@ -859,6 +909,214 @@ await part('people', { test, live: true }, async (p) => {
     const m = await p.evaluate(() => [Object.keys(office.sim.lib.avatars).length, office.agents.length]);
     assert.ok(m[0] < n && m[0] <= m[1] + 5, `${n} to ${m}`);
     assert.deepEqual(calls, []);
+  });
+});
+const spent = { cost: 2.5, n: 9, tokens: 4000, models: { 'sample/large': { cost: 2.5, n: 9 } }, keys: { k1: { name: 'acme key', cost: 2.5 } } },
+  key = (t) => {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  },
+  office = {
+    log: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'office-ui-')), 'events.jsonl'),
+    github: {
+      repos: () => ['me/secret-client'],
+      run: async (a) => JSON.stringify(a.includes('open') ? [{ number: 3, title: 'Fix the secret thing', url: 'https://github.com/me/secret-client/pull/3', headRefOid: 'a', statusCheckRollup: [{ conclusion: 'FAILURE' }] }] : []),
+    },
+    litellm: { url: 'http://localhost:4000', key: 'sk-KEY', read: async ({ now }) => ({ state: 'ok', days: { [key(now)]: structuredClone(spent) } }) },
+  };
+await part('yours', { test, live: true, server: office }, async (p, office) => {
+  p.setDefaultTimeout(10000);
+  const t0 = Date.now() - 3 * 3600e3;
+  office.take([
+    { type: 'turn.start', agent: 'old', project: 'secret-client', ts: t0 },
+    { type: 'tool.start', agent: 'old', call: '1', kind: 'edit', text: 'Editing plan.ts', ts: t0 + 60e3 },
+    { type: 'turn.end', agent: 'old', ts: t0 + 120e3 },
+    { type: 'agent.leave', agent: 'old', ts: t0 + 180e3 },
+    { type: 'turn.start', agent: 's9', project: 'secret-client', name: 'secret-client' },
+    { type: 'tool.start', agent: 's9', call: '2', kind: 'edit', text: 'Editing plan.ts' },
+  ]);
+  await p.waitForTimeout(500);
+  await step(p, 12);
+  await check('yours: costs from LiteLLM, a budget, and the key stays away', async () => {
+    await p.waitForFunction(() => !document.getElementById('costv').hidden, null, { timeout: 8000 });
+    assert.match(await text(p, '#costv'), /\$2\.50 today/);
+    await p.click('#costv');
+    assert.match(await text(p, '#costb'), /takes two checks/);
+    await p.fill('#cday', '3');
+    await p.selectOption('#cevery', '2');
+    await p.click('#costsave');
+    await p.waitForFunction(() => /\$2\.50 of \$3\.00/.test(document.getElementById('costb').textContent));
+    assert.deepEqual([office.costs.set.day, office.costs.set.every], [3, 2]);
+    await p.fill('.ckeys input', 'secret-client');
+    await p.press('.ckeys input', 'Tab');
+    await p.waitForFunction(() => /By project/.test(document.getElementById('costb').textContent));
+    assert.deepEqual(office.costs.set.projects, { k1: 'secret-client' });
+    office.costs.tried = 0;
+    office.costs.at -= 1800e3;
+    spent.cost = 2.9;
+    await p.click('#costgo');
+    await p.waitForSelector('.cbar');
+    assert.match(await p.getAttribute('.cbar', 'aria-label'), /\$0\.40/);
+    await shot(p, 'costs');
+    assert.ok(!(await p.content()).includes('sk-KEY'));
+    await p.click('#costx');
+  });
+  await check('yours: a budget is told once', async () => {
+    await p.evaluate(() => {
+      office.yours.set.rules.checks = false; // one at a time, and this is about the budget
+      return office.told();
+    });
+    assert.match(await text(p, '#toast'), /passed 80% of today's budget/);
+    await p.evaluate(() => ((document.getElementById('toast').textContent = ''), office.told()));
+    assert.equal(await text(p, '#toast'), '');
+  });
+  await check('yours: the brief is there at once, and whoever brings it is no agent', async () => {
+    const n = await p.evaluate(() => office.sim.real.length);
+    await p.click('#briefb');
+    await p.waitForFunction(() => !document.getElementById('brief').hidden);
+    assert.match(await text(p, '#briefl'), /1 request finished/);
+    assert.match(await text(p, '#briefl'), /today has cost about \$2\.90/);
+    assert.match(await text(p, '#briefs'), /not a session/);
+    await step(p, 10);
+    assert.deepEqual(await p.evaluate(() => [office.fun.reporter?.off, office.fun.reporter?.kind, office.sim.real.length]), [true, 'report', n]);
+    await shot(p, 'brief');
+    await p.click('#briefx');
+    await step(p, 2);
+    assert.equal(await p.evaluate(() => office.agents.filter((a) => a.kind === 'report').length), 0, 'they go back to what they like');
+  });
+  await check('yours: a session takes whoever brings the brief', async () => {
+    await p.click('#briefb');
+    await p.waitForFunction(() => office.fun.reporter);
+    await p.evaluate(() => {
+      const a = office.fun.reporter;
+      for (const o of office.sim.agents) if (o.off && o !== a) o.going = true; // nobody else is free
+      window.was = a;
+    });
+    office.take([{ type: 'turn.start', agent: 's10', project: 'next' }]);
+    await p.waitForFunction(() => office.sim.ids.has('s10'));
+    assert.equal(await p.evaluate(() => office.sim.ids.get('s10') === was && !was.off), true);
+    await p.click('#briefx');
+    await p.evaluate(() => office.agents.forEach((o) => (o.going = false)));
+    office.take([{ type: 'agent.leave', agent: 's10' }]);
+    await p.waitForTimeout(300);
+  });
+  await check('yours: a replay says so, and a new session ends it', async () => {
+    await p.click('#replayb');
+    await p.waitForFunction(() => office.replay.on);
+    await step(p, 0.3);
+    assert.match(await text(p, '#mode'), /not live/);
+    assert.match(await text(p, '#replayt'), /^Replay, /);
+    office.take([{ type: 'turn.start', agent: 's11', project: 'urgent' }]);
+    await p.waitForFunction(() => !office.replay.on);
+    assert.match(await text(p, '#toast'), /urgent has started/);
+    await step(p, 0.3);
+    assert.match(await text(p, '#mode'), /^Live/);
+    assert.deepEqual(await p.evaluate(() => office.sim.stats.agents.map((a) => a.name).sort()), ['secret-client', 'urgent']);
+  });
+  await check('yours: a thing on the desk belongs to the project', async () => {
+    await p.evaluate(() => office.select(office.sim.ids.get('s9')));
+    await step(p, 0.5);
+    await p.selectOption('#pitem', 'duck');
+    await step(p, 1);
+    assert.deepEqual(await p.evaluate(() => [...office.gear.items.values()].map((x) => x.what)), ['duck']);
+  });
+  await check('yours: presenting takes every name and file off the page', async () => {
+    const look = await p.evaluate(() => office.sim.ids.get('s9').av);
+    await p.click('#yoursb');
+    await p.click('#ypresent');
+    await p.click('#yoursx');
+    await step(p, 1.5);
+    await p.evaluate(() => office.select(office.sim.ids.get('s9'))); // the panel too
+    await step(p, 0.5);
+    const seen = await p.evaluate(() => {
+      const c = [];
+      for (const e of document.querySelectorAll('#side,#tags,#panel,#toast,title')) c.push(e.innerText || e.textContent);
+      return c.join(' ') + JSON.stringify(office.sim.stats.agents.map((a) => ({ ...a, key: '' }))) + JSON.stringify(office.gear.plates.map((x) => x.key));
+    });
+    assert.deepEqual(seen.match(/.{0,60}(secret-client|urgent|plan\.ts).{0,40}/gs), null);
+    assert.match(seen, /Project 1/);
+    assert.equal(await p.evaluate(() => office.sim.ids.get('s9').av), look, 'the same person');
+    assert.deepEqual(await p.evaluate(() => [...office.gear.items.values()].map((x) => x.what)), ['duck'], 'the same desk');
+    for (const s of ['#workv', '#costv', '#pullv', '#briefb', '#use']) assert.ok(!(await shown(p, s)), s);
+    await shot(p, 'presenting');
+    await p.evaluate(() => office.select(null));
+    await p.click('#yoursb');
+    await p.click('#ypresent');
+    await p.click('#yoursx');
+    await step(p, 0.5);
+    assert.match(await text(p, '#list'), /secret-client/);
+  });
+  await check('yours: a session that keeps failing is said to be stuck', async () => {
+    for (let i = 0; i < 4; i++)
+      office.take([
+        { type: 'tool.start', agent: 's9', call: `f${i}`, kind: 'run', text: 'Running npm' },
+        { type: 'tool.error', agent: 's9', call: `f${i}` },
+      ]);
+    await p.waitForFunction(() => /secret-client may be stuck/.test(document.getElementById('toast').textContent));
+    await p.evaluate(() => office.select(office.sim.ids.get('s9')));
+    await step(p, 0.3);
+    assert.match(await text(p, '#facts'), /keeps failing/);
+    await p.evaluate(() => office.select(null));
+  });
+  await check('yours: pull requests on the wall, without names while presenting', async () => {
+    await p.click('#pullv');
+    await p.waitForFunction(() => /Fix the secret thing/.test(document.getElementById('pullb').textContent));
+    assert.equal(await p.getAttribute('#pullb a', 'href'), 'https://github.com/me/secret-client/pull/3');
+    await p.click('#pullx');
+    const drawn = (on) =>
+      p.evaluate((on) => {
+        const o = [],
+          P = CanvasRenderingContext2D.prototype,
+          f = P.fillText;
+        P.fillText = function (t, ...x) {
+          o.push(t);
+          return f.call(this, t, ...x);
+        };
+        office.yours.set.board = 'pulls';
+        office.yours.set.present = on;
+        office.scr.drawBoard(office.sim);
+        P.fillText = f;
+        office.yours.set.present = false;
+        office.yours.set.board = 'usual';
+        return o.join('|');
+      }, on);
+    assert.match(await drawn(false), /secret/);
+    const hid = await drawn(true);
+    assert.match(hid, /Checks failed/);
+    assert.doesNotMatch(hid, /secret/);
+  });
+  await check('yours: a mood changes light and people, the walls show costs, a picture hangs', async () => {
+    await p.click('#yoursb');
+    await p.click('#moods [data-m=night]');
+    await p.selectOption('#yboard', 'costs');
+    const png = await p.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const x = c.getContext('2d');
+      x.fillStyle = '#ff0000';
+      x.fillRect(0, 0, 40, 40);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await p.setInputFiles('#yfile', []);
+    await p.evaluate(() => (office.yours.slot = 1));
+    await p.setInputFiles('#yfile', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await p.waitForFunction(() => office.yours.set.art[1]);
+    await p.waitForTimeout(300);
+    const r = await p.evaluate(() => {
+      const x = document.createElement('canvas').getContext('2d');
+      x.drawImage(office.scr.prints[1].c.canvas, 0, 0);
+      const red = x.getImageData(250, 100, 1, 1).data[0] > 240;
+      return [office.LOOK.theme, office.ui.set.mode, office.yours.set.board, red];
+    });
+    assert.deepEqual(r, ['noc', 'always', 'costs', true]);
+    await shot(p, 'yours');
+  });
+  await check('yours: choices go into a file and come back, and another file is refused', async () => {
+    const [f] = await Promise.all([p.waitForEvent('download'), p.click('#ysave')]),
+      j = fs.readFileSync(await f.path(), 'utf8');
+    assert.equal(JSON.parse(j).choices['agent-office.yours'].items['project:secret-client'], 'duck');
+    await p.setInputFiles('#yjson', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+    await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
   });
 });
 await part('calm', { test, day: 'off', calm: true, width: 390, height: 780 }, async (p) => {

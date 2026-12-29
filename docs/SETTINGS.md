@@ -7,6 +7,10 @@
 | `start` | `--port 4400` (remembered) |
 | `connect [claude\|codex\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
 | `disconnect [claude\|codex\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
+| `phone [new\|ADDRESS\|test\|off]` | `--quiet 22-7`. A message to your phone, see below |
+| `github OWNER/NAME ...` | Repositories whose pull requests show. `github off` stops it |
+| `computers [add\|remove NAME]` | Other computers whose sessions show here |
+| `join NAME`, `leave` | On such a computer: `--key` and `--port`, as `computers add` prints them |
 | `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
 | `settings [claude\|codex\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
@@ -17,6 +21,24 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 `--detail` also shows your messages and task names. They stay on this computer, and they are written to the activity log.
 
 `--control` lets you answer and write to sessions on the page. Open the link with `#key=` that `start` prints; the key stays in that tab until the office closes. Running `connect` again without it takes it away.
+
+## Your phone
+
+`phone new` makes an address at [ntfy.sh](https://ntfy.sh) that nobody can guess. Follow it in the ntfy app. When a session has waited a minute for you, or may be stuck, you get "A session needs you." It never says which one, because the message leaves this computer and passes through somebody else's server. Whoever knows the address can read along. Your own ntfy server works too: `phone https://ntfy.example.com/something-long`. It works while the office program runs, also without an open page.
+
+## Pull requests
+
+`github owner/name` shows open pull requests, their checks and what was merged, under **Pull requests** and on a wall if you choose it under **Yours**. The office asks through GitHub's own program `gh`, which has your sign-in. It only reads, every 5 minutes, and only while a page is open.
+
+## Another computer
+
+The office still listens on its own computer only. An SSH tunnel brings the news from the other one:
+
+1. Here: `node bin/office.mjs computers add laptop`. It prints the next lines with a key.
+2. On the laptop, in its own copy of the folder: `join`, then `connect`.
+3. Here, and leave it open: `ssh -N -R 4317:127.0.0.1:4317 you@laptop`
+
+Its sessions show as "shop-api on laptop". Its key lets it say what its sessions do, and nothing else: no limits or token counts, and you can't answer them from the page. While the tunnel is open, whoever uses that computer can also look at this office.
 
 ## Environment
 
@@ -34,6 +56,9 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
+| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Yours | yes |
+| A thing on a project's desk | Click its person, then On the desk | yes |
+| Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
 | Who is in the office: anyone, or the people you choose | People | yes |
 | The character of a session's project, a kind of helper, or a person in the demo | Click them, then Change character | yes |
@@ -44,16 +69,18 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser, under `agent-office.offduty`. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Yours**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 
 | File | Holds |
 |---|---|
-| `config.json` | Port, private tokens, what is connected |
+| `config.json` | Port, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
-| `work.jsonl` | How long agents worked and waited per project, last 100 days. Times, project names and session ids, no text |
+| `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |
+| `costs.json` | Costs from LiteLLM, last 100 days: totals per day, model and key name. Never a key |
+| `budget.json` | Budgets, and the projects you gave to LiteLLM keys |
 | `events.jsonl` | The last 12 hours of events. Starts a new file at 8 MB and keeps one old one |
 
 To start fresh, close the office and delete `events.jsonl`.

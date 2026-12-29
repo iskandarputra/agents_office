@@ -161,7 +161,7 @@ function limits() {
               w.over
                 ? 'This limit has reset. A new number comes with the next answer.'
                 : w.resets
-                  ? `resets ${when(w.resets)}`
+                  ? `${w.full ? `at this pace used up around ${when(w.full / 1000)}, ` : ''}resets ${when(w.resets)}`
                   : '',
             ),
           ),
