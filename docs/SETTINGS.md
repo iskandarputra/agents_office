@@ -4,7 +4,8 @@
 
 | Command | Options |
 |---|---|
-| `start` | `--port 4400` (remembered) |
+| none, or `app` | Opens the office in its own window, and starts it first if needed. `--port 4400`, `--no-window` (prints a link instead) |
+| `start` | `--port 4400` (remembered). Runs the office and opens nothing |
 | `connect [claude\|codex\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
 | `disconnect [claude\|codex\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
 | `phone [new\|ADDRESS\|test\|off]` | `--quiet 22-7`. A message to your phone, see below |
@@ -15,6 +16,8 @@
 | `status` | |
 | `settings [claude\|codex\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
 | `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source`, `--job` |
+
+Everything from `connect` to `computers` is also on the page, under **Set up**. That needs the office's own window, or the link with `#key=` that `start` prints: any other page only watches. In the installed app the command is `agent-office` in `/opt/agent-office` (`.deb`), or the AppImage itself, with the same words behind it.
 
 Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, and `~/.gemini/config` for `agy`.
 

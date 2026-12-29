@@ -30,6 +30,7 @@ export function config(patch) {
     ...c,
     ...patch,
   };
+  for (const k of ['token', 'usageToken']) n[k] ||= crypto.randomBytes(24).toString('hex');
   if (JSON.stringify(n) !== JSON.stringify(c)) {
     const t = `${f}.${process.pid}`;
     fs.writeFileSync(t, JSON.stringify(n, null, 2) + '\n', { mode: 0o600 });

@@ -6,10 +6,11 @@ A 3D office that shows live AI agents as people. Local Node server, plain JavaSc
 
 ```bash
 npm test                              # unit tests, no browser, about 2 s
+node bin/office.mjs                   # opens the office in its own window, with Set up
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours, setup (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
@@ -24,6 +25,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/work.mjs` keeps how long agents worked and waited per project, `site/js/work.js` shows it, `site/js/alerts.js` tells you when a session needs you. What all this is for: `docs/USE-CASES.md`.
 - `hook/office-hook.mjs` runs inside Claude Code, Codex and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
+- `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
@@ -39,7 +41,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 ## Rules
 
 - The office only watches, unless the user chose `connect --control`. Then a session gets exactly what the user clicked or wrote, and nothing else: no answer by default, by timer or from an alert, no "always allow". The whole request is shown before it can be allowed.
-- What is asked and answered stays in memory: never in a file, the log, `/api/state` or `/api/stream`. The page's key is made at each start and never written to a file, because agents can read files. The token in `config.json` must not be enough to answer.
+- What is asked and answered stays in memory: never in a file, the log, `/api/state` or `/api/stream`. The page's key is made at each start and never written to a file, because agents can read files. The token in `config.json` must not be enough to answer. `/api/setup` needs the page's key too, and a command line gets only a code that works once.
 - `hook/office-hook.mjs` must never print, block or fail. Claude Code reads what a hook prints. The one exception: for Antigravity it prints `{}`, which means "no opinion". `hook/office-answer.mjs` may wait and print, but only the user's answer, and it leaves at once for `claude -p` (not for Remote Control, where the user is there) and when anything is wrong.
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
@@ -82,6 +84,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `docs/ARCHITECTURE.md`: how the parts fit together
 - `docs/OFF-DUTY.md`: what people do when no session needs them, and how to add to it (skill: `off-duty`)
 - `docs/ROBOTS.md`: the robots, the coffee service, roles, and how to connect real robots (skill: `robots-and-roles`)
+- `docs/APPS.md`: the installers, and how to release
 - `docs/EVENTS.md`: the event format, for anything that feeds the office
 - `docs/USAGE.md`: limits, tokens, LiteLLM
 - `docs/PICTURE.md`: every picture effect, where it is and what it can't do (skill: `change-picture`)

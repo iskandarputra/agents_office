@@ -2,17 +2,17 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { config, dataDir, ensureDir } from '../server/paths.mjs';
+import { PORT, config, dataDir, ensureDir } from '../server/paths.mjs';
 import { createOffice } from '../server/server.mjs';
 import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
 import { canSeeSteps } from '../server/sources/antigravity.mjs';
-import { phoneUrl, newTopic, hours, post } from '../server/phone.mjs';
-import { isRepo } from '../server/github.mjs';
+import * as S from '../server/setup.mjs';
+import { openWindow } from '../server/window.mjs';
+import { packed, settle } from '../server/runtime.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
-const [cmd = 'help', ...rest] = process.argv.slice(2),
+const [cmd = 'app', ...rest] = process.argv.slice(2),
   all = (n) => rest.flatMap((x, i) => (x === n && rest[i + 1] ? [rest[i + 1]] : [])),
   one = (n) => all(n)[0],
   has = (n) => rest.includes(n);
@@ -34,6 +34,7 @@ const VALUE = [
     '--key',
   ],
   known = {
+    app: ['--port', '--no-window'],
     start: ['--port'],
     connect: ['--dir', '--account', '--detail', '--no-usage', '--control'],
     disconnect: ['--dir'],
@@ -63,44 +64,109 @@ const tool = () => {
   if (!C.TOOLS[t]) fail(`I can connect claude, codex or agy, not ${t}. For anything else, see docs/EVENTS.md.`);
   return t;
 };
-/** Which agy is installed, or nothing. */
-const agyVersion = () => {
-  const r = spawnSync('agy', ['--version'], { encoding: 'utf8', timeout: 8000, shell: process.platform === 'win32' });
-  return /\d+\.\d+\.\d+/.exec(r.stdout || '')?.[0];
+const linked = S.linked;
+/** Whoever answers at a port: the office, something else, or nobody. */
+const there = async (port) => {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/state`, { signal: AbortSignal.timeout(1500) });
+    return Array.isArray((await r.json()).agents) ? 'office' : 'other';
+  } catch (e) {
+    return e.cause?.code === 'ECONNREFUSED' ? '' : 'other';
+  }
 };
-const linked = () => config().linked || [],
-  remember = (t, d, on) => {
-    const dir = path.dirname(C.file(d, t)),
-      l = linked().filter((x) => !(x.tool === t && x.dir === dir));
-    if (on) l.push({ tool: t, dir, ...(has('--no-usage') ? { usage: false } : {}), ...(has('--control') ? { control: true } : {}) });
-    config({ linked: l });
+const make = async (quit) => {
+  const agyThere = !!(await S.agyVersion());
+  return createOffice({
+    token: config().token,
+    usageToken: config().usageToken,
+    log: path.join(ensureDir(), 'events.jsonl'),
+    usageFile: path.join(ensureDir(), 'usage.jsonl'),
+    workFile: path.join(ensureDir(), 'work.jsonl'),
+    costsFile: path.join(ensureDir(), 'costs.json'),
+    budgetFile: path.join(ensureDir(), 'budget.json'),
+    computers: () => config().computers || [],
+    phone: () => config().phone,
+    github: { repos: () => config().github || [] },
+    litellm: process.env.LITELLM_BASE_URL && { url: process.env.LITELLM_BASE_URL, key: process.env.LITELLM_API_KEY },
+    // asked each time, so that connecting on the page counts at once
+    codex: () =>
+      linked()
+        .filter((x) => x.tool === 'codex' && x.usage !== false)
+        .map((x) => x.dir),
+    agy: () => linked().some((x) => x.tool === 'agy' && x.usage !== false) || (!linked().some((x) => x.tool === 'agy') && agyThere),
+    setup: S,
+    quit,
+  });
+};
+const stopWith = (o) => {
+  let closing = false;
+  const end = async () => {
+    if (closing) process.exit(0);
+    closing = true;
+    await o().close();
+    process.exit(0);
   };
+  process.on('SIGINT', end);
+  process.on('SIGTERM', end);
+  return end;
+};
+const joined = () =>
+  config().joined &&
+  fail(`This computer reports to the office on your other one, as "${config().joined}". Open http://127.0.0.1:${config().port} while the tunnel is up. To have an office here instead, run: node bin/office.mjs leave`);
+const mine = (port, o) => `http://127.0.0.1:${port}/#key=${o.control.key}`,
+  SECRET = "The link works until the office closes. Whoever has it can let your agents run commands, so don't share it.";
+/** Starts the office if it isn't running and opens it in its own window. This is what the installed app does. */
+async function app() {
+  joined();
+  const c = config(),
+    place = settle();
+  if (place) C.place(place);
+  let port = one('--port') ? Number(one('--port')) : c.port || PORT;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) fail('The port must be a number from 1 to 65535.');
+  const show = async (hash = '') => {
+    const url = `http://127.0.0.1:${port}/${hash}`;
+    return !has('--no-window') && openWindow(url);
+  };
+  if ((await there(port)) === 'office') {
+    // the page's key is only in the running program, which gives it to nobody. So for a window that can do more than watch, start afresh
+    const r = await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` } }).catch(() => null);
+    if (!r?.ok) return show();
+    for (let i = 0; i < 40 && (await there(port)); i++) await new Promise((ok) => setTimeout(ok, 100));
+  }
+  let o;
+  const end = stopWith(() => o);
+  o = await make(end);
+  for (let i = 0; ; i++)
+    try {
+      await o.listen(port);
+      break;
+    } catch (e) {
+      if (e.code !== 'EADDRINUSE' || i > 20) throw e;
+      port++; // something else has it
+    }
+  if (c.port !== port || place || packed()) {
+    config({ port });
+    // the tools hold the port and the place of the hooks. Only what isn't right any more is written again
+    for (const x of linked())
+      try {
+        if (C.connected(x.dir, x.tool) && (c.port !== port || !C.current(x.dir, x.tool))) await S.renew(x);
+      } catch {
+        // an unreadable settings file: Set up says so
+      }
+  }
+  if (await show(`#open=${o.control.once()}`)) console.log(`The office is open at http://127.0.0.1:${port}\nLeave this running. Press Ctrl+C to close the office.`);
+  else console.log(`The office is running. Open it in a browser with this link:\n  ${mine(port, o)}\n${SECRET}\nPress Ctrl+C to close the office.`);
+}
 try {
-  if (cmd === 'start') {
-    if (config().joined)
-      fail(`This computer reports to the office on your other one, as "${config().joined}". Open http://127.0.0.1:${config().port} while the tunnel is up. To have an office here instead, run: node bin/office.mjs leave`);
+  if (cmd === 'app') await app();
+  else if (cmd === 'start') {
+    joined();
     const want = one('--port'),
       port = want === undefined ? config().port : Number(want);
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail('The port must be a number from 1 to 65535.');
-    const o = createOffice({
-      token: config().token,
-      usageToken: config().usageToken,
-      log: path.join(ensureDir(), 'events.jsonl'),
-      usageFile: path.join(ensureDir(), 'usage.jsonl'),
-      workFile: path.join(ensureDir(), 'work.jsonl'),
-      costsFile: path.join(ensureDir(), 'costs.json'),
-      budgetFile: path.join(ensureDir(), 'budget.json'),
-      computers: () => config().computers || [],
-      phone: () => config().phone,
-      github: { repos: () => config().github || [] },
-      litellm: process.env.LITELLM_BASE_URL && { url: process.env.LITELLM_BASE_URL, key: process.env.LITELLM_API_KEY },
-      codex: linked()
-        .filter((x) => x.tool === 'codex' && x.usage !== false)
-        .map((x) => x.dir),
-      agy:
-        linked().some((x) => x.tool === 'agy' && x.usage !== false) ||
-        (!linked().some((x) => x.tool === 'agy' && x.usage === false) && !!agyVersion()),
-    });
+    let o;
+    stopWith(() => o);
+    o = await make(null);
     try {
       await o.listen(port);
     } catch (e) {
@@ -116,21 +182,8 @@ try {
         console.log('The port has changed. Run "node bin/office.mjs connect" again so that token counts find it.');
     }
     console.log(`The office is open at http://127.0.0.1:${port}\nLeave this window open. Press Ctrl+C to close the office.`);
-    if (linked().some((x) => x.control))
-      console.log(
-        `\nTo answer and write to your sessions on the page, open it with this link instead:\n  http://127.0.0.1:${port}/#key=${o.control.key}\nIt works until the office closes. Whoever has it can let your agents run commands, so don't share it.`,
-      );
-    if (!linked().length)
-      console.log('\nNothing is connected yet. To see your Claude Code sessions, run: node bin/office.mjs connect');
-    let closing = false;
-    const end = async () => {
-      if (closing) process.exit(0);
-      closing = true;
-      await o.close();
-      process.exit(0);
-    };
-    process.on('SIGINT', end);
-    process.on('SIGTERM', end);
+    console.log(`\nTo set it up and answer your sessions on the page, open it with this link instead:\n  ${mine(port, o)}\n${SECRET}`);
+    if (!linked().length) console.log('\nNothing is connected yet. Use that link, or run: node bin/office.mjs connect');
   } else if (cmd === 'connect') {
     config();
     const t = tool(),
@@ -141,20 +194,9 @@ try {
     if (one('--account') && d.length > 1) fail('Use --account with one --dir at a time.');
     if (has('--control') && t !== 'claude')
       fail(`Answering from the page works with Claude Code only. Connect ${C.TOOLS[t].name} without --control to watch it.`);
-    const steps = t === 'agy' ? agyVersion() : undefined;
+    const steps = t === 'agy' ? await S.agyVersion() : undefined;
     for (const x of d) {
-      const r = C.connect(x, {
-        tool: t,
-        account: one('--account'),
-        detail: has('--detail'),
-        data: process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR),
-        usage: !has('--no-usage') && !away,
-        control: has('--control'),
-        steps: canSeeSteps(steps),
-        port: config().port,
-        usageToken: config().usageToken,
-      });
-      remember(t, x, true);
+      const r = await S.connect(t, x, { account: one('--account'), detail: has('--detail'), usage: !has('--no-usage'), control: has('--control'), steps: canSeeSteps(steps) });
       for (const m of r.skipped) console.log(`  Left out ${m}.`);
       console.log(
         `Connected ${C.TOOLS[t].name}: ${r.file}${r.backup ? `\n  Your earlier settings are saved in ${r.backup}` : ''}`,
@@ -194,8 +236,7 @@ try {
           : linked();
     if (!l.length) l.push({ tool: tool(), dir: C.defaultDir(tool()) });
     for (const x of l) {
-      const r = C.disconnect(x.dir, x.tool);
-      remember(x.tool, x.dir, false);
+      const r = S.disconnect(x.tool, x.dir);
       console.log(
         r.changed
           ? `Disconnected ${C.TOOLS[x.tool].name}: ${r.file}\n  The version before this is saved in ${r.backup}`
@@ -243,25 +284,19 @@ try {
     const l = config().computers || [],
       [what, name = ''] = words;
     if (what === 'add') {
-      if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,23}$/u.test(name)) fail('Give it a short name, for example: computers add laptop');
-      if (l.some((x) => x.name === name)) fail(`There's already a computer called ${name}. Take it away first: computers remove ${name}`);
-      const token = crypto.randomBytes(24).toString('hex'),
-        port = config().port;
-      config({ computers: [...l, { name, token }] });
+      const r = S.computers.add(name);
       console.log(`Added ${name}. Now, on ${name}, in its own copy of this folder:
 
-  node bin/office.mjs join "${name}" --key ${token} --port ${port}
-  node bin/office.mjs connect
+  ${r.there.join('\n  ')}
 
 Then keep a tunnel open from here to there:
 
-  ssh -N -R ${port}:127.0.0.1:${port} YOU@${name}
+  ${r.here}
 
 The key lets ${name} tell this office what its sessions do, and nothing else. While the tunnel is open, whoever uses ${name} can also look at
 this office, so add only computers you trust.`);
     } else if (what === 'remove') {
-      if (!l.some((x) => x.name === name)) fail(`There's no computer called ${name || '(no name given)'}.`);
-      config({ computers: l.filter((x) => x.name !== name) });
+      S.computers.remove(name);
       console.log(`${name} can't report here any more. Its people leave after a while.`);
     } else if (what) fail('Use computers, computers add NAME or computers remove NAME.');
     else console.log(l.length ? `May report to this office: ${l.map((x) => x.name).join(', ')}` : 'Only this computer reports to this office. To add another: node bin/office.mjs computers add laptop');
@@ -274,50 +309,41 @@ this office, so add only computers you trust.`);
     console.log(`Sessions here now show in the office on your other computer, as long as the tunnel is open.${linked().length ? '' : ' Nothing is connected here yet, so run: node bin/office.mjs connect'}`);
   } else if (cmd === 'leave') {
     if (!config().joined) fail("This computer doesn't report to another one.");
-    config({ joined: undefined, token: crypto.randomBytes(24).toString('hex') });
+    config({ joined: undefined, token: undefined });
     console.log('This computer has its own office again. Start it with: node bin/office.mjs start');
   } else if (cmd === 'phone') {
-    const p = config().phone,
-      what = words[0],
-      q = one('--quiet');
-    if (has('--quiet') && q !== 'off' && !hours(q)) fail('Quiet hours look like this: --quiet 22-7, or --quiet off');
-    const quiet = has('--quiet') ? hours(q) : p?.quiet || null,
-      where = (x) => new URL(x).host;
+    const what = words[0],
+      where = (x) => new URL(x).host,
+      hush = (p) => (p.quiet ? ` Quiet from ${p.quiet.from}:00 to ${p.quiet.to}:00.` : '');
     if (what === 'off') {
-      config({ phone: undefined });
+      S.phone.set('off');
       console.log('No more messages to your phone.');
     } else if (what === 'test') {
-      if (!p?.url) fail('Set it up first: node bin/office.mjs phone new');
-      try {
-        await post(p.url, 'This is a test from your Agent office.');
-        console.log(`Sent through ${where(p.url)}. If nothing arrives, check that the app follows the right address.`);
-      } catch (e) {
-        fail(`${where(p.url)} didn't take it. ${e.message}`);
-      }
+      await S.phone.test();
+      console.log(`Sent through ${where(config().phone.url)}. If nothing arrives, check that the app follows the right address.`);
     } else if (what || has('--quiet')) {
-      const url = what === 'new' ? newTopic() : what ? phoneUrl(what) : p?.url;
-      if (!url) fail(what ? 'That has to be a whole address that starts with https, for example one from ntfy.' : 'Set it up first: node bin/office.mjs phone new');
-      config({ phone: { url, quiet } });
-      console.log(`When a session has waited a minute for you, or may be stuck, ${where(url)} gets a message for your phone. It says only that, never which session or project.${quiet ? ` Quiet from ${quiet.from}:00 to ${quiet.to}:00.` : ''}
+      const p = S.phone.set(what || '', one('--quiet'));
+      console.log(`When a session has waited a minute for you, or may be stuck, ${where(p.url)} gets a message for your phone. It says only that, never which session or project.${hush(p)}
 In the ntfy app, follow this address and don't share it: whoever knows it can read along.
 
-  ${url}
+  ${p.url}
 
 To try it: node bin/office.mjs phone test`);
-    } else console.log(p?.url ? `Messages go through ${where(p.url)}.${quiet ? ` Quiet from ${quiet.from}:00 to ${quiet.to}:00.` : ''}\n  ${p.url}` : 'No messages go to your phone. To set it up: node bin/office.mjs phone new');
+    } else {
+      const p = config().phone;
+      console.log(p ? `Messages go through ${where(p.url)}.${hush(p)}\n  ${p.url}` : 'No messages go to your phone. To set it up: node bin/office.mjs phone new');
+    }
   } else if (cmd === 'github') {
     const l = config().github || [];
     if (words[0] === 'off') {
-      config({ github: undefined });
+      S.github([]);
       console.log('The office asks GitHub for nothing any more.');
     } else if (words.length) {
-      const bad = words.find((x) => !isRepo(x));
-      if (bad) fail(`${bad} doesn't look like a repository. Write it like this: owner/name`);
-      config({ github: [...new Set(words)] });
-      const ok = spawnSync('gh', ['auth', 'status'], { encoding: 'utf8', timeout: 8000 });
+      S.github(words);
+      const { gh } = (await S.view()).github;
       console.log(`The office shows pull requests of ${words.join(', ')}. It asks GitHub through gh, only reads, and only while a page is open.`);
-      if (ok.error) console.log("GitHub's program gh isn't installed yet. Get it from https://cli.github.com, then run gh auth login.");
-      else if (ok.status) console.log("gh isn't signed in yet. Run: gh auth login");
+      if (gh === 'missing') console.log("GitHub's program gh isn't installed yet. Get it from https://cli.github.com, then run gh auth login.");
+      else if (gh === 'signin') console.log("gh isn't signed in yet. Run: gh auth login");
     } else console.log(l.length ? `Pull requests of ${l.join(', ')}` : 'No repositories yet. Add yours: node bin/office.mjs github owner/name');
   } else if (cmd === 'roles') {
     const f = rolesFile(ensureDir()),
@@ -382,7 +408,11 @@ A change shows with the next thing a session does.`);
   } else {
     console.log(`Agent office
 
-  start [--port 4317]          Open the office on this computer
+  (nothing)                    Open the office in its own window. Everything can be set up there
+
+All of this also works without the window:
+
+  start [--port 4317]          Run the office and print its address
   connect [claude|codex|agy]   Let the office see that tool's activity. Without a name it's Claude Code
           [--dir FOLDER]       A different settings folder. Repeat it for more than one account
           [--account NAME]     What to call this account in the office

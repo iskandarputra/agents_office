@@ -21,6 +21,9 @@ import { projectOf } from '../server/project.mjs';
 import { Phone, phoneUrl, hours } from '../server/phone.mjs';
 import { GitHub, checks, isRepo } from '../server/github.mjs';
 import { weekly, weeklyText, weeklyCsv } from '../site/js/work.js';
+import * as S from '../server/setup.mjs';
+import { browser } from '../server/window.mjs';
+import { settle } from '../server/runtime.mjs';
 import { ROLES, folders, role, roleOf } from '../server/roles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)),
   tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-')),
@@ -1622,4 +1625,93 @@ test('two weeks: per project, one project alone, and nothing to compare with sta
   assert.match(weeklyCsv(r, 'acme', now), /2026-12-07,2026-12-13,acme,60,2,\r\n$/);
   const young = weekly({ ...r, since: +new Date(2026, 11, 12) }, '', now);
   assert.deepEqual([young.full, young.projects[0].before], [false, null]);
+});
+
+test('the window: its code works once, not for long, and a second use takes the key from everyone', () => {
+  const c = new Control(),
+    key = c.key,
+    a = c.once(1000);
+  assert.equal(c.trade('nope', 1001), null);
+  assert.equal(c.trade(a, 1001), key);
+  assert.equal(c.trade(a, 1002), null);
+  assert.ok(!c.ok(key), 'one of the two was not your window');
+  assert.equal(c.trade(c.once(1000), 62e3), null, 'too old');
+});
+test('the window: Chrome, Edge or the usual browser, on every system', () => {
+  const b = (platform, env, ...there) => browser('http://x/', { platform, env, exists: (f) => there.includes(f) });
+  assert.deepEqual(b('linux', { PATH: '/usr/bin' }), { cmd: 'xdg-open', args: ['http://x/'], own: false });
+  assert.equal(b('darwin', { HOME: '/h' }, '/Applications/Microsoft Edge.app').args[1], 'Microsoft Edge');
+  assert.equal(b('darwin', { HOME: '/h' }).own, false);
+  const edge = 'C:\\P\\Microsoft\\Edge\\Application\\msedge.exe';
+  assert.deepEqual(b('win32', { 'ProgramFiles(x86)': 'C:\\P' }, edge), { cmd: edge, args: ['--app=http://x/'], own: true });
+  assert.equal(b('win32', {}).cmd, 'rundll32.exe');
+});
+test('setup on the page: only the own window, no token in it, and a switch keeps the other choices', async () => {
+  const d = tmp(),
+    dir = path.join(d, 'claude'),
+    before = process.env.AGENT_OFFICE_DIR;
+  process.env.AGENT_OFFICE_DIR = path.join(d, 'data');
+  fs.mkdirSync(dir);
+  let gone = 0;
+  const o = createOffice({ token: 'tok', setup: S, quit: () => gone++ }),
+    port = await o.listen(0),
+    good = { 'x-office-key': o.control.key, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' },
+    post = (p, h, x = {}) => get(port, p, h, { method: 'POST', body: JSON.stringify(x) }),
+    settings = () => fs.readFileSync(path.join(dir, 'settings.json'), 'utf8');
+  try {
+    await S.connect('claude', dir, { account: 'work', detail: true });
+    for (const bad of [{ ...good, 'x-office-key': 'tok' }, { ...good, 'x-office-key': '' }]) {
+      assert.equal((await get(port, '/api/setup', bad)).code, 401);
+      assert.equal((await post('/api/setup/options', bad, { tool: 'claude', control: true })).code, 401);
+      assert.equal((await post('/api/setup/quit', bad)).code, 401);
+    }
+    assert.equal((await post('/api/setup/options', { ...good, 'sec-fetch-site': 'cross-site' }, { tool: 'claude', control: true })).code, 403);
+    assert.ok(!settings().includes('office-answer'));
+    assert.equal((await post('/api/setup/options', good, { tool: 'claude', control: true })).code, 200);
+    assert.ok(settings().includes('office-answer'));
+    const added = JSON.parse((await post('/api/setup/computer-add', good, { name: 'laptop' })).body).got,
+      key = /--key (\w+)/.exec(added.there[0])[1],
+      seen = (await get(port, '/api/setup', good)).body,
+      v = JSON.parse(seen),
+      claude = v.tools.find((t) => t.id === 'claude');
+    assert.deepEqual([claude.connected, claude.control, claude.detail, claude.usage], [true, true, true, true]);
+    assert.ok(settings().includes('--account'), 'the name of the account stays');
+    assert.deepEqual(v.computers, ['laptop']);
+    const c = JSON.parse(fs.readFileSync(path.join(d, 'data', 'config.json'), 'utf8'));
+    for (const secret of [key, c.token, c.usageToken, o.control.key]) assert.ok(!seen.includes(secret));
+    assert.equal((await post('/api/setup/github', good, { repos: ['nope'] })).code, 409);
+    assert.equal((await post('/api/quit', {})).code, 401);
+    assert.equal(gone, 0);
+    assert.equal((await post('/api/quit', { authorization: 'Bearer tok' })).code, 200);
+    await until(() => gone === 1);
+    assert.equal((await post('/api/setup/disconnect', good, { tool: 'claude' })).code, 200);
+    assert.ok(!/office-(hook|answer)/.test(settings()));
+  } finally {
+    await o.close();
+    if (before === undefined) delete process.env.AGENT_OFFICE_DIR;
+    else process.env.AGENT_OFFICE_DIR = before;
+  }
+});
+test('the installed app: hooks get a place that stays where the app has none, and an update replaces them', () => {
+  const root = tmp(),
+    data = tmp(),
+    node = path.join(root, 'node'),
+    mark = (kind, build) => fs.writeFileSync(path.join(root, 'packed.json'), JSON.stringify({ kind, version: '1', build }));
+  for (const f of ['hook/office-hook.mjs', 'server/paths.mjs', 'site/js/roles.js', 'package.json', 'node']) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), 'one');
+  }
+  assert.equal(settle({ root, node, data }), null);
+  mark('deb', 'a');
+  assert.equal(settle({ root, node, data }), null);
+  mark('appimage', 'a');
+  const r = settle({ root, node, data }),
+    hook = path.join(r.root, 'hook', 'office-hook.mjs');
+  assert.equal(fs.readFileSync(hook, 'utf8'), 'one');
+  fs.writeFileSync(path.join(root, 'hook/office-hook.mjs'), 'two');
+  settle({ root, node, data });
+  assert.equal(fs.readFileSync(hook, 'utf8'), 'one', 'the same build is not copied again');
+  mark('appimage', 'b');
+  settle({ root, node, data });
+  assert.equal(fs.readFileSync(hook, 'utf8'), 'two');
 });

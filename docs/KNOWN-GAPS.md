@@ -29,6 +29,15 @@
 - Both robots: where they are, batteries, jobs, faults, orders and the battery history on the monitors.
 - Code and charts on desk monitors, the whiteboard and the pictures, also in the live office.
 
+## The app
+
+- The installers aren't signed, so Windows and macOS warn the first time. Signing needs a paid certificate for each.
+- It doesn't start with the computer, has no tray icon and doesn't update itself. A new version is installed over the old one.
+- LiteLLM can't be set up in the app: it needs `LITELLM_BASE_URL` and `LITELLM_API_KEY` in the environment the office starts from.
+- On macOS, moving the app to the bin leaves its entries in the tools' settings. Click **Disconnect** first. The Windows and `.deb` versions take them out themselves.
+- Without Chrome, Edge or Brave the office opens as a normal browser tab, and **Quit the office** can't close that tab.
+- The build tries each app on GitHub's computers, without a graphics card and without a person. Nobody has clicked through the Windows and macOS installers yet.
+
 ## Limits
 
 - Alerts in the browser need an open tab. Messages to your phone don't. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.

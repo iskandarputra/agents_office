@@ -1,0 +1,88 @@
+# Builds the apps for Windows, macOS and Linux, and tries each one. A tag such as v1.10.0 also makes a draft release with them.
+name: apps
+on:
+  pull_request:
+    paths: ['pack/**', 'bin/**', 'server/**', 'hook/**', 'test/**', 'package.json', '.github/workflows/apps.yml']
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux }
+          - { os: macos-latest, name: mac-apple }
+          - { os: macos-15-intel, name: mac-intel }
+          - { os: windows-latest, name: windows }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Unit tests
+        run: npm test
+      - name: Build for Linux
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          echo "46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1  appimagetool" | sha256sum -c
+          chmod +x appimagetool
+          node pack/build.mjs deb
+          APPIMAGETOOL="$PWD/appimagetool" node pack/build.mjs appimage
+          sudo apt-get install -y ./dist/*.deb
+          node pack/smoke.mjs /opt/agent-office
+          sudo apt-get remove -y agent-office
+          (cd dist && ./*.AppImage --appimage-extract >/dev/null)
+          node pack/smoke.mjs dist/squashfs-root
+      - name: Build for macOS
+        if: runner.os == 'macOS'
+        run: |
+          node pack/build.mjs mac
+          hdiutil attach dist/*.dmg -mountpoint /tmp/office
+          cp -R "/tmp/office/Agent Office.app" /tmp/
+          codesign --verify --deep "/tmp/Agent Office.app"
+          node pack/smoke.mjs "/tmp/Agent Office.app/Contents/Resources"
+      - name: Build for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $env:ISCC = $iscc
+          node pack/build.mjs win
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = (Get-ChildItem dist\*-setup.exe).FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          node pack/smoke.mjs "$env:LOCALAPPDATA\Programs\Agent Office"
+          if ($LASTEXITCODE) { exit 1 }
+          $env:AGENT_OFFICE_DIR = "$env:TEMP\office-start"
+          Start-Process "$env:LOCALAPPDATA\Programs\Agent Office\Agent Office.exe"
+          Start-Sleep 6
+          Invoke-RestMethod http://127.0.0.1:4317/api/state | Out-Null
+          Start-Process "$env:LOCALAPPDATA\Programs\Agent Office\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.dmg
+            dist/*.exe
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: apps, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" apps/* --repo "$GITHUB_REPOSITORY" --draft --title "Agent Office ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

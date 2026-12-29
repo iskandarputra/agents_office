@@ -30,7 +30,7 @@ const only = process.argv[2],
       await fn(o.page, o.office);
       await check(`${name}: no errors on the page`, async () =>
         assert.deepEqual(
-          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of/.test(e)),
+          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of|may close only the windows/.test(e)),
           [],
         ),
       );
@@ -192,6 +192,80 @@ await part('demo', { test }, async (p) => {
     await p.click('#infox');
   });
 });
+{
+  // the real setup, with empty folders in place of real settings
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-setup-')),
+    old = Object.fromEntries(['AGENT_OFFICE_DIR', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'HOME', 'USERPROFILE'].map((k) => [k, process.env[k]]));
+  if (!only || only === 'setup') {
+    Object.assign(process.env, { AGENT_OFFICE_DIR: path.join(d, 'data'), CLAUDE_CONFIG_DIR: path.join(d, 'claude'), CODEX_HOME: path.join(d, 'codex'), HOME: d, USERPROFILE: d });
+    fs.mkdirSync(process.env.CLAUDE_CONFIG_DIR);
+    const S = await import('../server/setup.mjs'),
+      settings = () => fs.readFileSync(path.join(d, 'claude', 'settings.json'), 'utf8'),
+      said = (p, r) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('setupsaid').textContent), r, { timeout: 15000 });
+    let gone = 0;
+    await part('setup', { test, live: true, server: { setup: S, quit: () => gone++ } }, async (p, office) => {
+      await check('setup: a window without the key only watches, and says so', async () => {
+        await p.click('#hook');
+        await p.waitForFunction(() => /can only watch/.test(document.body.innerText));
+        assert.ok(!(await shown(p, '#setup')));
+      });
+      await check('setup: the code in the address is swapped for the key, and the page opens by itself', async () => {
+        await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+        await p.reload();
+        await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+        await step(p, 1);
+        assert.equal(new URL(p.url()).hash, '');
+        await p.evaluate(() => window.office.setup.first());
+        assert.ok(await shown(p, '#setup'));
+        assert.ok(!(await shown(p, '#sclaude')));
+        await shot(p, 'setup');
+      });
+      await check('setup: one click connects Claude Code, and its switches show', async () => {
+        await p.click('#stools [aria-label="Connect Claude Code"]');
+        await said(p, 'Connected. Start Claude Code');
+        assert.match(settings(), /office-hook/);
+        assert.ok(await shown(p, '#sclaude'));
+        assert.deepEqual([await p.isChecked('#sanswer'), await p.isChecked('#susage'), await p.isChecked('#sdetail')], [false, true, false]);
+        await p.check('#sanswer');
+        await said(p, 'On, for sessions');
+        assert.match(settings(), /office-answer/);
+        await p.uncheck('#sanswer');
+        await said(p, 'Saved');
+        assert.doesNotMatch(settings(), /office-answer/);
+        await shot(p, 'setup-on');
+      });
+      await check('setup: phone, repositories and another computer', async () => {
+        await p.check('#sphone');
+        await p.waitForSelector('#sphoneo:not([hidden])');
+        assert.match(await text(p, '#sphoneu'), /^https:\/\/ntfy\.sh\/office-/);
+        await p.fill('#srepos', 'nonsense');
+        await p.click('#sgit button');
+        await said(p, "doesn't look like a repository");
+        await p.click('#setup summary');
+        await p.fill('#spcn', 'laptop');
+        await p.click('#spc button');
+        await p.waitForSelector('#spcs code');
+        assert.match(await text(p, '#spcl'), /laptop/);
+        await shot(p, 'setup-more');
+        await p.click('#spcl button');
+        await said(p, "can't report here");
+        await p.uncheck('#sphone');
+        await p.waitForSelector('#sphoneo', { state: 'hidden' });
+      });
+      await check('setup: disconnecting takes everything out again, and Quit closes the office', async () => {
+        await p.click('#stools [aria-label="Disconnect Claude Code"]');
+        await said(p, 'is disconnected');
+        assert.doesNotMatch(settings(), /office-/);
+        await p.click('#setupq');
+        await p.waitForTimeout(500);
+        assert.equal(gone, 1);
+      });
+    });
+    for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+}
 await part('live', { test, live: true }, async (p, office) => {
   await check('live: an empty office says how to connect', async () => {
     assert.ok(await shown(p, '#empty'));
@@ -224,7 +298,7 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.equal(await text(p, '#pname'), 'website');
     assert.match(await text(p, '#panel'), /Needs permission: running git/);
     assert.ok(!(await shown(p, '#askb')) && !(await shown(p, '#askc')) && !(await shown(p, '#say')), 'nothing to answer with unless it was switched on');
-    assert.match(await text(p, '#askq'), /--control/);
+    assert.match(await text(p, '#askq'), /Switch it on under Set up/);
     await shot(p, 'needs-you');
   });
   await check('live: another provider is named', async () => {
@@ -328,7 +402,7 @@ await part('live', { test, live: true }, async (p, office) => {
     office.control.ask({ session: id, tool: 'Bash', input: { command: 'git push', description: '<b>Send it</b>', timeout: 5 } }, (d) => got.push(d));
     await p.waitForFunction(() => office.control.there);
     await step(p, 0.5);
-    assert.match(await text(p, '#askq'), /open the link/, 'without the key there is still nothing to click');
+    assert.match(await text(p, '#askq'), /open the office again/, 'without the key there is still nothing to click');
     assert.ok(!(await shown(p, '#askc')));
     await p.evaluate((k) => {
       office.control.key = k;

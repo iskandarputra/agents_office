@@ -31,14 +31,21 @@ export const TOOLS = {
     group: 'agent-office', // agy keeps hooks in named groups
   },
 };
-export const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'hook', 'office-hook.mjs'),
-  ANSWER = path.join(path.dirname(HOOK), 'office-answer.mjs'),
-  MARKS = ['office-hook.mjs', 'office-answer.mjs'];
-export const STATUS = path.join(path.dirname(HOOK), 'office-status.mjs');
+const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// an installed app can be somewhere else each time it runs, so it keeps a copy of the hooks in one place, see runtime.mjs
+let node = process.execPath;
+export let HOOK = path.join(HERE, 'hook', 'office-hook.mjs'),
+  ANSWER = path.join(HERE, 'hook', 'office-answer.mjs'),
+  STATUS = path.join(HERE, 'hook', 'office-status.mjs');
+export function place(o) {
+  node = o.node;
+  [HOOK, ANSWER, STATUS] = ['office-hook.mjs', 'office-answer.mjs', 'office-status.mjs'].map((f) => path.join(o.root, 'hook', f));
+}
+export const MARKS = ['office-hook.mjs', 'office-answer.mjs'];
 const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
 export const command = (o) =>
   [
-    q(process.execPath),
+    q(node),
     q(HOOK),
     ...(o.tool && o.tool !== 'claude' ? ['--source', o.tool] : []),
     ...(o.account ? ['--account', q(o.account)] : []),
@@ -52,7 +59,7 @@ const answer = (what, secs, o, x) => ({
   hooks: [
     {
       type: 'command',
-      command: [q(process.execPath), q(ANSWER), what, '--for', secs, ...(o.data ? ['--data', q(o.data)] : [])].join(' '),
+      command: [q(node), q(ANSWER), what, '--for', secs, ...(o.data ? ['--data', q(o.data)] : [])].join(' '),
       ...x,
       timeout: secs,
     },
@@ -133,7 +140,7 @@ function addUsage(s, o) {
       ...l,
       type: 'command',
       command: [
-        q(process.execPath),
+        q(node),
         q(STATUS),
         ...(o.account ? ['--account', q(o.account)] : []),
         ...(o.data ? ['--data', q(o.data)] : []),
@@ -209,6 +216,24 @@ export const controlled = (dir, t) =>
   Object.values(read(file(dir, t)).hooks || {})
     .flat()
     .some((g) => g?.hooks?.some?.((h) => typeof h?.command === 'string' && h.command.includes('office-answer.mjs')));
+/** What was chosen when this settings file was connected, read from the file itself. */
+export function chosen(dir, t = 'claude') {
+  const s = read(file(dir, t)),
+    c = (JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] || '' : s.hooks || '').match(/office-hook\.mjs.*?(?=[,}])/) || [''])[0],
+    account = /--account (?:\\"(.*?)\\"|(\S+))/.exec(c);
+  return {
+    detail: c.includes('--detail'),
+    account: account ? account[1] || account[2] : undefined,
+    control: t === 'claude' && controlled(dir, t),
+    usage: t === 'claude' ? ours(s) || String(s.statusLine?.command || '').includes('office-status.mjs') : undefined,
+  };
+}
+/** Whether the hooks in this file are the ones of this office, at the place where they are now. */
+export const current = (dir, t = 'claude') => {
+  const s = read(file(dir, t)),
+    all = JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] : s.hooks || '');
+  return all.includes(JSON.stringify(q(HOOK)).slice(1, -1)) && all.includes(JSON.stringify(q(node)).slice(1, -1));
+};
 export function connect(dir, o = {}) {
   const f = file(dir, o.tool),
     g = TOOLS[o.tool || 'claude'].group;

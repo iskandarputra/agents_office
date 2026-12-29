@@ -47,6 +47,14 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **Restart.** The log is replayed when the server starts, so the room is as you left it.
 
+## The app and Set up
+
+- `node bin/office.mjs` starts the office and opens it with `server/window.mjs`: a window of the Chrome, Edge or Brave that is there, or else the usual browser.
+- A command line can be read by other programs, so the window gets a code, not the key. `Control.once()` makes it, and the page swaps it at `/api/open`. It works once, for a minute. If it's used a second time, the key is replaced and nobody has it.
+- The running program gives its key to nobody. Opening the office again therefore ends the old one (`/api/quit`, with the token) and starts afresh.
+- `site/js/setup.js` is the page, `server/setup.mjs` does the work, also for the commands. `/api/setup` needs the page's key, for reading too: a computer that comes in through a tunnel can open the page, but must not change anything here.
+- `pack/build.mjs` puts Node and the office into an installer, `.github/workflows/apps.yml` builds and tries each on its own system. See [APPS.md](APPS.md). `server/runtime.mjs` copies the hooks to a place that stays, for the AppImage and macOS.
+
 ## Page
 
 | File | Job |

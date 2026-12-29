@@ -31,11 +31,28 @@ With one session you just look at the terminal. With three or more, one of them 
 
 ## Start
 
-You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install and no key to enter.
+**The easy way, without a terminal:** get the app from [Releases](https://github.com/iskandarputra/agents_office/releases), about 100 MB with everything in it.
+
+| | Get | Then |
+|---|---|---|
+| **Windows** | `agent-office-…-setup.exe` | Open it. Windows may warn because the app isn't signed: click **More info**, then **Run anyway** |
+| **macOS** 13.5 or newer | `…-mac-apple.dmg` (M1 and newer) or `…-mac-intel.dmg` | Drag it to Applications and open it. The first time macOS stops it: open **System Settings**, **Privacy & Security**, and click **Open Anyway** |
+| **Ubuntu, Debian** | `…-amd64.deb` | Open it, or `sudo apt install ./agent-office-*.deb` |
+| **Other Linux** | `…-x64.AppImage` | Allow it to run as a program in its properties, then double-click it |
+
+The office opens in its own window. **Set up** opens with it: click **Connect** next to Claude Code, Codex or Antigravity, and start a session. The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
+
+**With Node.js** 20 or newer, from the folder. There is nothing to install and no key to enter.
 
 ```bash
 git clone https://github.com/iskandarputra/agents_office.git
 cd agents_office
+node bin/office.mjs               # opens the same window, with the same Set up
+```
+
+**Or only with commands:**
+
+```bash
 node bin/office.mjs connect       # once: connects Claude Code (hooks, limits, token counts)
 node bin/office.mjs connect agy   # optional, once: connects Antigravity CLI (agy)
 node bin/office.mjs connect codex # optional, once: connects Codex

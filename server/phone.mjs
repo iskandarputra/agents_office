@@ -16,7 +16,11 @@ export function phoneUrl(x) {
   }
 }
 /** Whoever knows an ntfy address can read along, so it has to be one that nobody guesses. */
-export const newTopic = () => `https://ntfy.sh/office-${crypto.randomBytes(12).toString('hex')}`;
+export const newTopic = () => {
+  const L = 'abcdefghjkmnpqrstuvwxyz23456789', // without letters that look alike: you type this on a phone
+    s = Array.from({ length: 15 }, () => L[crypto.randomInt(L.length)]).join('');
+  return `https://ntfy.sh/office-${s.slice(0, 5)}-${s.slice(5, 10)}-${s.slice(10)}`;
+};
 /** "22-7" to hours, or null. */
 export function hours(x) {
   const m = /^(\d{1,2})-(\d{1,2})$/.exec(x || ''),

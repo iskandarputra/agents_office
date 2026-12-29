@@ -8,3 +8,4 @@ pipeline/source/rocketbox/
 pipeline/source/menagerie/
 
 *.mp4
+dist/

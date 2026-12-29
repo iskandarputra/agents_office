@@ -97,7 +97,23 @@ body:not(.live) #alert{display:none}
 #costv b{font-weight:400}
 #side :is(#costv,#pullv) span{color:var(--soft)}
 #costv:hover,#pullv:hover{background:var(--press)}
-#side header{padding:18px 18px 12px}
+#side header{padding:18px 18px 12px;position:relative}
+#setupb{position:absolute;right:8px;top:6px;min-height:44px;padding:0 10px;border-radius:14px;font-size:13px;color:var(--soft)}
+#setupb:hover{background:var(--well);color:var(--ink)}
+#hook{margin:10px 0}
+.slist{list-style:none;margin:0 0 6px;padding:0}
+.slist li{display:grid;grid-template-columns:1fr auto;gap:0 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.slist b{font-weight:550}
+.slist small{grid-column:1;color:var(--soft);font-size:13px}
+.slist .on small{color:var(--ink)}
+.slist .btn{grid-column:2;grid-row:1/3}
+#setup code{display:block;margin:4px 0 8px;padding:10px 12px;border-radius:12px;background:var(--well);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+#setup form{display:flex;gap:8px}
+#setup form input{flex:1;min-width:0;font:inherit;font-size:14px;color:inherit;min-height:44px;padding:0 12px;border:0;border-radius:14px;background:var(--well)}
+#setup details{margin-top:18px}
+#setup summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+#setup{padding-bottom:0}
+#setup .row{position:sticky;bottom:0;flex-wrap:wrap;padding:12px 0 24px;background:inherit}
 #side h2{margin:0;font-size:19px;line-height:1.2;font-weight:600;letter-spacing:-.015em}
 #side header p{margin:3px 0 0;font-size:13px;color:var(--soft)}
 #side header p:not([hidden]){display:flex;align-items:baseline;gap:7px}
@@ -207,7 +223,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 .cset label{display:grid;gap:4px;font-size:13px;color:var(--soft)}
 .cset :is(input,select){width:100%;color:var(--ink)}
 /* hiding names while presenting, and a replay that can't be taken for now */
-.present :is(#use,#workv,#costv,#pullv,#againr,#plook,#pitemr,#people){display:none!important}
+.present :is(#setupb,#use,#workv,#costv,#pullv,#againr,#plook,#pitemr,#people){display:none!important}
 .replaying :is(#need,#alert,#plook,#pitemr){display:none!important}
 #replay{position:fixed;left:0;right:0;bottom:96px;margin:auto;width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;z-index:6;font-variant-numeric:tabular-nums}
 #replay b{font-weight:600;font-size:14px;white-space:nowrap}
@@ -457,14 +473,14 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button">Agents</button>
 <section id="side" class="card ui" aria-label="Agents">
-  <header><h2>Agent office</h2><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
+  <header><button id="setupb" class="islive" type="button">Set up</button><h2>Agent office</h2><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <button id="use" type="button">Usage</button>
   <button id="costv" type="button" hidden>API costs<span></span></button>
   <button id="pullv" type="button" hidden>Pull requests<span></span></button>
   <div id="againr" class="acts"><button id="workv" type="button" title="Time per project">Work</button><button id="briefb" type="button">Brief</button><button id="replayb" type="button">Replay</button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
-  <div id="empty" hidden><p id="emptyt"></p><p id="hook">Not connected yet? In the office folder, run <code>node bin/office.mjs connect</code></p><a href="?demo">See the demo</a></div>
+  <div id="empty" hidden><p id="emptyt"></p><button id="hook" class="btn main" type="button">Set up your AI tools</button><a href="?demo">See the demo</a></div>
   <div id="lists"><ul id="list"></ul>
   <div id="offs" hidden><h3><button id="offh" type="button" aria-expanded="true" aria-controls="offlist"></button><button id="offset" type="button">Settings</button></h3><ul id="offlist"></ul></div></div>
   <p id="more" hidden></p>
@@ -548,6 +564,35 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
   </form>
   <p id="costn" class="soft"></p>
 </dialog>
+<dialog id="setup" class="sheet" aria-labelledby="setupt">
+  <h2 id="setupt">Set up</h2>
+  <p>Connect the AI tools you use. The office adds itself to their settings, keeps everything else in there, and saves a copy of the old settings first.</p>
+  <ul id="stools" class="slist"></ul>
+  <div id="sclaude" hidden>
+    <h3>Claude Code</h3>
+    <label class="opt"><input type="checkbox" id="sanswer">Answer from this page<small>Say yes or no and write to a session here. Without it the office only watches</small></label>
+    <label class="opt"><input type="checkbox" id="susage">Limits and token counts<small>How much of your plan is used</small></label>
+    <label class="opt"><input type="checkbox" id="sdetail">Show my messages and task names<small>They stay on this computer, in the office's activity log</small></label>
+  </div>
+  <h3>When you're away</h3>
+  <label class="opt"><input type="checkbox" id="sphone">Message my phone<small>"A session needs you" when one has waited for a minute. Never which one, because it goes through ntfy.sh</small></label>
+  <div id="sphoneo" hidden>
+    <p class="soft">Get the free app ntfy on your phone, tap + and follow this address. Don't share it: whoever knows it can read along.</p>
+    <code id="sphoneu"></code>
+    <div class="acts"><button id="sphonec" type="button">Copy</button><button id="sphonet" type="button">Send a test</button></div>
+  </div>
+  <h3>Pull requests</h3>
+  <p class="soft">Shows the open ones of these GitHub repositories, with their checks and reviews.</p>
+  <form id="sgit"><input id="srepos" type="text" autocomplete="off" spellcheck="false" placeholder="owner/name, owner/other" aria-label="GitHub repositories"><button class="btn" type="submit">Save</button></form>
+  <p id="sgitn" class="soft"></p>
+  <details><summary>Another computer</summary>
+    <p class="soft">Sessions on a second computer can show in this office. This needs a terminal and SSH.</p>
+    <ul id="spcl" class="slist"></ul>
+    <form id="spc"><input id="spcn" type="text" maxlength="24" autocomplete="off" placeholder="laptop" aria-label="Name of the computer"><button class="btn" type="submit">Add</button></form>
+    <div id="spcs"></div>
+  </details>
+  <div class="row"><button id="setupx" class="btn main" type="button">Done</button><button id="setupq" class="btn" type="button" title="Sessions go on, but nobody watches them until you open the office again">Quit the office</button><span id="setupsaid" class="soft" role="status"></span></div>
+</dialog>
 <dialog id="pulls" class="sheet" aria-labelledby="pullt">
   <h2 id="pullt">Pull requests</h2>
   <div id="pullb"></div>
@@ -595,8 +640,8 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
     <li><b>Work, on the left</b>Hours and requests for each project, ready to copy into an invoice or a message to a client.</li>
   </ul>
   <p class="soft">It helps most with two or more sessions, or work for clients. Nothing leaves this computer.</p>
-  <p class="soft islive">It watches and changes nothing, unless you want more: <code>node bin/office.mjs connect --control</code> lets you answer questions and write to Claude Code sessions right here.</p>
-  <p class="soft isdemo">This is the demo, with invented people. To see your own sessions, get the office folder and run <code>node bin/office.mjs connect</code>, then <code>node bin/office.mjs start</code>.</p>
+  <p class="soft islive">It watches and changes nothing, unless you want more: under <b>Set up</b> you can choose to answer questions and write to Claude Code sessions right here.</p>
+  <p class="soft isdemo">This is the demo, with invented people. To see your own sessions, <a href="https://github.com/iskandarputra/agents_office">get the office</a> for your computer.</p>
   <div class="row"><button id="hellox" class="btn main" type="button">Look around</button><button id="helloa" class="btn islive" type="button">Alert me when one needs me</button></div>
 </dialog>
 <dialog id="arcd" aria-labelledby="arct">

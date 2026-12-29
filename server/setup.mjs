@@ -1,0 +1,158 @@
+// Everything there is to set up, for the page and for the commands. It changes the office's config.json and the settings of the
+// tools you connect, and nothing else. Whoever can call this could also run the commands: it opens no way to answer a session.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import * as C from './connect.mjs';
+import { config } from './paths.mjs';
+import { canSeeSteps } from './sources/antigravity.mjs';
+import { phoneUrl, newTopic, hours, post } from './phone.mjs';
+import { isRepo } from './github.mjs';
+export class Wrong extends Error {} // words for the person, not a bug
+const run = (cmd, args) =>
+  new Promise((ok) =>
+    execFile(cmd, args, { encoding: 'utf8', timeout: 8000, shell: process.platform === 'win32' && cmd === 'agy' }, (e, out) => ok({ out: out || '', missing: e?.code === 'ENOENT', bad: !!e })),
+  );
+export const agyVersion = async () => /\d+\.\d+\.\d+/.exec((await run('agy', ['--version'])).out)?.[0];
+const dataArg = () => process.env.AGENT_OFFICE_DIR && path.resolve(process.env.AGENT_OFFICE_DIR);
+export const linked = () => config().linked || [];
+/** The choices of a connection: from the tool's own settings, and for Codex and Antigravity what the office noted about limits. */
+const now = (x) => {
+  try {
+    if (C.connected(x.dir, x.tool)) {
+      const o = C.chosen(x.dir, x.tool);
+      return { ...o, usage: o.usage ?? x.usage !== false };
+    }
+  } catch {
+    // unreadable: connecting says so
+  }
+  return { usage: x.usage !== false };
+};
+const remember = (tool, dir, o) => {
+  const at = path.dirname(C.file(dir, tool)),
+    l = linked().filter((x) => !(x.tool === tool && x.dir === at));
+  if (o)
+    l.push({ tool, dir: at, ...(o.usage === false ? { usage: false } : {}), ...(o.control ? { control: true } : {}) });
+  config({ linked: l });
+};
+/** Puts the office into one settings folder of a tool. */
+export async function connect(tool, dir, { usage = true, control = false, detail = false, account, steps } = {}) {
+  const c = config();
+  if (c.joined && control) throw new Wrong('Sessions on a joined computer can be watched, not answered.');
+  if (control && tool !== 'claude') throw new Wrong(`Answering from the page works with Claude Code only.`);
+  if (tool === 'agy' && steps === undefined) steps = canSeeSteps(await agyVersion());
+  const o = { tool, account, detail, control, steps, data: dataArg(), usage: usage && !c.joined, port: c.port, usageToken: c.usageToken },
+    r = C.connect(dir, o);
+  remember(tool, dir, { usage, control, detail, account });
+  return r;
+}
+export function disconnect(tool, dir) {
+  const r = C.disconnect(dir, tool);
+  remember(tool, dir, null);
+  return r;
+}
+/** After the port or the office's own place has changed, the settings of the tools have to say so. */
+export const renew = (x) => connect(x.tool, x.dir, now(x));
+export const phone = {
+  set(what, quiet) {
+    const p = config().phone;
+    if (what === 'off') return config({ phone: undefined }), null;
+    const url = what === 'new' ? newTopic() : what ? phoneUrl(what) : p?.url;
+    if (!url) throw new Wrong(what ? 'That has to be a whole address that starts with https, for example one from ntfy.' : 'Set it up first.');
+    if (quiet && quiet !== 'off' && !hours(quiet)) throw new Wrong('Quiet hours look like this: 22-7');
+    return config({ phone: { url, quiet: quiet === undefined ? p?.quiet || null : hours(quiet) } }).phone;
+  },
+  async test() {
+    const p = config().phone;
+    if (!p?.url) throw new Wrong('Set it up first.');
+    try {
+      await post(p.url, 'This is a test from your Agent office.');
+    } catch (e) {
+      throw new Wrong(`${new URL(p.url).host} didn't take it. ${e.message}`);
+    }
+  },
+};
+export function github(list) {
+  const bad = list.find((x) => !isRepo(x));
+  if (bad) throw new Wrong(`${bad} doesn't look like a repository. Write it like this: owner/name`);
+  config({ github: list.length ? [...new Set(list)] : undefined });
+}
+export const computers = {
+  add(name) {
+    const l = config().computers || [];
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,23}$/u.test(name || '')) throw new Wrong('Give it a short name, for example laptop.');
+    if (l.some((x) => x.name === name)) throw new Wrong(`There's already a computer called ${name}.`);
+    const token = crypto.randomBytes(24).toString('hex'),
+      { port } = config({ computers: [...l, { name, token }] });
+    return {
+      there: [`node bin/office.mjs join "${name}" --key ${token} --port ${port}`, 'node bin/office.mjs connect'],
+      here: `ssh -N -R ${port}:127.0.0.1:${port} YOU@${name.replace(/\s+/g, '-')}`,
+    };
+  },
+  remove(name) {
+    const l = config().computers || [];
+    if (!l.some((x) => x.name === name)) throw new Wrong(`There's no computer called ${name || '(no name given)'}.`);
+    config({ computers: l.filter((x) => x.name !== name) });
+  },
+};
+let gh = { at: 0 };
+/** What is set up now. No token is in it. */
+export async function view() {
+  const c = config();
+  if (c.github?.length && Date.now() - gh.at > 60e3) {
+    const r = await run('gh', ['auth', 'status']);
+    gh = { at: Date.now(), state: r.missing ? 'missing' : r.bad ? 'signin' : 'ok' };
+  }
+  return {
+    tools: Object.entries(C.TOOLS).map(([id, t]) => {
+      const l = linked().filter((x) => x.tool === id),
+        dirs = l.length ? l.map((x) => x.dir) : [C.defaultDir(id)],
+        on = [];
+      let broken = '';
+      for (const d of dirs)
+        try {
+          if (C.connected(d, id)) on.push(d);
+        } catch (e) {
+          broken = e.message;
+        }
+      return {
+        id,
+        name: t.name,
+        found: dirs.some((d) => fs.existsSync(t.group ? path.dirname(d) : d)),
+        connected: on.length > 0,
+        accounts: on.length,
+        broken,
+        ...Object.fromEntries(['control', 'detail', 'usage'].map((k) => [k, on.length > 0 && on.every((d) => now({ tool: id, ...l.find((x) => x.dir === d), dir: d })[k])])),
+      };
+    }),
+    phone: c.phone ? { url: c.phone.url, quiet: c.phone.quiet || null } : null,
+    github: { repos: c.github || [], gh: c.github?.length ? gh.state : '' },
+    computers: (c.computers || []).map((x) => x.name),
+  };
+}
+const words = (x) => (Array.isArray(x) ? x.filter((y) => typeof y === 'string') : []);
+/** What the page may ask for. Returns something to show, or nothing. */
+export async function change(what, j) {
+  const tool = Object.hasOwn(C.TOOLS, j.tool || '') ? j.tool : null,
+    dirs = tool && (linked().some((x) => x.tool === tool) ? linked().filter((x) => x.tool === tool) : [{ tool, dir: C.defaultDir(tool) }]);
+  if (what === 'connect' || what === 'options') {
+    if (!tool) throw new Wrong('I don’t know that tool.');
+    const o = {};
+    for (const k of ['usage', 'control', 'detail']) if (typeof j[k] === 'boolean') o[k] = j[k];
+    const skipped = [];
+    for (const x of dirs) skipped.push(...(await connect(tool, x.dir, { ...now(x), ...o })).skipped);
+    return { skipped };
+  }
+  if (what === 'disconnect') {
+    if (!tool) throw new Wrong('I don’t know that tool.');
+    for (const x of dirs) disconnect(tool, x.dir);
+  } else if (what === 'phone') phone.set(j.on === false ? 'off' : typeof j.url === 'string' && j.url ? j.url : config().phone ? '' : 'new', typeof j.quiet === 'string' ? j.quiet : undefined);
+  else if (what === 'phone-test') await phone.test();
+  else if (what === 'github') {
+    github(words(j.repos));
+    gh.at = 0;
+  } else if (what === 'computer-add') return computers.add(j.name);
+  else if (what === 'computer-remove') computers.remove(j.name);
+  else throw new Wrong('I don’t know that setting.');
+}

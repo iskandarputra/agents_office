@@ -18,6 +18,7 @@ import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
 import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
+import { Setup } from './setup.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
 import { Replay } from './replay.js';
@@ -1053,6 +1054,7 @@ async function start() {
     control,
     yours,
     brief,
+    setup,
     replay,
     told,
     you,
@@ -1091,6 +1093,7 @@ async function start() {
   document.body.classList.add('ready');
   hello();
   if (live) {
+    if (!window.__test) setup.first(); // when hello isn't open
     brief.start();
     setInterval(() => alerts.tick(), 15e3);
     setInterval(told, 60e3);
@@ -1667,6 +1670,7 @@ $('pico').onchange = (e) => {
 picture(true);
 const control = new Control({ say: (t) => ui.say(t) });
 control.onChange = () => sel && panel(true);
+const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
@@ -1779,6 +1783,7 @@ $('why').onclick = () => {
   $('hello').showModal();
 };
 $('hellox').onclick = () => $('hello').close();
+$('hello').onclose = () => live && setup.first();
 $('helloa').onclick = () => {
   $('hello').close();
   if (!alerts.on) alerts.set(true);

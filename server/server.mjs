@@ -42,6 +42,8 @@ export function createOffice({
   computers = () => [], // others that may report here: { name, token }
   phone = () => null,
   github = {},
+  setup = null, // setup.mjs, when the page may set things up
+  quit = null, // closes the office program
   codex = [],
   codexCommand,
   agy = false,
@@ -51,6 +53,8 @@ export function createOffice({
   keepHours = 12,
   site = SITE,
 } = {}) {
+  const codexDirs = typeof codex === 'function' ? codex : () => codex,
+    agyOn = typeof agy === 'function' ? agy : () => agy;
   const usage = new Usage({ file: usageFile, litellm: litellm?.url });
   const work = new Work({ file: workFile, rules });
   const costs = new Costs({
@@ -200,30 +204,31 @@ export function createOffice({
         });
     };
   };
+  const when = (on, f) => () => on() && f();
   const ask = [
     ...(litellm?.url ? [every(60e3, 'litellm', () => readLiteLLM(litellm))] : []),
-    ...(codex.length
+    ...(typeof codex === 'function' || codex.length
       ? [
-          every(600e3, 'codex', async () => {
+          when(() => codexDirs().length, every(600e3, 'codex', async () => {
             const all = await Promise.all(
-              codex.map(async (dir) => ({
+              codexDirs().map(async (dir) => ({
                 account: accountOf(dir, '.codex'),
                 ...(await readCodexAccount({ dir, ...codexCommand })),
               })),
             );
             for (const a of all) if (a.state === 'ok') usage.limits({ source: 'codex', account: a.account, windows: a.windows });
             return all;
-          }),
+          })),
         ]
       : []),
     ...(agy
       ? [
-          every(300e3, 'agy', async () => {
+          when(agyOn, every(300e3, 'agy', async () => {
             const r = await readAgyAccount(agyCommand);
             if (r.state === 'ok')
               for (const g of r.groups) usage.limits({ source: 'antigravity', account: g.group, windows: g.windows, at: r.at });
             return r;
-          }),
+          })),
         ]
       : []),
   ];
@@ -275,6 +280,7 @@ export function createOffice({
   };
 
   /** Budgets and "Refresh now": only from the office's own page, never from another site or a plain form. */
+  const OPEN = 'This window can only watch. Close it and open the office again.';
   const ours = (q, r, what) => {
     if (q.headers['sec-fetch-site'] !== 'same-origin' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
       q.resume();
@@ -292,6 +298,25 @@ export function createOffice({
         j = JSON.parse(b || '{}');
       } catch {
         return send(r, 400, { error: 'Not JSON' });
+      }
+      if (what === 'open') {
+        const key = control.trade(j?.code);
+        return send(r, key ? 200 : 410, key ? { key } : { error: 'This link was used before or is too old' });
+      }
+      if (what.startsWith('setup/')) {
+        if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
+        if (!setup) return send(r, 404, { error: 'Not found' });
+        if (what === 'setup/quit') {
+          if (!quit) return send(r, 409, { error: 'Close it where you started it.' });
+          send(r, 200, {});
+          return setTimeout(quit, 100);
+        }
+        try {
+          const got = await setup.change(what.slice(6), j && typeof j === 'object' ? j : {});
+          return send(r, 200, { ...(await setup.view()), got });
+        } catch (e) {
+          return send(r, 409, { error: e.message });
+        }
       }
       if (what === 'settings') costs.settings(j);
       else if (what === 'check') {
@@ -359,6 +384,14 @@ export function createOffice({
       });
       return;
     }
+    if (url.pathname === '/api/quit' && q.method === 'POST') {
+      // the app was started again and takes over
+      q.resume();
+      if (!quit || !ok(q.headers.authorization)) return send(r, 401, { error: 'Wrong or missing token' });
+      send(r, 200, {});
+      return setTimeout(quit, 100);
+    }
+    if ((url.pathname === '/api/open' || url.pathname.startsWith('/api/setup/')) && q.method === 'POST') return ours(q, r, url.pathname.slice(5));
     if (url.pathname.startsWith('/api/costs/') && q.method === 'POST') return ours(q, r, url.pathname.slice(11));
     if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
@@ -371,6 +404,12 @@ export function createOffice({
     if (url.pathname === '/api/work') return send(r, 200, { ...work.report(usage.projects()), litellm: costs.projects() });
     if (url.pathname === '/api/costs') return send(r, 200, costs.report());
     if (url.pathname === '/api/notices') return send(r, 200, [...costs.notices(), ...usage.notices(), ...pulls.notices()]);
+    if (url.pathname === '/api/setup') {
+      if (!setup) return send(r, 404, { error: 'Not found' });
+      // only for the user's own window: a computer that reports here through a tunnel can open the page too
+      if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
+      return setup.view().then((x) => send(r, 200, { ...x, quit: !!quit, litellm: !!litellm?.url }), (e) => send(r, 500, { error: e.message }));
+    }
     if (url.pathname === '/api/github') {
       pulls.check();
       return send(r, 200, pulls.report());
