@@ -7,6 +7,11 @@ export const PORT = 4317;
 export const dataDir = () =>
   process.env.AGENT_OFFICE_DIR ||
   path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'agent-office');
+/** A path the way people write it: ~ for their own folder. */
+export const short = (p) => {
+  const h = os.homedir();
+  return p === h ? '~' : p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p;
+};
 /** Accounts are told apart by their settings folder: ~/.claude is "default", ~/.claude-work is "claude-work". */
 export const accountOf = (dir, home) =>
   dir && path.resolve(dir) !== path.join(os.homedir(), home) ? path.basename(path.resolve(dir)).replace(/^\./, '') : 'default';

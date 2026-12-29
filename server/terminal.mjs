@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFile } from 'node:child_process';
 import { TOOLS, connected, defaultDir } from './connect.mjs';
-import { linked } from './setup.mjs';
+import { linked, accounts } from './setup.mjs';
+import { short } from './paths.mjs';
 export const LIMIT = { open: 12, keep: 400e3, write: 2e5, task: 20000 };
 const WIN = process.platform === 'win32',
   MAC = process.platform === 'darwin',
@@ -65,11 +66,7 @@ const isDir = (p) => {
     return false;
   }
 };
-/** A path the way people write it: ~ for their own folder. */
-export const short = (p) => {
-  const h = os.homedir();
-  return p === h ? '~' : p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p;
-};
+export { short };
 const PROJECT = ['.git', 'package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'pom.xml', 'composer.json'];
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 /** The folders in a folder, for choosing one by clicking: { at, up, list }. What's typed may still be half a name: then only those that begin with it. */
@@ -136,9 +133,14 @@ export async function find(text, root = os.homedir()) {
   };
 }
 /** Starts a real terminal. Returns { write, size, kill }. */
-function start({ id, bin, args = [], cwd, cols, rows, data, exit }) {
+function start({ id, bin, args = [], set, cwd, cols, rows, data, exit }) {
   const env = surroundings(id),
-    line = bin && [bin, ...args.map(sh)].join(' ');
+    // your shell's own files may choose an account too, so this comes after them
+    line = bin && [...(set ? ['env', ...(set[1] ? [sh(set.join('='))] : ['-u', set[0]])] : []), bin, ...args.map(sh)].join(' ');
+  if (set && WIN) {
+    if (set[1]) env[set[0]] = set[1];
+    else for (const k of Object.keys(env)) if (k.toUpperCase() === set[0]) delete env[k];
+  }
   if (pty()) {
     const p = WIN
       ? pty().spawn(bin ? env.ComSpec || 'cmd.exe' : 'powershell.exe', bin ? ['/c', bin, ...args] : ['-NoLogo'], { name: 'xterm-256color', cols, rows, cwd, env })
@@ -223,7 +225,12 @@ export class Terminals {
   }
   /** Which of the tools can be started. Asked in your own shell, because an app opened from a menu knows fewer places. */
   tools() {
-    const tell = () => this.known.list.map((t) => ({ ...t, connected: shown(t.id) }));
+    const tell = () =>
+      this.known.list.map((t) => {
+        // an account that the office doesn't know could be anything, such as an old copy. Set up shows those
+        const l = accounts(t.id).filter((x) => x.main || x.connected);
+        return { ...t, connected: shown(t.id), accounts: l.length > 1 || (l[0] && l[0].dir !== path.resolve(defaultDir(t.id))) ? l.map((x) => ({ dir: short(x.dir), name: x.name, connected: x.connected })) : [] };
+      });
     if (this.known && Date.now() - this.known.at < 60e3) return tell();
     const all = Object.entries(TOOLS);
     let have = [];
@@ -236,17 +243,19 @@ export class Terminals {
     return tell();
   }
   list() {
-    return [...this.all.values()].map(({ id, tool, name, cwd, at, over }) => ({ id, tool, name, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over }));
+    return [...this.all.values()].map(({ id, tool, name, account, cwd, at, over }) => ({ id, tool, name, account, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over }));
   }
   get running() {
     return [...this.all.values()].filter((t) => !t.over).length;
   }
-  /** task: what the tool should do first. again: go on with the last session in this folder. */
-  open({ tool = '', cwd, cols, rows, task = '', again = false } = {}) {
+  /** account: the settings folder of the account, when there's more than one. task: what the tool should do first. again: go on with the last session in this folder. */
+  open({ tool = '', account = '', cwd, cols, rows, task = '', again = false } = {}) {
     if (!this.on()) return { error: 'Terminals are switched off in Settings, Set up.' };
     const no = missing();
     if (no) return { error: no };
     if (tool && !Object.hasOwn(TOOLS, tool)) return { error: 'I don’t know that tool.' };
+    const who = tool && account && TOOLS[tool].env ? accounts(tool).find((x) => x.dir === home(account)) : null;
+    if (account && !who) return { error: 'That account isn’t on this computer any more. Look in Settings, Set up.' };
     if (this.all.size >= LIMIT.open) return { error: `There are already ${LIMIT.open} terminals. Close one first.` };
     const dir = home(cwd);
     if (!isDir(dir)) return { error: `There’s no folder at ${dir}.` };
@@ -256,12 +265,13 @@ export class Terminals {
     // "cmd" on Windows would take parts of a text as commands. There it's typed when the tool is ready, see ready()
     const args = [...(again ? AGAIN[tool] : []), ...(first && !WIN ? ASK[tool](first) : [])],
       id = crypto.randomBytes(6).toString('hex'),
-      t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
+      t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', account: who?.name || '', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
     try {
       t.p = start({
         id,
         bin: tool && TOOLS[tool].bin,
         args,
+        set: who && [TOOLS[tool].env, who.main ? '' : who.dir], // for the main one, a tool looks in other places when its folder is named
         cwd: dir,
         cols: num(cols, 100, 20, 500),
         rows: num(rows, 30, 5, 200),

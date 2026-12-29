@@ -71,6 +71,7 @@ export function createOffice({
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
   terminal = () => false, // whether the page may open terminals
+  web = null, // opens a website in the usual browser
   window: openAgain = null, // opens another window of this office, with a code for it
   codex = [],
   codexCommand,
@@ -323,10 +324,10 @@ export function createOffice({
     agents: () => [...state.agents.values()],
     busy: (dir) => busyAt(dir),
     // what a plan's limit or your budget says. A limit that nobody has told us can't hold anything back
-    hold(tool, percent) {
+    hold(tool, percent, account) {
       const now = Date.now();
       for (const l of usage.limitsBy.values())
-        for (const w of Object.values(l.windows)) if (TOOL[l.source] === tool && w.used >= percent && (w.resets || 0) * 1000 > now) return `Waiting: ${Math.round(w.used)}% of a plan’s limit is used.`;
+        for (const w of Object.values(l.windows)) if (TOOL[l.source] === tool && (!account || (l.account || 'default') === (account === 'main' ? 'default' : account)) && w.used >= percent && (w.resets || 0) * 1000 > now) return `Waiting: ${Math.round(w.used)}% of a plan’s limit is used.`;
       return costs.notices().some((n) => n.kind === 'budget' && n.level >= 100) ? 'Waiting: your budget is used up.' : '';
     },
     changed: () => push(),
@@ -481,6 +482,7 @@ export function createOffice({
           await fresh.check(true);
           return send(r, 200, fresh.report());
         }
+        if (what === 'setup/web') return (await web?.(j?.url)) ? send(r, 200, {}) : send(r, 409, { error: 'I couldn’t open that in your browser.' });
         if (what === 'setup/remote') {
           const x = j?.on === false ? (remote.off(), {}) : await remote.on(j?.ip);
           return send(r, x.error ? 409 : 200, { ...x, remote: remote.view() });

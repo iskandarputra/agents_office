@@ -226,10 +226,11 @@ await part('demo', { test }, async (p) => {
       settings = () => fs.readFileSync(path.join(d, 'claude', 'settings.json'), 'utf8'),
       said = (p, r) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('setupsaid').textContent), r, { timeout: 15000 });
     let gone = 0;
+    const webs = [];
     const R = 'https://github.com/iskandarputra/agents_office/releases/tag/v',
       github = async (url) =>
         url.endsWith('/latest') ? { status: 302, headers: new Headers({ location: `${R}9.1.0` }) } : { ok: true, status: 200, json: async () => ({ body: '## New\n- **Something** you will like\n- <b>Not</b> markup\n', assets: [{ name: 'agent-office-9.1.0-amd64.deb' }, { name: 'agent-office-9.1.0-arm64.deb' }] }) };
-    await part('setup', { test, live: true, server: { setup: S, terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
+    await part('setup', { test, live: true, server: { setup: S, web: async (u) => webs.push(u), terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
         await p.waitForSelector('#setupno:not([hidden])');
@@ -237,7 +238,7 @@ await part('demo', { test }, async (p) => {
         assert.ok(!(await shown(p, '#stools')));
       });
       await check('setup: the code in the address is swapped for the key, and the page opens by itself', async () => {
-        await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+        await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}&own`);
         await p.reload();
         await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
         await step(p, 1);
@@ -415,7 +416,12 @@ await part('demo', { test }, async (p) => {
       });
       await check('setup: a newer version is offered, with the right file, and can wait', async () => {
         await p.click('#about');
-        assert.match(await text(p, '#updbox'), /1\.0\.0/); // it may have looked by itself already
+        assert.match(await text(p, '#infoh'), /Version 1\.0\.0.*Iskandar Putra/s);
+        await shot(p, 'about');
+        // the office's own window has a browser profile where nobody is signed in, so links go to your usual browser
+        await p.click('#infoh a:last-child');
+        for (let i = 0; i < 40 && !webs.length; i++) await p.waitForTimeout(50);
+        assert.deepEqual([webs, p.context().pages().length], [['https://github.com/iskandarputra/agents_office'], 1]);
         await p.click('#updk');
         await p.waitForFunction(() => document.getElementById('updt').textContent === 'Version 9.1.0 is here');
         assert.match(await p.getAttribute('#updg', 'href'), /download\/v9\.1\.0\/agent-office-9\.1\.0-(amd|arm)64\.deb$/);
@@ -429,6 +435,44 @@ await part('demo', { test }, async (p) => {
         await p.click('#upds');
         assert.ok(!(await shown(p, '#upd')));
         await p.click('#setupb');
+      });
+      await check('setup: another account shows by itself, connects on its own, and can be chosen for a task', async () => {
+        const at = path.join(d, '.claude-work');
+        fs.mkdirSync(at);
+        fs.writeFileSync(path.join(at, 'settings.json'), '{}');
+        await p.evaluate(() => (document.getElementById('setup').close(), window.office.setup.show()));
+        await p.waitForSelector('#stools [aria-label="Connect Claude Code, work"]');
+        await p.locator('#stools').scrollIntoViewIfNeeded();
+        await shot(p, 'setup-accounts');
+        await p.click('#stools [aria-label="Connect Claude Code, work"]');
+        await said(p, 'Connected. Start Claude Code');
+        assert.match(fs.readFileSync(path.join(at, 'settings.json'), 'utf8'), /--account \\"work\\"/);
+        // New task has a button for each, and starts the one you click
+        const was = [office.terminals.tools, office.terminals.open];
+        let got = null;
+        office.terminals.tools = () => [{ id: 'claude', name: 'Claude Code', connected: true, accounts: [{ dir: '~/claude', name: 'main', connected: true }, { dir: '~/.claude-work', name: 'work', connected: true }] }];
+        office.terminals.open = (x) => ((got = x), { error: 'Not in this check.' });
+        try {
+          await p.click('#setupx');
+          await p.click('#termb');
+          await p.locator('#termt button', { hasText: 'Claude Code, work' }).waitFor() /* the buttons of last time show until the server has answered */;
+          assert.deepEqual(await p.locator('#termt b').allTextContents(), ['Claude Code, main', 'Claude Code, work', 'Just a terminal']);
+          await p.waitForFunction(() => document.getElementById('termpath').textContent);
+          await shot(p, 'terminal-accounts');
+          await p.click('#termt button:nth-child(2)');
+          await p.waitForFunction(() => /Not in this check/.test(document.getElementById('termsaid').textContent));
+          assert.deepEqual([got.tool, got.account], ['claude', '~/.claude-work']);
+        } finally {
+          [office.terminals.tools, office.terminals.open] = was;
+        }
+        await p.click('#termx');
+        await p.evaluate(() => window.office.setup.show());
+        await p.click('#stools [aria-label="Disconnect Claude Code, work"]');
+        await said(p, 'Claude Code, work is disconnected');
+        assert.match(settings(), /office-hook/, 'the other account stays connected');
+        fs.rmSync(at, { recursive: true });
+        await p.evaluate(() => (document.getElementById('setup').close(), window.office.setup.show()));
+        await p.waitForSelector('#stools [aria-label="Disconnect Claude Code"]');
       });
       await check('setup: disconnecting takes everything out again, and Quit closes the office', async () => {
         await p.click('#stools [aria-label="Disconnect Claude Code"]');

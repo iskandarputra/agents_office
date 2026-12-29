@@ -18,7 +18,7 @@ const step = (x) => {
   return Object.hasOwn(ASK, x?.tool || '') && text && text.length <= LIMIT.text ? { tool: x.tool, text } : null;
 };
 export class Tasks {
-  /** agents(): everybody as in state.mjs. busy(dir): somebody works there. hold(tool, percent): why nothing should start now, or ''. */
+  /** agents(): everybody as in state.mjs. busy(dir): somebody works there. hold(tool, percent, account): why nothing should start now, or ''. */
   constructor({ file = null, terminals, agents, busy = () => false, hold = () => '', changed = () => {} }) {
     Object.assign(this, { file, terminals, agents, busy, hold, changed });
     this.all = new Map();
@@ -30,7 +30,7 @@ export class Tasks {
           const then = (Array.isArray(t.then) ? t.then : []).map(step).filter(Boolean).slice(0, LIMIT.steps);
           const run = t.state === 'run';
           this.all.set(t.id, {
-            ...step(t), id: t.id, dir: t.dir, then, at: Number(t.at) || Date.now(), ended: Number(t.ended) || 0, step: Number.isInteger(t.step) ? Math.max(0, Math.min(t.step, then.length)) : 0,
+            ...step(t), account: typeof t.account === 'string' ? t.account.slice(0, 500) : '', id: t.id, dir: t.dir, then, at: Number(t.at) || Date.now(), ended: Number(t.ended) || 0, step: Number.isInteger(t.step) ? Math.max(0, Math.min(t.step, then.length)) : 0,
             copy: !!t.copy, made: git.isCopy(t.made) ? t.made : null, state: run ? 'stopped' : ['todo', 'done', 'failed', 'stopped'].includes(t.state) ? t.state : 'todo', note: run ? 'The office was closed while it ran.' : String(t.note || '').slice(0, 300),
           });
         }
@@ -46,12 +46,16 @@ export class Tasks {
     fs.writeFileSync(t, JSON.stringify([...this.all.values()].map(({ term, session, begun, ...x }) => x), null, 1), { mode: 0o600 });
     fs.renameSync(t, this.file);
   }
+  /** The name of its account, or '' when the tool has only one. */
+  account(t) {
+    return (t.account && this.terminals.tools().find((x) => x.id === t.tool)?.accounts?.find((x) => x.dir === t.account)?.name) || '';
+  }
   /** Where it works. */
   dir(t) {
     return t.made ? path.join(t.made.work, t.made.sub) : t.dir;
   }
   /** also: a second tool that gets the same. Each then has a copy of its own. Returns { error } or { ids, term, error }. */
-  async add({ text, tool, dir, copy, then, also, start } = {}) {
+  async add({ text, tool, account = '', dir, copy, then, also, start } = {}) {
     const first = step({ text, tool }),
       more = (Array.isArray(then) ? then : []).slice(0, LIMIT.steps),
       steps = more.map(step),
@@ -64,13 +68,17 @@ export class Tasks {
     const have = this.terminals.tools(),
       no = [tool, also, ...steps.map((s) => s.tool)].filter(Boolean).find((x) => !have.find((h) => h.id === x)?.connected);
     if (no) return { error: `Connect ${TOOLS[no].name} in Settings, Set up first. Without that, the board can’t tell when it’s done.` };
+    const mine = have.find((h) => h.id === tool).accounts || [],
+      who = mine.find((x) => x.dir === account);
+    if (account && !who) return { error: 'That account isn’t on this computer any more. Look in Settings, Set up.' };
+    if (who && !who.connected) return { error: `Connect ${TOOLS[tool].name}, ${who.name} in Settings, Set up first. Without that, the board can’t tell when it’s done.` };
     if (copy || also) {
       const bad = await git.canCopy(at);
       if (bad) return { error: bad };
     }
     const ids = [tool, also].filter(Boolean).map((x) => {
       const id = crypto.randomBytes(6).toString('hex');
-      this.all.set(id, { id, text: first.text, tool: x, dir: at, copy: !!(copy || also), made: null, then: steps, step: 0, state: 'todo', note: '', at: Date.now(), ended: 0 });
+      this.all.set(id, { id, text: first.text, tool: x, account: x === tool ? account : '', dir: at, copy: !!(copy || also), made: null, then: steps, step: 0, state: 'todo', note: '', at: Date.now(), ended: 0 });
       return id;
     });
     this.save();
@@ -100,7 +108,7 @@ export class Tasks {
   go(t) {
     const s = t.step ? t.then[t.step - 1] : t;
     this.room();
-    const r = this.terminals.open({ tool: s.tool, cwd: this.dir(t), task: s.text });
+    const r = this.terminals.open({ tool: s.tool, account: s.tool === t.tool ? t.account : '', cwd: this.dir(t), task: s.text });
     if (r.error) this.end(t, 'failed', r.error);
     else {
       Object.assign(t, { state: 'run', note: '', term: r.id, session: '', begun: Date.now(), ended: 0 });
@@ -158,7 +166,7 @@ export class Tasks {
     if (run.some((t) => !waits(t))) return;
     // one that waits for you keeps its folder. Another may only work elsewhere or in a copy
     const t = todo.find((x) => x.copy || (!run.some((y) => this.dir(y) === x.dir) && !this.busy(x.dir))),
-      held = t ? this.hold(t.tool, s.percent) : 'What’s left needs a folder where somebody is still busy.';
+      held = t ? this.hold(t.tool, s.percent, this.account(t)) : 'What’s left needs a folder where somebody is still busy.';
     if (held !== s.held) {
       s.held = held;
       this.save();
@@ -221,11 +229,12 @@ export class Tasks {
   }
   /** For the page with the key. */
   async view() {
+    const name = (t, tool) => `${TOOLS[tool].name}${tool === t.tool && this.account(t) ? `, ${this.account(t)}` : ''}`;
     const list = await Promise.all(
       [...this.all.values()].map(async (t) => {
         const a = this.who(t);
         return {
-          id: t.id, text: t.text, tool: t.tool, name: TOOLS[t.tool].name, dir: short(t.dir), folder: path.basename(t.dir), then: t.then.map((s) => ({ ...s, name: TOOLS[s.tool].name })), step: t.step, state: t.state, note: t.note, ended: t.ended,
+          id: t.id, text: t.text, tool: t.tool, name: name(t, t.tool), dir: short(t.dir), folder: path.basename(t.dir), then: t.then.map((s) => ({ ...s, name: name(t, s.tool) })), step: t.step, state: t.state, note: t.note, ended: t.ended,
           copy: t.copy, made: t.made && { branch: t.made.branch, ...(await git.about(t.made)) }, session: a?.id || '', term: this.terminals.all.has(t.term) ? t.term : '', need: !!a?.need,
           late: t.state === 'run' && !a && Date.now() - t.begun > 20e3,
         };

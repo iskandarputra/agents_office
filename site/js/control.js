@@ -57,7 +57,10 @@ export class Control {
     this.key = null;
     const once = /[#&]open=([0-9a-f]{20,})/.exec(location.hash);
     const m = /[#&]key=([0-9a-f]{20,})/.exec(location.hash);
+    this.own = false; // whether this window has a browser profile of its own, where nobody is signed in
     try {
+      if (/[#&]own\b/.test(location.hash)) sessionStorage.setItem(`${KEY}.own`, '1');
+      this.own = !!sessionStorage.getItem(`${KEY}.own`);
       if (m) {
         sessionStorage.setItem(KEY, m[1]);
         history.replaceState(null, '', location.pathname + location.search); // not in the history, not on a screenshot
@@ -77,6 +80,13 @@ export class Control {
   /** Some session can be answered from the page, though maybe not from this one. */
   get there() {
     return this.rev !== '|';
+  }
+  /** Opens a website: from the office's own window in your usual browser. Returns false when the page has to do it. */
+  web(url) {
+    if (!this.own || !this.key) return false;
+    const no = (e) => this.say_(e || 'The office program isn’t running. Open the office again.');
+    fetch('api/setup/web', { method: 'POST', headers: { 'x-office-key': this.key, 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).then(async (r) => r.ok || no((await r.json()).error), () => no());
+    return true;
   }
   /** The office's own window comes with a code that works once. */
   async trade(code) {

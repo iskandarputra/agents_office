@@ -9,7 +9,7 @@ import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
 import { canSeeSteps } from '../server/sources/antigravity.mjs';
 import * as S from '../server/setup.mjs';
-import { openWindow } from '../server/window.mjs';
+import { openWindow, openWeb } from '../server/window.mjs';
 import { packed, settle } from '../server/runtime.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
 const [cmd = 'app', ...rest] = process.argv.slice(2),
@@ -102,6 +102,7 @@ const make = async (quit) => {
     tray: () => config().tray !== false && !has('--no-window'),
     pluginDir: path.join(dataDir(), 'plugins'),
     updates: { version: JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, kind: packed()?.kind || null, on: () => config().updates !== false },
+    web: openWeb,
     window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
 };
@@ -298,6 +299,8 @@ try {
       }
       console.log(`${C.TOOLS[x.tool].name}: ${on ? 'connected' : 'not connected any more'}${may ? ', and you can answer from the page' : ''} (${C.file(x.dir, x.tool)})`);
     }
+    for (const t of ['claude', 'codex'])
+      for (const x of S.accounts(t)) if (!x.main && !x.connected && !linked().some((y) => y.tool === t && y.dir === x.dir)) console.log(`${C.TOOLS[t].name}: another account in ${x.dir}, not connected`);
     try {
       const s = await (await fetch(`http://127.0.0.1:${c.port}/api/state`, { signal: AbortSignal.timeout(1500) })).json();
       console.log(

@@ -22,13 +22,15 @@ Everything from `connect` to `computers` is also on the page, under **Set up**. 
 
 Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, `OPENCODE_CONFIG_DIR` or `~/.config/opencode`, `~/.gemini` (`gemini`), `COPILOT_HOME` or `~/.copilot`, `QWEN_HOME` or `~/.qwen`, and `~/.gemini/config` for `agy`. OpenCode and Copilot get a file of their own there; the others get entries in their settings.
 
+Other accounts of Claude Code and Codex are found by their folder's name, such as `~/.claude-work`, and by a settings or sign-in file in it, which isn't read. `status` lists those that aren't connected. The switches under Claude Code in **Set up** are for all its accounts; `connect --dir` sets one apart.
+
 `--detail` also shows your messages and task names. They stay on this computer, and they are written to the activity log.
 
 `--control` lets you answer and write to sessions on the page. Open the link with `#key=` that `start` prints; the key stays in that tab until the office closes. Running `connect` again without it takes it away.
 
 ## Terminal
 
-Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the README, under Terminal.
+Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the [guide](GUIDE.md#terminal).
 
 ## New versions
 
@@ -82,7 +84,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. The office's own window has a browser profile of its own (`window` in the office's folder), so it keeps its own choices. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 
