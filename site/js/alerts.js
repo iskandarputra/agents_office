@@ -132,7 +132,7 @@ export class Alerts {
     }
   }
 }
-const TOOL = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+const TOOL = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', copilot: 'Copilot CLI', qwen: 'Qwen Code', antigravity: 'Antigravity' };
 /** The words for a notice. It can show on a shared screen, so it names no project and no amount. */
 export function noticeText(n) {
   const at = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

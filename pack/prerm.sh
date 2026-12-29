@@ -1,5 +1,5 @@
 #!/bin/sh
-# Before the office goes, it takes its entries out of the settings of Claude Code, Codex and Antigravity. An update leaves them.
+# Before the office goes, it takes its entries out of the settings of the tools it is connected to. An update leaves them.
 if [ "$1" = remove ]; then
   getent passwd | while IFS=: read -r name _ id _ _ home _; do
     if [ "$id" -ge 1000 ] && [ -f "$home/.local/share/agent-office/config.json" ]; then

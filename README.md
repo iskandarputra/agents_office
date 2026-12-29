@@ -1,10 +1,10 @@
 # Agent office
 
-**A live 3D virtual office where your Claude Code, Antigravity & Codex AI agents work at real desks, wave when they need approval, and get coffee from a humanoid robot.**
+**A live 3D virtual office where your Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI, Qwen Code & Antigravity AI agents work at real desks, wave when they need approval, and get coffee from a humanoid robot.**
 
 ![Live 3D office with multiple AI coding sessions working at desks, Claude Code and Antigravity quota bars on the left, and room views at the bottom](docs/office.jpg)
 
-A realistic, local-first 3D office where every person is one of your live AI coding sessions (**Claude Code**, **Antigravity (`agy`)**, **Codex**, or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs 100% on your own computer with zero `npm install` needed. By itself it only watches; if you switch it on, you can also [answer Claude Code and write to it](#answer-from-the-page) right on the page.
+A realistic, local-first 3D office where every person is one of your live AI coding sessions (**Claude Code**, **Codex**, **OpenCode**, **Gemini CLI**, **Copilot CLI**, **Qwen Code**, **Antigravity (`agy`)**, or your own scripts). Someone types: that session is working. Someone waves: it needs an answer from you. It runs 100% on your own computer with zero `npm install` needed. By itself it only watches; if you switch it on, you can also [answer Claude Code and write to it](#answer-from-the-page) right on the page, and a [terminal](#terminal) is built in.
 
 ![Roofless architectural overview of the full 3D office floorplan showing desks, meeting room, kitchen, lounge, operations board, server rack, lobby, and electronics lab](docs/overview.jpg)
 
@@ -40,7 +40,7 @@ With one session you just look at the terminal. With three or more, one of them 
 | **Ubuntu, Debian** | `…-amd64.deb` | Open it, or `sudo apt install ./agent-office-*.deb` |
 | **Other Linux** | `…-x64.AppImage` | Allow it to run as a program in its properties, then double-click it |
 
-The office opens in its own window. **Set up** opens with it: click **Connect** next to Claude Code, Codex or Antigravity, and start a session. The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Settings**, **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
+The office opens in its own window. **Set up** opens with it: click **Connect** next to the tools you use, and start a session: in your own terminal, or in the one [in the office](#terminal). The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Settings**, **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
 
 **With Node.js** 20 or newer, from the folder. There is nothing to install and no key to enter.
 
@@ -55,7 +55,7 @@ node bin/office.mjs               # opens the same window, with the same Set up
 ```bash
 node bin/office.mjs connect       # once: connects Claude Code (hooks, limits, token counts)
 node bin/office.mjs connect agy   # optional, once: connects Antigravity CLI (agy)
-node bin/office.mjs connect codex # optional, once: connects Codex
+node bin/office.mjs connect codex # optional, once: connects Codex. Also: opencode, gemini, copilot, qwen
 node bin/office.mjs start         # opens the office at http://127.0.0.1:4317
 ```
 
@@ -133,6 +133,16 @@ Open that link. When somebody waves, click them: you see the whole command, file
 - It can't type into a session while it works, stop it, or allow something for good.
 - Run `connect` without `--control` to take it back.
 
+## Terminal
+
+Click **Terminal** at the bottom of the page. Choose a folder, then one of your AI tools or just a shell. You can have up to 12, each on its own tab.
+
+- When a session in it needs you, its tab gets an orange dot. Click the person and choose their terminal to answer there. This works for every connected tool.
+- Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
+- It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
+- To switch it off: **Settings**, **Set up**.
+- Linux and macOS have what it needs. On Windows it comes with the installed app.
+
 ## Walk around
 
 Click **Walk** and you're in the office yourself. Click the floor or use W A S D (Shift is faster), and click people, chairs and things, or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
@@ -191,6 +201,10 @@ node bin/office.mjs computers add laptop   # sessions of another computer in thi
 | **DeepSeek or another service through Claude Code** | Nothing extra. The panel shows the service and model. |
 | **Codex** | `node bin/office.mjs connect codex`, then type `/hooks` in Codex and trust the entries that end in `office-hook.mjs` |
 | **Antigravity CLI (`agy`)** | `node bin/office.mjs connect agy`, then restart `agy`. Shows live sessions and steps (1.5.30+) plus automatic 5-hour & weekly quota tracking via `agy usage --json`. See [known gaps](docs/KNOWN-GAPS.md) |
+| **OpenCode** | `node bin/office.mjs connect opencode`, then restart it. Adds one plugin file |
+| **Gemini CLI** | `node bin/office.mjs connect gemini`, then restart it |
+| **GitHub Copilot CLI** | `node bin/office.mjs connect copilot`, then restart it. Adds one hooks file |
+| **Qwen Code** | `node bin/office.mjs connect qwen`, then restart it |
 | **Your own script with an API key** | Use `clients/agent_office.py`. `examples/api_agent.py` is a complete example. |
 | **Anything that can run a command** | `node bin/office.mjs send tool.start --name "Backup" --text "Copying files" --kind run` |
 

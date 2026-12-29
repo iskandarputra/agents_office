@@ -1,15 +1,21 @@
-// Adds or removes the office's entries in Claude Code's settings.json or Codex's hooks.json. It changes only its own entries and keeps a backup.
+// Adds or removes the office's entries in the settings of the AI tools. It changes only its own entries and keeps a backup.
+// OpenCode and Copilot CLI read every file in a folder, so there the office has a file of its own and touches no other.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { accountOf } from './paths.mjs';
 import { HOOKS } from './sources/claude-code.mjs';
 import { CODEX_HOOKS } from './sources/codex.mjs';
 import { AGY_HOOKS } from './sources/antigravity.mjs';
+import { GEMINI_HOOKS } from './sources/gemini.mjs';
+import { QWEN_HOOKS } from './sources/qwen.mjs';
+import { COPILOT_HOOKS } from './sources/copilot.mjs';
+// bin: the program. mark: a file that shows the tool is there, when its folder also belongs to something else
 export const TOOLS = {
   claude: {
     name: 'Claude Code',
+    bin: 'claude',
     env: 'CLAUDE_CONFIG_DIR',
     home: '.claude',
     file: 'settings.json',
@@ -18,14 +24,50 @@ export const TOOLS = {
   },
   codex: {
     name: 'Codex',
+    bin: 'codex',
     env: 'CODEX_HOME',
     home: '.codex',
     file: 'hooks.json',
     events: CODEX_HOOKS,
     sync: ['SessionEnd', 'Interrupt'],
   },
+  opencode: {
+    name: 'OpenCode',
+    bin: 'opencode',
+    env: 'OPENCODE_CONFIG_DIR',
+    home: path.join('.config', 'opencode'),
+    file: path.join('plugins', 'agent-office.js'),
+    own: true,
+  },
+  gemini: {
+    name: 'Gemini CLI',
+    bin: 'gemini',
+    home: '.gemini',
+    file: 'settings.json',
+    mark: 'settings.json', // Antigravity uses the same folder
+    events: GEMINI_HOOKS,
+    wait: { name: 'agent-office', timeout: 5000 }, // milliseconds here
+  },
+  copilot: {
+    name: 'Copilot CLI',
+    bin: 'copilot',
+    env: 'COPILOT_HOME',
+    home: '.copilot',
+    file: path.join('hooks', 'agent-office.json'),
+    own: true,
+  },
+  qwen: {
+    name: 'Qwen Code',
+    bin: 'qwen',
+    env: 'QWEN_HOME',
+    home: '.qwen',
+    file: 'settings.json',
+    events: QWEN_HOOKS,
+    sync: ['SessionEnd'],
+  },
   agy: {
     name: 'Antigravity',
+    bin: 'agy',
     home: path.join('.gemini', 'config'),
     file: 'hooks.json',
     group: 'agent-office', // agy keeps hooks in named groups
@@ -36,20 +78,22 @@ const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let node = process.execPath;
 export let HOOK = path.join(HERE, 'hook', 'office-hook.mjs'),
   ANSWER = path.join(HERE, 'hook', 'office-answer.mjs'),
-  STATUS = path.join(HERE, 'hook', 'office-status.mjs');
+  STATUS = path.join(HERE, 'hook', 'office-status.mjs'),
+  PLUGIN = path.join(HERE, 'hook', 'office-opencode.mjs');
 export function place(o) {
   node = o.node;
-  [HOOK, ANSWER, STATUS] = ['office-hook.mjs', 'office-answer.mjs', 'office-status.mjs'].map((f) => path.join(o.root, 'hook', f));
+  [HOOK, ANSWER, STATUS, PLUGIN] = ['office-hook.mjs', 'office-answer.mjs', 'office-status.mjs', 'office-opencode.mjs'].map((f) => path.join(o.root, 'hook', f));
 }
 export const MARKS = ['office-hook.mjs', 'office-answer.mjs'];
 const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
-export const command = (o) =>
+const ps = (s) => `'${s.replace(/'/g, "''")}'`; // for PowerShell
+export const command = (o, quote = q) =>
   [
-    q(node),
-    q(HOOK),
+    quote(node),
+    quote(HOOK),
     ...(o.tool && o.tool !== 'claude' ? ['--source', o.tool] : []),
-    ...(o.account ? ['--account', q(o.account)] : []),
-    ...(o.data ? ['--data', q(o.data)] : []),
+    ...(o.account ? ['--account', quote(o.account)] : []),
+    ...(o.data ? ['--data', quote(o.data)] : []),
     ...(o.detail ? ['--detail'] : []),
   ].join(' ');
 // Answering and writing from the page, only with --control. The question waits next to the one in the terminal, a message wakes the session.
@@ -85,8 +129,36 @@ const watchAgy = (o) => {
       .map(([e, tools]) => [e, [tools ? { matcher: '', hooks: [h] } : h]]),
   );
 };
+/** The office's own file in a tool's folder. */
+function ownFile(o) {
+  if (o.tool === 'copilot') {
+    // Copilot refuses a step when the hook before it fails, for example after the office was deleted. So this one can't fail
+    const hooks = Object.fromEntries(
+      COPILOT_HOOKS.map((e) => [e, [{ type: 'command', bash: `${command(o)} --event ${e} || true`, powershell: `& ${command(o, ps)} --event ${e}; exit 0`, timeoutSec: 5 }]]),
+    );
+    return JSON.stringify({ version: 1, hooks }, null, 2) + '\n';
+  }
+  const x = { data: o.data, account: o.account, detail: o.detail || undefined };
+  return `// Agent office: shows your OpenCode sessions in the office on this computer. To remove it, disconnect OpenCode in the office's
+// settings, or delete this file.
+export const AgentOffice = async (input) => {
+  try {
+    return await (await import(${JSON.stringify(pathToFileURL(PLUGIN).href)})).plugin(input, ${JSON.stringify(x)});
+  } catch {
+    return {}; // the office was moved or removed
+  }
+};
+`;
+}
+const ownText = (dir, t) => {
+  try {
+    return fs.readFileSync(file(dir, t), 'utf8');
+  } catch {
+    return '';
+  }
+};
 /** What goes into the file, for printing. */
-export const settings = (o) => (TOOLS[o.tool || 'claude'].group ? { [TOOLS[o.tool].group]: watchAgy(o) } : { hooks: hooks(o) });
+export const settings = (o) => TOOLS[o.tool || 'claude'].own ? ownFile(o) : (TOOLS[o.tool || 'claude'].group ? { [TOOLS[o.tool].group]: watchAgy(o) } : { hooks: hooks(o) });
 const watch = (o) =>
   Object.fromEntries(
     TOOLS[o.tool || 'claude'].events.map((e) => [
@@ -96,16 +168,28 @@ const watch = (o) =>
           hooks: [
             {
               type: 'command',
-              command: command(o),
-              ...(TOOLS[o.tool || 'claude'].sync.includes(e) ? { timeout: 3 } : { async: true, timeout: 5 }),
+              command: o.tool === 'gemini' && process.platform === 'win32' ? `& ${command(o, ps)}` : command(o),
+              ...(TOOLS[o.tool || 'claude'].wait || TOOLS[o.tool || 'claude'].sync.includes(e) ? TOOLS[o.tool || 'claude'].wait || { timeout: 3 } : { async: true, timeout: 5 }),
             },
           ],
         },
       ],
     ]),
   );
-export const defaultDir = (t = 'claude') => (TOOLS[t].env && process.env[TOOLS[t].env]) || path.join(os.homedir(), TOOLS[t].home);
-export const file = (dir, t = 'claude') => path.join(path.resolve(dir.replace(/^~(?=$|[\\/])/, os.homedir())), TOOLS[t].file);
+export const defaultDir = (t = 'claude') =>
+  (TOOLS[t].env && process.env[TOOLS[t].env]) ||
+  (t === 'opencode' && process.env.XDG_CONFIG_HOME && path.join(process.env.XDG_CONFIG_HOME, 'opencode')) ||
+  path.join(os.homedir(), TOOLS[t].home);
+const onPath = (bin) =>
+  (process.env.PATH || '').split(path.delimiter).some((d) => d && ['', '.exe', '.cmd'].some((x) => fs.existsSync(path.join(d, bin + x))));
+/** Whether the tool seems to be on this computer. */
+export const found = (dir, t = 'claude') => {
+  const { group, mark, bin } = TOOLS[t];
+  return fs.existsSync(group ? path.dirname(dir) : mark ? path.join(dir, mark) : dir) || onPath(bin);
+};
+/** A settings folder as a whole path. */
+export const folder = (dir) => path.resolve(dir.replace(/^~(?=$|[\\/])/, os.homedir()));
+export const file = (dir, t = 'claude') => path.join(folder(dir), TOOLS[t].file);
 function read(f) {
   if (!fs.existsSync(f)) return {};
   const t = fs.readFileSync(f, 'utf8');
@@ -204,6 +288,7 @@ function write(f, s) {
   return bak;
 }
 export const connected = (dir, t) => {
+  if (TOOLS[t || 'claude'].own) return ownText(dir, t).includes(t === 'opencode' ? 'office-opencode.mjs' : MARKS[0]);
   const s = read(file(dir, t)),
     g = TOOLS[t || 'claude'].group;
   if (g) return JSON.stringify(s[g] || '').includes(MARKS[0]);
@@ -213,11 +298,17 @@ export const connected = (dir, t) => {
 };
 /** Whether this settings file lets you answer from the page. */
 export const controlled = (dir, t) =>
+  !TOOLS[t || 'claude'].own &&
   Object.values(read(file(dir, t)).hooks || {})
     .flat()
     .some((g) => g?.hooks?.some?.((h) => typeof h?.command === 'string' && h.command.includes('office-answer.mjs')));
 /** What was chosen when this settings file was connected, read from the file itself. */
 export function chosen(dir, t = 'claude') {
+  if (t === 'opencode') {
+    const m = /\.plugin\(input, (\{.*\})\);/.exec(ownText(dir, t)),
+      o = m ? JSON.parse(m[1]) : {};
+    return { detail: !!o.detail, account: o.account, control: false, usage: undefined };
+  }
   const s = read(file(dir, t)),
     c = (JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] || '' : s.hooks || '').match(/office-hook\.mjs.*?(?=[,}])/) || [''])[0],
     account = /--account (?:\\"(.*?)\\"|(\S+))/.exec(c);
@@ -230,13 +321,19 @@ export function chosen(dir, t = 'claude') {
 }
 /** Whether the hooks in this file are the ones of this office, at the place where they are now. */
 export const current = (dir, t = 'claude') => {
+  if (t === 'opencode') return ownText(dir, t).includes(JSON.stringify(pathToFileURL(PLUGIN).href));
   const s = read(file(dir, t)),
     all = JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] : s.hooks || '');
   return all.includes(JSON.stringify(q(HOOK)).slice(1, -1)) && all.includes(JSON.stringify(q(node)).slice(1, -1));
 };
 export function connect(dir, o = {}) {
   const f = file(dir, o.tool),
-    g = TOOLS[o.tool || 'claude'].group;
+    { group: g, own } = TOOLS[o.tool || 'claude'];
+  if (own) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, ownFile(o), { mode: 0o600 });
+    return { file: f, backup: null, skipped: [] };
+  }
   if (g && fs.existsSync(path.dirname(path.dirname(f)))) fs.mkdirSync(path.dirname(f), { recursive: true }); // agy makes it only when needed
   if (!fs.existsSync(path.dirname(f)))
     throw new Error(
@@ -252,7 +349,11 @@ export function connect(dir, o = {}) {
 export function disconnect(dir, t) {
   const f = file(dir, t);
   if (!fs.existsSync(f) || !connected(dir, t)) return { file: f, changed: false };
-  const g = TOOLS[t || 'claude'].group;
+  const { group: g, own } = TOOLS[t || 'claude'];
+  if (own) {
+    fs.rmSync(f);
+    return { file: f, changed: true, backup: null };
+  }
   if (g) {
     const { [g]: ours, ...rest } = read(f);
     return { file: f, changed: true, backup: write(f, rest) };

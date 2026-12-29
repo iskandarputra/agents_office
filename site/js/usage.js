@@ -15,7 +15,7 @@ export const short = (n) =>
         ? `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0)}K`
         : String(Math.round(n));
 const usd = (n) => (n > 0 && n < 0.01 ? 'less than $0.01' : `$${n.toFixed(2)}`),
-  TOOL = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+  TOOL = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', copilot: 'Copilot CLI', qwen: 'Qwen Code', antigravity: 'Antigravity' };
 const when = (s) => {
   const d = new Date(s * 1000),
     soon = s * 1000 - Date.now() < 20 * 3600e3;

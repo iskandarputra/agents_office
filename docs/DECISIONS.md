@@ -92,6 +92,11 @@ What was chosen, why, and what would be a reason to change it.
 | People first in the sidebar, numbers pinned below | Who needs you is what the page is for. It used to come after five grey buttons |
 | One Settings window | Set up, Picture, Yours and About were four places, and nobody knows which one has the switch |
 | Windows aren't see-through | Text over a moving room is tiring to read, and blurring it costs drawing time |
+| Terminals through `script`, and node-pty only in the Windows app | Running the office needs no `npm install`. Linux and macOS have a program that makes a terminal; Windows has none |
+| Terminals only with the page's key | A terminal can do everything you can. Agents can read the token's file, so the token mustn't open one |
+| A terminal goes on when the window closes | Losing a long session to a closed window would be worse than one that goes on |
+| OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |
+| No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a 40 ms frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
 
 ## Tried and dropped

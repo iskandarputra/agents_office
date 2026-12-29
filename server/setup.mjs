@@ -30,7 +30,7 @@ const now = (x) => {
   return { usage: x.usage !== false };
 };
 const remember = (tool, dir, o) => {
-  const at = path.dirname(C.file(dir, tool)),
+  const at = C.folder(dir),
     l = linked().filter((x) => !(x.tool === tool && x.dir === at));
   if (o)
     l.push({ tool, dir: at, ...(o.usage === false ? { usage: false } : {}), ...(o.control ? { control: true } : {}) });
@@ -119,13 +119,14 @@ export async function view() {
       return {
         id,
         name: t.name,
-        found: dirs.some((d) => fs.existsSync(t.group ? path.dirname(d) : d)),
+        found: dirs.some((d) => C.found(d, id)),
         connected: on.length > 0,
         accounts: on.length,
         broken,
         ...Object.fromEntries(['control', 'detail', 'usage'].map((k) => [k, on.length > 0 && on.every((d) => now({ tool: id, ...l.find((x) => x.dir === d), dir: d })[k])])),
       };
     }),
+    terminal: c.terminal !== false,
     phone: c.phone ? { url: c.phone.url, quiet: c.phone.quiet || null } : null,
     github: { repos: c.github || [], gh: c.github?.length ? gh.state : '' },
     computers: (c.computers || []).map((x) => x.name),
@@ -149,6 +150,7 @@ export async function change(what, j) {
     for (const x of dirs) disconnect(tool, x.dir);
   } else if (what === 'phone') phone.set(j.on === false ? 'off' : typeof j.url === 'string' && j.url ? j.url : config().phone ? '' : 'new', typeof j.quiet === 'string' ? j.quiet : undefined);
   else if (what === 'phone-test') await phone.test();
+  else if (what === 'terminal') config({ terminal: j.on === false ? false : undefined });
   else if (what === 'github') {
     github(words(j.repos));
     gh.at = 0;

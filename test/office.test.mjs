@@ -13,6 +13,12 @@ import { State } from '../server/state.mjs';
 import { createOffice } from '../server/server.mjs';
 import { fromHook, program, service, maker } from '../server/sources/claude-code.mjs';
 import { fromCodex, patched } from '../server/sources/codex.mjs';
+import { fromGemini } from '../server/sources/gemini.mjs';
+import { fromQwen } from '../server/sources/qwen.mjs';
+import { fromCopilot } from '../server/sources/copilot.mjs';
+import { OpenCode } from '../server/sources/opencode.mjs';
+import { missing, surroundings, folders as subfolders } from '../server/terminal.mjs';
+import { recent } from '../site/js/terminal.js';
 import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
 import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
@@ -1757,4 +1763,171 @@ test('the opening says how many sessions there are, never which', () => {
   assert.equal(atWork(a('work')).text, '1 session is at work');
   assert.equal(atWork(a('work', 'think', 'idle')).text, '2 sessions are at work');
   assert.deepEqual(atWork(a('need', 'work')), { need: 1, text: '1 session needs you, 1 at work' });
+});
+
+const said = (l) => l.map((e) => `${e.parent ? 'helper ' : ''}${e.type}${e.type === 'tool.start' ? ` ${e.kind}: ${e.text}` : ''}`),
+  STEPS = (f, run = 'echo') => ['tool.start read: Reading notes.txt', 'tool.end', `tool.start edit: Writing ${f}`, 'tool.end', `tool.start run: Running ${run}`, 'tool.end', 'tool.start read: Reading none.txt', 'tool.error'],
+  HELPER = ['tool.start delegate: Handing work to a helper', 'helper agent.arrive', 'helper tool.start read: Reading notes.txt', 'helper tool.end', 'helper agent.leave'],
+  hidden = (l) => {
+    assert.doesNotMatch(JSON.stringify(l), /SECRET|\/home\/me|hello there/);
+    assert.ok(l.every((e) => clean(e) && e.project === 'shop'));
+  };
+test('Gemini CLI: recorded messages from the real tool, and nothing private', () => {
+  const l = fx('hooks-gemini.json').flatMap((x) => fromGemini(x.in));
+  assert.deepEqual(said(l), ['agent.arrive', 'turn.start', ...STEPS('ge.txt'), 'turn.end', 'agent.leave']);
+  hidden(l);
+  const [q] = fromGemini({ session_id: 's', cwd: '/x/shop', hook_event_name: 'Notification', notification_type: 'ToolPermission', message: 'SECRET', details: { type: 'exec', command: 'SECRET' } });
+  assert.deepEqual([q.type, q.text], ['input.needed', 'Needs permission: running a command']);
+});
+test('Qwen Code: recorded messages from the real tool, and nothing private', () => {
+  const l = fx('hooks-qwen.json').flatMap((x) => fromQwen(x.in)),
+    s = said(l);
+  hidden(l);
+  assert.deepEqual(s.filter((x) => !x.startsWith('helper')).slice(0, 2), ['agent.arrive', 'turn.start']);
+  for (const x of ['tool.start read: Reading notes.txt', 'tool.start edit: Writing qw.txt', 'tool.start run: Running echo', 'tool.error', ...HELPER]) assert.ok(s.includes(x), x);
+  assert.equal(s.at(-1), 'turn.end');
+  // it says nothing when it turns a change down itself, so the next step ends that one
+  const st = new State(),
+    pre = (tool_name, tool_use_id, more) => fromQwen({ session_id: 's', cwd: '/x/shop', hook_event_name: 'PreToolUse', tool_name, tool_use_id, tool_input: {}, ...more }).forEach((e) => st.apply(e));
+  pre('write_file', '1');
+  pre('run_shell_command', '2');
+  assert.equal(st.snapshot()[0].running, 1);
+  assert.equal(fromQwen({ session_id: 's', cwd: '/x', hook_event_name: 'PermissionRequest', tool_name: 'run_shell_command', tool_input: { command: 'git push SECRET' } })[0].text, 'Needs permission: running git');
+});
+test('Copilot CLI: recorded messages from the real tool; a step it allows by itself is no question', () => {
+  const l = fx('hooks-copilot.json').flatMap((x) => fromCopilot(x.in, {}, x.event));
+  assert.deepEqual(said(l), ['agent.arrive', 'turn.start', ...STEPS('co.txt'), ...HELPER, 'tool.end', 'turn.end', 'agent.leave']);
+  hidden(l);
+  assert.equal(fromCopilot({ sessionId: 's', cwd: '/x', notification_type: 'permission_prompt', message: 'SECRET' }, {}, 'notification')[0].type, 'input.needed');
+  assert.deepEqual(fromCopilot({ sessionId: 's', cwd: '/x', notification_type: 'shell_completed' }, {}, 'notification'), []);
+});
+test('OpenCode: recorded messages from the real tool, questions, and only priced answers are counted', () => {
+  const o = new OpenCode({ project: '/home/me/shop' }),
+    l = fx('plugin-opencode.json').flatMap(({ event, in: i }) =>
+      event === 'event' ? o.event(i) : event === 'chat.message' ? o.message(i) : event === 'before' ? o.before(i.a, i.b.args) : event === 'after' ? o.after(i) : event === 'dispose' ? o.end() : [],
+    );
+  assert.deepEqual(said(l), ['agent.arrive', 'turn.start', ...STEPS('oc.txt').slice(0, 6), 'tool.start run: Running exit', 'tool.end', ...STEPS('oc.txt').slice(6), ...HELPER, 'tool.end', 'turn.end', 'agent.leave']);
+  hidden(l);
+  assert.ok(l.some((e) => e.model === 'fake-model'));
+  const ev = (type, properties) => o.event({ type, properties: { sessionID: 's', ...properties } })[0];
+  assert.equal(ev('permission.asked', { id: 'p', permission: 'bash', patterns: ['SECRET'], metadata: { command: 'git push SECRET' } }).text, 'Needs permission: running git');
+  assert.equal(ev('permission.replied', { requestID: 'p' }).type, 'input.cleared');
+  assert.equal(ev('session.error', { error: { name: 'MessageAbortedError' } }).type, 'turn.stopped');
+  const answer = (id, cost) => ev('message.updated', { info: { id, role: 'assistant', modelID: 'gpt-x', cost, time: { completed: 1 }, tokens: { input: 5, output: 2, reasoning: 1, cache: { read: 9, write: 0 } } } });
+  assert.equal(answer('a', 0), undefined);
+  assert.deepEqual([answer('b', 0.01).out, answer('b', 0.01)], [3, undefined]);
+});
+test('connect: the new tools keep other settings, and take only their own things out again', async () => {
+  const d = tmp();
+  for (const [t, f] of [['gemini', 'settings.json'], ['qwen', 'settings.json']]) {
+    const dir = path.join(d, t),
+      was = { theme: 'x', hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'mine' }] }] } };
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, f), JSON.stringify(was));
+    C.connect(dir, { tool: t });
+    C.connect(dir, { tool: t, detail: true });
+    const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    assert.deepEqual([j.theme, j.hooks.SessionStart.length, C.connected(dir, t), C.chosen(dir, t).detail, C.current(dir, t)], ['x', 2, true, true, true]);
+    C.disconnect(dir, t);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), was);
+  }
+  for (const t of ['opencode', 'copilot']) {
+    const dir = path.join(d, t);
+    C.connect(dir, { tool: t, detail: true, account: 'work', data: path.join(d, 'data') });
+    assert.deepEqual([C.connected(dir, t), C.current(dir, t), C.chosen(dir, t).detail, C.chosen(dir, t).account], [true, true, true, 'work']);
+    const made = C.file(dir, t);
+    if (t === 'copilot') assert.ok(Object.values(JSON.parse(fs.readFileSync(made, 'utf8')).hooks).flat().every((h) => h.bash.endsWith('|| true') && h.powershell.endsWith('exit 0')), 'a broken hook would stop Copilot');
+    else {
+      const m = await import(`file://${made.replace(/\\/g, '/')}`.replace('file://C:', 'file:///C:'));
+      const h = await m.AgentOffice({ directory: d });
+      await h.event({ event: { type: 'session.created', properties: { sessionID: 's', info: { id: 's' } } } });
+      await h.event({ event: null });
+      await h.dispose(); // the office is closed, and nothing breaks
+    }
+    C.disconnect(dir, t);
+    assert.ok(!fs.existsSync(made));
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('terminal: a clean start for what runs in it, folders to choose, and the last ones used', () => {
+  const e = surroundings('0123456789ab', { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', ANTHROPIC_API_KEY: 'k', LANG: 'en_GB.UTF-8' });
+  assert.deepEqual([e.CLAUDECODE, e.CLAUDE_CODE_SESSION_ID, e.AGENT_OFFICE_TERMINAL, e.ANTHROPIC_API_KEY, e.PATH], [undefined, undefined, '0123456789ab', 'k', '/bin']);
+  const d = tmp();
+  for (const x of ['shop-api', 'shop-web', 'other', '.hidden']) fs.mkdirSync(path.join(d, x));
+  fs.writeFileSync(path.join(d, 'shop.txt'), '');
+  assert.deepEqual(subfolders(`${d}/sho`), [`${d}/shop-api`, `${d}/shop-web`]);
+  assert.equal(subfolders(`${d}/`).length, 3);
+  assert.deepEqual(subfolders(`${d}/nowhere/x`), []);
+  assert.deepEqual(recent(['~/a', '~/b'], '~/b'), ['~/b', '~/a']);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('terminal: only with the key of the page, really a terminal, nothing kept, and nothing left running', async (t) => {
+  const d = tmp(),
+    log = path.join(d, 'events.jsonl'),
+    o = createOffice({ token: 't', log, terminal: () => true }),
+    url = `http://127.0.0.1:${await o.listen(0)}/api/terminal`,
+    call = async (p, body, key = o.control.key) => {
+      const r = await fetch(url + p, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': key, authorization: 'Bearer t', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+      return [r.status, r.status === 200 && p === '/stream' ? r : await r.json()];
+    };
+  try {
+    for (const p of ['', '/stream', '/folders?at=/']) assert.equal((await call(p, null, 'wrong'))[0], 401, p);
+    for (const p of ['/open', '/write', '/size', '/close']) assert.equal((await call(p, {}, 't'))[0], 401, p);
+    if (missing()) return t.skip(missing());
+    assert.match((await call('/open', { cwd: path.join(d, 'nowhere') }))[1].error, /no folder/);
+    assert.equal((await call('/open', { tool: 'rm -rf', cwd: d }))[0], 409);
+    let all = '',
+      list = [];
+    const [, s] = await call('/stream');
+    (async () => {
+      let rest = '';
+      for await (const c of s.body.pipeThrough(new TextDecoderStream())) {
+        const l = (rest + c).split('\n\n');
+        rest = l.pop();
+        for (const m of l.filter((x) => x.startsWith('data: ')).map((x) => JSON.parse(x.slice(6)))) m.list ? (list = m.list) : (all += Buffer.from(m.d, 'base64'));
+      }
+    })().catch(() => {});
+    const until = async (f, what) => {
+      for (let i = 0; i < 150; i++) {
+        if (f()) return;
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      assert.fail(`${what}: ${JSON.stringify(all.slice(-600))}`);
+    };
+    const [code, { id }] = await call('/open', { cwd: d, cols: 90, rows: 25 });
+    assert.equal(code, 200);
+    if (process.platform === 'win32') {
+      await call('/write', { id, text: 'echo "id=$env:AGENT_OFFICE_TERMINAL"\r' });
+      await until(() => all.includes(`id=${id}`), 'the name of the terminal');
+    } else {
+      await call('/write', { id, text: 'stty size; echo "id=$AGENT_OFFICE_TERMINAL"; [ -t 0 ] && echo PRIVATE-word\r' });
+      await until(() => all.includes(`id=${id}`) && all.includes('25 90') && /\nPRIVATE-word/.test(all), 'a real terminal of that size');
+      await call('/size', { id, cols: 101, rows: 31 });
+      await new Promise((ok) => setTimeout(ok, 300));
+      await call('/write', { id, text: 'stty size; sh -c "echo pid=\\$\\$; exec sleep 77"\r' });
+      await until(() => all.includes('31 101') && /pid=\d+/.test(all), 'its new size');
+    }
+    // a session in it: the page can find the terminal, and it goes when the terminal is closed
+    o.take([{ type: 'turn.start', agent: 'a', project: 'shop', term: id }]);
+    assert.equal(o.state.snapshot()[0].term, id);
+    o.take([{ type: 'turn.start', agent: 'b', project: 'shop', term: id }], 'laptop');
+    assert.equal(o.state.snapshot()[1].term, '');
+    assert.equal((await call('/close', { id }))[0], 200);
+    await until(() => !list.length && o.state.snapshot().length === 1, 'closed');
+    if (process.platform !== 'win32') {
+      const pid = Number(/pid=(\d+)/.exec(all)[1]);
+      await until(() => {
+        try {
+          return process.kill(pid, 0), false;
+        } catch {
+          return true;
+        }
+      }, 'nothing left running');
+    }
+    assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /PRIVATE/);
+    assert.doesNotMatch(JSON.stringify(await (await fetch(url.replace('terminal', 'state'))).json()), /PRIVATE/);
+  } finally {
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });

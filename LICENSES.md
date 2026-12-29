@@ -18,6 +18,8 @@
 | Sheen Chair, Wayfair, LLC | `pipeline/source/khronos/SheenChair`, `site/room.json`, `site/tex/sheen_*`, `swood_c` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | three.js | `site/vendor/three` | MIT, text in that folder |
 | Humanoid robot: Apptronik Apollo description, © 2024 Apptronik | `site/robot.json` | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), full text in `site/LICENSE-apollo.txt`. Changed here: simplified, recoloured, moving fingers and eye lights added. The name Apollo belongs to Apptronik, which has nothing to do with this project |
+| xterm.js and its fit addon, © The xterm.js authors, SourceLair and Christopher Jeffrey | `site/vendor/xterm` | MIT, text in that folder |
+| node-pty, © Christopher Jeffrey, Daniel Imms and Microsoft Corporation | Only in the Windows installer, `app/vendor/node-pty` | MIT, text in that folder |
 | Instrument Sans | `site/vendor/font` | SIL Open Font License 1.1, text in that folder |
 
 The three furniture models come from [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) at commit `6927e3f720516e33929f0361d564a2c075f4b3d2`. The Rocketbox files come from [Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`.
@@ -26,6 +28,6 @@ The robot comes from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoc
 
 Everything else was made for this project: the room, the electronics lab with its equipment, the lobby, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. It's under the MIT License above.
 
-The names Claude Code, Codex, Antigravity, DeepSeek, LiteLLM and Apollo belong to their owners, and are used only to say what works with the office. None of them made or approved this project.
+The names Claude Code, Codex, OpenCode, Gemini, GitHub Copilot, Qwen, Antigravity, DeepSeek, LiteLLM and Apollo belong to their owners, and are used only to say what works with the office. None of them made or approved this project.
 
 Blender and its Python module are under the GPL. They're only used to make files; no part of Blender is in this project.

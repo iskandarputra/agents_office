@@ -2,12 +2,14 @@
 
 ## Not tested
 
-- **A real graphics card.** Everything was tested on a computer without one. Run `node tools/speed.mjs --chrome` on yours, or read the frame rate in the About window.
+- **Speed on more than one graphics card.** Measured on one, a laptop's Radeon 860M at 1920×1080 in Chrome: about 40 ms a frame at full quality, 17 ms on Balanced, 13 ms on Light. The office's own code takes about 1 ms of that, the rest is drawing. The first opening took 8.6 s, later ones 3 to 4 s. Run `node tools/speed.mjs --chrome` on yours.
 - **The coffee robot on a real graphics card.** It adds about 12 draw calls and at most 90,000 triangles to a view that has about 1.1 million. How smooth that is has to be seen on yours.
 - **Roles with a real session.** The hook was run with recorded messages and a real `roles.json`, not from a signed-in Claude Code or Codex.
 - **A feed from real robots.** Only the simulated one exists. The format is in `docs/ROBOTS.md`.
 - **A real subscription login.** Claude Code 2.1.358 and Codex 0.180.0 were run for real, with stand-in model servers. Hooks don't depend on how you sign in.
 - **The Antigravity CLI itself.** It couldn't be downloaded where this was made. The hook follows its documentation and the changelog up to 1.6.4, and was run with messages written from them. The Antigravity desktop app wasn't tried at all.
+- **OpenCode, Gemini CLI, Copilot CLI and Qwen Code with a real login.** OpenCode 1.19.6, Gemini CLI 0.74.1, Copilot CLI 1.0.129 and Qwen Code 0.34.0 were run for real, with a stand-in model, on Linux only. Copilot asked no permission question in those runs, so its waving follows its documentation.
+- **The next plugin format of OpenCode.** Its documentation describes a version 2. The plugin here is for the format that 1.19.6 uses.
 - **How Claude takes a message from the page.** Claude Code 2.1.358 was run for real, with a stand-in model: allowing, refusing with a note, answering a question and waking a session all worked. How the real Claude reacts to a message marked as a hook's notice wasn't seen.
 - **Walking on a real graphics card.** Movement and camera were checked in pictures and with simulated time, not by feel.
 - **DeepSeek itself.** The settings come from its documentation, and the example ran against a stand-in server.
@@ -56,8 +58,13 @@
 - Claude Code doesn't always report a permission question at once. When its own check decides by itself, there is no question to show.
 - If a session is killed, no goodbye arrives. The person shows "No news" after 10 minutes and leaves about an hour later.
 - A question answered with "no" clears when the session goes on, not at the click.
-- Answering from the page works for Claude Code only. Codex and Antigravity are watched.
+- Answering from the page works for Claude Code only. The others are watched; you can answer them in the office's terminal if they run there.
 - A session that was open before `connect --control` needs a restart. A session can take a message only when its turn is over.
+- Cursor's CLI, Kilo, Cline, Goose, Amp, Crush and Aider aren't connected. Cursor's has hooks, but needs a login to try. All of them run in the office's terminal, without a person.
+- Qwen Code says nothing when it turns down a change by itself. The office ends that step when the next one starts.
+- Limits and tokens of Gemini CLI, Copilot CLI and Qwen Code aren't shown. OpenCode's tokens are counted only when it names a price.
+- On Windows the terminal comes with the installed app only. Started from the folder, the office has none.
+- Terminals end when the office ends. They don't survive a restart of the computer.
 - Antigravity has no hook for its permission questions, so nobody waves for those. Its people wave only when it asks you something with its question tool. It also doesn't say when a session ends, so its people leave after a long silence.
 - Your character can't go through the glass door into the lift, carry things around, or use the fume hood and printer.
 - Codex reports fewer things than Claude Code. Helpers and permission questions are supported from its documentation, but weren't seen in a test.

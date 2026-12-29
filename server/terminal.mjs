@@ -1,0 +1,281 @@
+// Terminals inside the office: a shell, or one of your AI tools in a folder of yours. Only for the page with the key, like answering.
+// What is typed and shown stays in memory and goes only to that page: never into a file, the log, /api/state or /api/stream.
+// A terminal goes on when the window is closed, and ends with the office.
+//
+// Node has no terminal of its own. Linux and macOS come with a program that makes one, "script". On Windows the installed app
+// brings node-pty along, see pack/build.mjs.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import { spawn, spawnSync, execFile } from 'node:child_process';
+import { TOOLS, connected, defaultDir } from './connect.mjs';
+import { linked } from './setup.mjs';
+export const LIMIT = { open: 12, keep: 400e3, write: 2e5 };
+const WIN = process.platform === 'win32',
+  require = createRequire(import.meta.url),
+  num = (v, d, lo, hi) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d),
+  sh = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+let native; // node-pty, or null
+const pty = () => {
+  if (native !== undefined) return native;
+  native = null;
+  for (const f of ['../vendor/node-pty/lib/index.js', 'node-pty'])
+    try {
+      return (native = require(f));
+    } catch {
+      // not in this copy of the office
+    }
+  return native;
+};
+/** The person's own shell. Another program may be set as one, but only a known kind can be asked to run a command. */
+const shell = () => {
+  const s = process.env.SHELL;
+  return s && path.isAbsolute(s) && fs.existsSync(s) ? s : fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh';
+};
+const usual = () => (/^(ba|z|fi|k|da|)sh$/.test(path.basename(shell())) ? shell() : fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh');
+const has = () => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, 'script')));
+/** Why there can't be a terminal here, or ''. */
+export const missing = () =>
+  WIN
+    ? pty() ? '' : 'On Windows the terminal comes with the installed app. This office was started from its folder.'
+    : has() ? '' : 'The terminal needs the program "script". On Debian and Ubuntu it is in the package bsdutils, on Fedora in util-linux-script.';
+/** What a new terminal gets to know. Not that it was started by another agent, or its tools would think they run inside it. */
+export function surroundings(id, env = process.env) {
+  const e = { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', AGENT_OFFICE_TERMINAL: id };
+  for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|SSE_PORT|CHILD_SESSION)|APPDIR|APPIMAGE|ARGV0|OWD|TERM_PROGRAM.*)$/.test(k)) delete e[k];
+  if (!WIN && !/UTF-?8/i.test(e.LC_ALL || e.LC_CTYPE || e.LANG || '')) e.LC_CTYPE = process.platform === 'darwin' ? 'UTF-8' : 'C.UTF-8'; // an app opened from a menu may have none
+  return e;
+}
+export const home = (p) => {
+  const s = String(p || '~').trim().replace(/^~(?=$|[\\/])/, () => os.homedir());
+  return path.isAbsolute(s) ? path.normalize(s) : path.join(os.homedir(), s);
+};
+const isDir = (p) => {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+/** Folders that begin with what was typed, for choosing one. */
+export function folders(typed) {
+  const t = String(typed || '~/'),
+    whole = /[\\/]$/.test(t),
+    at = home(t),
+    dir = whole ? at : path.dirname(at),
+    start = whole ? '' : path.basename(at).toLowerCase(),
+    front = t.slice(0, t.length - (whole ? 0 : t.split(/[\\/]/).pop().length));
+  try {
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((d) => !d.name.startsWith('.') && d.name.toLowerCase().startsWith(start) && (d.isDirectory() || (d.isSymbolicLink() && isDir(path.join(dir, d.name)))))
+      .map((d) => front + d.name)
+      .sort((a, b) => a.localeCompare(b))
+      .slice(0, 60);
+  } catch {
+    return [];
+  }
+}
+/** Starts a real terminal. Returns { write, size, kill }. */
+function start({ id, bin, cwd, cols, rows, data, exit }) {
+  const env = surroundings(id);
+  if (pty()) {
+    const p = WIN
+      ? pty().spawn(bin ? env.ComSpec || 'cmd.exe' : 'powershell.exe', bin ? ['/c', bin] : ['-NoLogo'], { name: 'xterm-256color', cols, rows, cwd, env })
+      : pty().spawn(bin ? usual() : shell(), bin ? ['-lic', `exec ${bin}`] : ['-l'], { name: 'xterm-256color', cols, rows, cwd, env });
+    p.onData((d) => data(Buffer.from(d, 'utf8')));
+    p.onExit((e) => exit(e.exitCode));
+    return { write: (d) => p.write(d), size: (c, r) => p.resize(c, r), kill: () => p.kill(), hold: (on) => (on ? p.pause() : p.resume()) };
+  }
+  // the first thing it says is which terminal it got and which process runs in it, needed for its size and for closing it
+  const run = bin ? `${sh(usual())} -lic ${sh(`exec ${bin}`)}` : `${sh(shell())} -l`,
+    inner = `printf '\\033]777;%s;%s\\007' "$(tty)" "$$"; stty rows ${rows} cols ${cols}; exec ${run}`,
+    args = process.platform === 'darwin' ? ['-q', '/dev/null', '/bin/sh', '-c', inner] : ['-qfec', inner, '/dev/null'],
+    p = spawn('script', args, { cwd, env: { ...env, SHELL: '/bin/sh' }, stdio: ['pipe', 'pipe', 'ignore'] });
+  let tty = '',
+    pid = 0,
+    head = Buffer.alloc(0),
+    want = null,
+    over = false;
+  const size = (c, r) => (tty ? execFile('stty', [process.platform === 'darwin' ? '-f' : '-F', tty, 'rows', String(r), 'cols', String(c)], () => {}) : (want = [c, r])),
+    end = (code) => {
+      if (over) return;
+      over = true;
+      exit(code);
+    };
+  p.stdout.on('data', (d) => {
+    if (tty) return data(d);
+    head = Buffer.concat([head, d]);
+    const s = head.toString('latin1'),
+      m = /\x1b\]777;(\/dev\/[\w/.-]+);(\d+)\x07/.exec(s);
+    if (!m) {
+      if (head.length > 5000) (tty = 'none'), data(head);
+      return;
+    }
+    [, tty, pid] = m;
+    pid = Number(pid);
+    const rest = head.subarray(m.index + m[0].length);
+    if (rest.length) data(rest);
+    if (want) size(...want);
+  });
+  p.stdin.on('error', () => {});
+  p.on('error', () => end(-1));
+  p.on('close', (code) => end(code ?? 0));
+  const signal = (n, s) => {
+    try {
+      process.kill(n, s);
+    } catch {
+      // it's gone
+    }
+  };
+  return {
+    write: (d) => p.stdin.write(d),
+    size,
+    hold: (on) => (on ? p.stdout.pause() : p.stdout.resume()),
+    // what a closed terminal window does: everything in it is told to hang up, and the terminal itself goes
+    kill: (now) => {
+      if (pid) signal(pid, 'SIGHUP');
+      if (now) return p.kill('SIGKILL');
+      setTimeout(() => p.kill('SIGKILL'), 700).unref();
+    },
+  };
+}
+const shown = (id) => {
+  try {
+    return [defaultDir(id), ...linked().filter((x) => x.tool === id).map((x) => x.dir)].some((d) => connected(d, id));
+  } catch {
+    return false; // its settings can't be read
+  }
+};
+export class Terminals {
+  /** on: whether the user wants terminals. ended(id): one is over. */
+  constructor({ on = () => true, ended = () => {} } = {}) {
+    Object.assign(this, { on, ended });
+    this.all = new Map();
+    this.pages = new Set(); // { r, key }
+    this.known = null;
+  }
+  /** Which of the tools can be started. Asked in your own shell, because an app opened from a menu knows fewer places. */
+  tools() {
+    const tell = () => this.known.list.map((t) => ({ ...t, connected: shown(t.id) }));
+    if (this.known && Date.now() - this.known.at < 60e3) return tell();
+    const all = Object.entries(TOOLS);
+    let have = [];
+    if (WIN) have = all.filter(([, t]) => spawnSync('where', [t.bin], { timeout: 3000 }).status === 0).map(([id]) => id);
+    else {
+      const r = spawnSync(usual(), ['-lic', all.map(([id, t]) => `command -v ${t.bin} >/dev/null 2>&1 && echo "office:${id}"`).join('; ')], { encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'ignore'], env: surroundings('') });
+      have = [...String(r.stdout || '').matchAll(/office:(\w+)/g)].map((m) => m[1]);
+    }
+    this.known = { at: Date.now(), list: all.filter(([id]) => have.includes(id)).map(([id, t]) => ({ id, name: t.name })) };
+    return tell();
+  }
+  list() {
+    return [...this.all.values()].map(({ id, tool, name, cwd, at, over }) => ({ id, tool, name, folder: path.basename(cwd) || cwd, at, over }));
+  }
+  get running() {
+    return [...this.all.values()].filter((t) => !t.over).length;
+  }
+  open({ tool = '', cwd, cols, rows } = {}) {
+    if (!this.on()) return { error: 'Terminals are switched off in Settings, Set up.' };
+    const no = missing();
+    if (no) return { error: no };
+    if (tool && !Object.hasOwn(TOOLS, tool)) return { error: 'I don’t know that tool.' };
+    if (this.all.size >= LIMIT.open) return { error: `There are already ${LIMIT.open} terminals. Close one first.` };
+    const dir = home(cwd);
+    if (!isDir(dir)) return { error: `There’s no folder at ${dir}.` };
+    const id = crypto.randomBytes(6).toString('hex'),
+      t = { id, tool, name: tool ? TOOLS[tool].name : 'Terminal', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
+    try {
+      t.p = start({
+        id,
+        bin: tool && TOOLS[tool].bin,
+        cwd: dir,
+        cols: num(cols, 100, 20, 500),
+        rows: num(rows, 30, 5, 200),
+        data: (d) => this.out(t, d),
+        exit: (code) => {
+          t.over = { code };
+          this.tell({ list: this.list() });
+          this.ended(id);
+        },
+      });
+    } catch (e) {
+      return { error: `The terminal didn’t start: ${e.message}` };
+    }
+    this.all.set(id, t);
+    this.tell({ list: this.list() });
+    return { id };
+  }
+  out(t, d) {
+    t.buf.push(d);
+    t.n += d.length;
+    while (t.n > LIMIT.keep && t.buf.length > 1) t.n -= t.buf.shift().length;
+    this.tell({ id: t.id, d: d.toString('base64') }, t);
+  }
+  tell(x, from) {
+    const s = `data: ${JSON.stringify(x)}\n\n`;
+    for (const p of this.pages) {
+      if (!p.ok()) {
+        p.r.end();
+        this.pages.delete(p);
+      } else if (!p.r.write(s) && from && !from.held) {
+        // the page can't keep up with this much text, so the program waits, as in every terminal
+        from.held = true;
+        from.p.hold(true);
+        const on = () => {
+          p.r.off('drain', on);
+          p.r.off('close', on);
+          from.held = false;
+          from.p.hold(false);
+        };
+        p.r.once('drain', on);
+        p.r.once('close', on);
+      }
+    }
+  }
+  /** A page looks. It gets what was shown before, then everything new. ok(): its key still counts. */
+  watch(r, ok) {
+    const p = { r, ok };
+    r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    r.write(`data: ${JSON.stringify({ list: this.list() })}\n\n`);
+    for (const t of this.all.values()) r.write(`data: ${JSON.stringify({ id: t.id, first: true, d: Buffer.concat(t.buf).toString('base64') })}\n\n`);
+    this.pages.add(p);
+    const beat = setInterval(() => (ok() ? r.write(': still here\n\n') : r.end()), 20e3);
+    beat.unref();
+    r.on('close', () => {
+      clearInterval(beat);
+      this.pages.delete(p);
+    });
+  }
+  /** Returns { error } or something for the page. */
+  do(what, j) {
+    if (what === 'open') return this.open(j);
+    const t = this.all.get(j.id);
+    if (!t) return { error: 'That terminal is closed.' };
+    if (what === 'write') {
+      if (typeof j.text !== 'string' || j.text.length > LIMIT.write) return { error: 'That is too long.' };
+      if (!t.over) t.p.write(j.text);
+      return {};
+    }
+    if (what === 'size') {
+      const c = num(j.cols, 0, 20, 500),
+        r = num(j.rows, 0, 5, 200);
+      if (c && r && !t.over) t.p.size(c, r);
+      return {};
+    }
+    if (what === 'close') {
+      if (!t.over) t.p.kill();
+      this.all.delete(t.id);
+      this.tell({ list: this.list() });
+      return {};
+    }
+    return null;
+  }
+  end() {
+    for (const t of this.all.values()) if (!t.over) t.p.kill(true);
+    for (const p of this.pages) p.r.end();
+    this.all.clear();
+  }
+}

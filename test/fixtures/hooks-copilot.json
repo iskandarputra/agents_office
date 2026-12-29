@@ -1,0 +1,316 @@
+[
+ {
+  "event": "sessionStart",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669423,
+   "cwd": "/home/me/shop",
+   "source": "new",
+   "initialPrompt": "SECRET-prompt do it"
+  }
+ },
+ {
+  "event": "userPromptSubmitted",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669430,
+   "cwd": "/home/me/shop",
+   "prompt": "SECRET-prompt do it"
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669460,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cpga2s5",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/notes.txt"
+   }
+  }
+ },
+ {
+  "event": "postToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669467,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cpga2s5",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/notes.txt"
+   },
+   "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "hello there\n"
+   }
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669484,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c4gql86",
+   "toolName": "create",
+   "toolArgs": {
+    "path": "/home/me/shop/co.txt",
+    "file_text": "SECRET-content"
+   }
+  }
+ },
+ {
+  "event": "permissionRequest",
+  "in": {
+   "hookName": "permissionRequest",
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669491,
+   "cwd": "/home/me/shop",
+   "toolName": "edit",
+   "toolInput": {
+    "file_path": "/home/me/shop/co.txt",
+    "diff": "\ndiff --git a/home/me/shop/co.txt b/home/me/shop/co.txt\ncreate file mode 100644\nindex 0000000..0000000\n--- a/dev/null\n+++ b/home/me/shop/co.txt\n@@ -1,0 +1,1 @@\n+SECRET-content\n"
+   },
+   "permissionSuggestions": []
+  }
+ },
+ {
+  "event": "postToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669498,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c4gql86",
+   "toolName": "create",
+   "toolArgs": {
+    "path": "/home/me/shop/co.txt",
+    "file_text": "SECRET-content"
+   },
+   "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "Created file /home/me/shop/co.txt with 14 characters"
+   }
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669517,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c2anydp",
+   "toolName": "bash",
+   "toolArgs": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc"
+   }
+  }
+ },
+ {
+  "event": "permissionRequest",
+  "in": {
+   "hookName": "permissionRequest",
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669625,
+   "cwd": "/home/me/shop",
+   "toolName": "bash",
+   "toolInput": {
+    "command": "echo SECRET-arg"
+   },
+   "permissionSuggestions": []
+  }
+ },
+ {
+  "event": "postToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669634,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c2anydp",
+   "toolName": "bash",
+   "toolArgs": {
+    "command": "echo SECRET-arg",
+    "description": "SECRET-desc"
+   },
+   "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "SECRET-arg\n<shellId: 0 completed with exit code 0>"
+   }
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669651,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c1w95kk",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/none.txt"
+   }
+  }
+ },
+ {
+  "event": "postToolUseFailure",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669656,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_c1w95kk",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/none.txt"
+   },
+   "error": "Path does not exist"
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669671,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cp3ttcn",
+   "toolName": "task",
+   "toolArgs": {
+    "description": "SECRET-task",
+    "prompt": "HELPER SECRET",
+    "agent_type": "general-purpose",
+    "name": "helper-one",
+    "mode": "sync"
+   }
+  }
+ },
+ {
+  "event": "subagentStart",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669693,
+   "cwd": "/home/me/shop",
+   "agentName": "general-purpose",
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "userPromptSubmitted",
+  "in": {
+   "sessionId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "timestamp": 1798526669701,
+   "cwd": "/home/me/shop",
+   "prompt": "HELPER SECRET",
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "preToolUse",
+  "in": {
+   "sessionId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "timestamp": 1798526669716,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cd6fajj",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/notes.txt"
+   },
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "postToolUse",
+  "in": {
+   "sessionId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "timestamp": 1798526669722,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cd6fajj",
+   "toolName": "view",
+   "toolArgs": {
+    "path": "/home/me/shop/notes.txt"
+   },
+   "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "hello there\n"
+   },
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "agentStop",
+  "in": {
+   "sessionId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "timestamp": 1798526669735,
+   "cwd": "/home/me/shop",
+   "stopReason": "end_turn",
+   "stop_hook_active": false,
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "subagentStop",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669739,
+   "cwd": "/home/me/shop",
+   "agentId": "847f42a9-d0ec-4c6d-b93f-0faba8e4b120",
+   "agentType": "general-purpose",
+   "agentName": "general-purpose",
+   "response": "All done.",
+   "stopReason": "end_turn",
+   "stop_hook_active": false,
+   "parentAgentId": "1bea043e-6572-42dc-99f0-78f1975b18fd"
+  }
+ },
+ {
+  "event": "postToolUse",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669744,
+   "cwd": "/home/me/shop",
+   "toolCallId": "call_cp3ttcn",
+   "toolName": "task",
+   "toolArgs": {
+    "description": "SECRET-task",
+    "prompt": "HELPER SECRET",
+    "agent_type": "general-purpose",
+    "name": "helper-one",
+    "mode": "sync"
+   },
+   "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "All done."
+   }
+  }
+ },
+ {
+  "event": "agentStop",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669759,
+   "cwd": "/home/me/shop",
+   "stopReason": "end_turn",
+   "stop_hook_active": false
+  }
+ },
+ {
+  "event": "sessionEnd",
+  "in": {
+   "sessionId": "1bea043e-6572-42dc-99f0-78f1975b18fd",
+   "timestamp": 1798526669763,
+   "cwd": "/home/me/shop",
+   "reason": "complete"
+  }
+ }
+]

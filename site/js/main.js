@@ -19,6 +19,7 @@ import { Who } from './who.js';
 import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
+import { Terminal } from './terminal.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
@@ -752,6 +753,7 @@ function panel(force) {
   $('pcofb').disabled = !c.can;
   if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
+  $('pterm').hidden = true; // livePanel knows
   document.body.classList.toggle('offsel', !!a.off);
   if (a.off) return offPanel(a);
   if (a.real) return livePanel(a);
@@ -1023,6 +1025,7 @@ async function start() {
           newest = d;
           const m = shownAs(d);
           alerts.take(m.agents);
+          terminal.agents(m.agents);
           replay.real(m.agents);
           if (!replay.on) {
             offset = Date.now() - d.now;
@@ -1059,6 +1062,7 @@ async function start() {
     yours,
     brief,
     setup,
+    terminal,
     replay,
     told,
     you,
@@ -1233,7 +1237,7 @@ let live = false,
   link = 'lost',
   offset = 0,
   stopFeed = null;
-const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', copilot: 'Copilot CLI', qwen: 'Qwen Code', antigravity: 'Antigravity' };
 const sound = new Sound();
 let pretend = null;
 function header() {
@@ -1311,6 +1315,7 @@ function livePanel(a) {
   }
   const mine = live && !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
   control.show(mine ? d : null);
+  $('pterm').hidden = !(mine && d.term && control.key);
   if (!mine) $('ask').hidden = true;
   const f = [
     ['Role', roleName(d.job)],
@@ -1677,6 +1682,8 @@ picture(true);
 const control = new Control({ say: (t) => ui.say(t) });
 control.onChange = () => sel && panel(true);
 const setup = new Setup({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
+const terminal = new Terminal({ key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms) });
+$('pterm').firstChild.onclick = () => sel?.d?.term && terminal.show(sel.d.term);
 const alerts = new Alerts({
   button: $('alert'),
   open: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),

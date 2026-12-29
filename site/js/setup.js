@@ -16,6 +16,10 @@ const button = (text, fn, main) => {
 const AFTER = {
   claude: 'Connected. Start Claude Code, and someone will head to a desk. Sessions that are open already need a restart.',
   codex: 'Connected. Codex asks once if you trust the new hooks: open Codex, type /hooks and trust the ones that end in office-hook.mjs.',
+  opencode: 'Connected. Start OpenCode, and someone will head to a desk. If it’s open already, restart it.',
+  gemini: 'Connected. Start Gemini CLI, and someone will head to a desk.',
+  copilot: 'Connected. Start Copilot CLI, and someone will head to a desk.',
+  qwen: 'Connected. Start Qwen Code, and someone will head to a desk.',
   agy: 'Connected. Start agy, and someone will head to a desk.',
 };
 const what = (t) => (t.broken ? 'Its settings file can’t be read, so the office leaves it alone' : t.connected ? (t.accounts > 1 ? `Connected, ${t.accounts} accounts` : 'Connected') : t.found ? 'Found on this computer' : 'Not found on this computer');
@@ -31,6 +35,7 @@ export class Setup {
     flag('sanswer', 'control');
     flag('susage', 'usage');
     flag('sdetail', 'detail');
+    $('sterm').onchange = (e) => this.send('terminal', { on: e.target.checked }, e.target.checked ? 'Terminals are on.' : 'No new terminals. Those that are open go on.');
     $('sphone').onchange = (e) => this.send('phone', { on: e.target.checked });
     $('sphonet').onclick = () => this.send('phone-test', {}, 'Sent. Look at your phone.');
     $('sphonec').onclick = async () => {
@@ -56,6 +61,12 @@ export class Setup {
       $('spcs').scrollIntoView({ block: 'center' });
     };
     $('setupq').onclick = async () => {
+      const no = !this.sure && !(await this.load()) && this.now.terminals;
+      if (no) {
+        this.sure = true;
+        setTimeout(() => (this.sure = false), 6000);
+        return this.said(`${no === 1 ? 'Something is' : `${no} things are`} running in a terminal here and would end. Click again to quit.`);
+      }
       if (!(await this.send('quit', {}))) return;
       $('setup').close();
       window.close(); // works in the office's own window
@@ -131,6 +142,7 @@ export class Setup {
     $('sanswer').checked = claude.control;
     $('susage').checked = claude.usage;
     $('sdetail').checked = claude.detail;
+    $('sterm').checked = s.terminal;
     $('sphone').checked = !!s.phone;
     $('sphoneo').hidden = !s.phone;
     if (s.phone) $('sphoneu').textContent = s.phone.url;
