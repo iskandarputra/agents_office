@@ -59,7 +59,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
-| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
+| How busy the computer is, mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |

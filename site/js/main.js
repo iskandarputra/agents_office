@@ -20,6 +20,8 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { startWindows } from './windows.js';
+import { Opening } from './opening.js';
+import { startMachine } from './machine.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
 import { Replay } from './replay.js';
@@ -45,12 +47,11 @@ const $ = (i) => document.getElementById(i),
   T = window.__test || {},
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOTAL = +document.body.dataset.bytes;
+const intro = new Opening();
 let got = 0;
 const progress = (n) => {
   got += n;
-  const p = Math.min(1, got / TOTAL);
-  $('bar').style.width = p * 100 + '%';
-  $('mb').textContent = `${(Math.min(got, TOTAL) / 1e6).toFixed(0)} of ${(TOTAL / 1e6).toFixed(0)} MB`;
+  if (got > TOTAL * 0.4) intro.step(1);
 };
 
 // ---------------------------------------------------------------- renderer
@@ -59,8 +60,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 } catch (e) {
-  $('msg').textContent =
-    'This browser could not start 3D graphics. Turn on hardware acceleration, or open the page in Chrome, Edge or Firefox on a computer.';
+  failed('This browser could not start 3D graphics. Turn on hardware acceleration, or open the page in Chrome, Edge or Firefox on a computer.');
   throw e;
 }
 renderer.shadowMap.enabled = true;
@@ -906,6 +906,7 @@ function tags() {
 async function start() {
   const now = !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
   live = !!now;
+  intro.known(now); // only numbers, so also while presenting
   day = live ? 'live' : /[?&]demo=work\b/.test(location.search) ? 'work' : 'off';
   document.body.classList.toggle('live', live);
   header();
@@ -928,7 +929,7 @@ async function start() {
   };
   room = r;
   lib = l;
-  $('msg').textContent = 'Setting the lights';
+  await intro.step(2);
   things = new Things(room, scene);
   gear = new Gear(things);
   body = new Body(rb, scene);
@@ -1006,7 +1007,7 @@ async function start() {
     Object.assign(cam, { az: goal.az, po: goal.po, d: goal.d, sd: undefined });
     cam.t.copy(goal.t);
   }
-  $('msg').textContent = 'Warming up';
+  await intro.step(3);
   await renderer.compileAsync(scene, camera);
   tour = T.view ? 0 : 1;
   if (live) {
@@ -1038,7 +1039,9 @@ async function start() {
   // an office with nobody at work opens on whatever is going on
   if (sim.fun && !T.view && !sim.real.length && sim.fun.off().length) {
     for (let i = 0; i < 40; i++) sim.update(0.05, camera.position);
-    if (!calm) ui.setFollow(true);
+    // the opening picture fades into this same view first
+    const visit = () => tour && !sim.real.length && ui.setFollow(true);
+    if (!calm) window.__test && !T.slow ? visit() : setTimeout(visit, 2600);
   }
   window.office = {
     get sim() {
@@ -1091,10 +1094,12 @@ async function start() {
   };
   frame(0, true);
   frame(16);
+  intro.done();
   document.body.classList.add('ready');
-  hello();
+  startMachine({ live: () => live, on: () => yours.set.machine });
+  setTimeout(hello, window.__test ? 0 : 1900); // the room first
   if (live) {
-    if (!window.__test) setup.first(); // when hello isn't open
+    if (!window.__test) setTimeout(() => setup.first(), 2000); // when hello isn't open
     brief.start();
     setInterval(() => alerts.tick(), 15e3);
     setInterval(told, 60e3);
@@ -1793,5 +1798,5 @@ $('helloa').onclick = () => {
 $('infox').onclick = () => $('info').close();
 start().catch((e) => {
   console.error(e);
-  $('msg').textContent = 'The office could not load. Reload the page to try again.';
+  if (!document.body.classList.contains('failed')) failed('The office could not load.');
 });

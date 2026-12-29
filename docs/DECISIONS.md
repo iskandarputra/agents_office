@@ -87,6 +87,8 @@ What was chosen, why, and what would be a reason to change it.
 | No Electron | It brings a whole browser along, more than 100 MB, for a page that already runs in yours |
 | No Tauri for now | It still needs Node for the server, and its Linux web view is weak at 3D. Worth another look for a tray icon and updates |
 | Set up is on the page, and the commands stay | Same code behind both, so they can't differ |
+| The office opens on a picture of itself | It turns into the room without a cut, and the wait shows something happening. No megabytes: that bar was full long before the office was ready. The new one goes by how long the last start took, so it has no number |
+| The window opens as large as the screen | Asked for. Chrome's own option for it does nothing when Chrome is already open, so the page enlarges its window itself |
 | People first in the sidebar, numbers pinned below | Who needs you is what the page is for. It used to come after five grey buttons |
 | One Settings window | Set up, Picture, Yours and About were four places, and nobody knows which one has the switch |
 | Windows aren't see-through | Text over a moving room is tiring to read, and blurring it costs drawing time |

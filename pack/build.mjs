@@ -36,7 +36,7 @@ function office(to) {
     licence = [path.join(bin, 'LICENSE'), path.join(bin, '..', 'LICENSE')].find((f) => fs.existsSync(f));
   fs.copyFileSync(process.execPath, node);
   fs.chmodSync(node, 0o755);
-  if (licence) fs.copyFileSync(licence, path.join(to, 'LICENSE-node.txt'));
+  if (licence) put(path.join(to, 'LICENSE-node.txt'), fs.readFileSync(licence), 0o644);
   else if (process.env.CI) throw new Error("Node's licence has to go along, but it isn't next to this Node.");
   else console.warn("Node's licence isn't next to this Node. Don't give this build to others.");
 }

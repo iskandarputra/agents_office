@@ -26,6 +26,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
+- `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
@@ -76,6 +77,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - The coffee robot's feet stay planted only if it turns slowly (1.15 radians a second) and its hand targets move without jumps.
 - Ten characters load at the start, the others while the page runs. `lib.avatars` holds only some of them: ask `lib.has()`, or use `look()` in `sim.js`, which waits. A new person never waits for a picture.
 - A person's body can be replaced at any moment (`wear()` in `people.js`). Don't keep bones or meshes of `a.p` from one frame to the next, unless a `hook` is set or the body moves into a chair: `can()` waits for those.
+- While the page loads, its code blocks drawing for seconds. In the opening only `opacity` and `transform` may move, by CSS animation; anything moved by code stands still then.
 - After changing files in `site/tex`, `site/people` or the big JSON files, run `node tools/page-size.mjs`.
 
 ## More

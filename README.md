@@ -101,6 +101,7 @@ Open **Settings**, **Picture** to tune visual quality, atmosphere, and office mo
 - **Quality:** Automatic, Light, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](docs/PICTURE.md))
 - **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)
 - **Floor style:** Studio HQ, Robotics R&D, or Operations NOC (dark operational screens, cool lighting, and motorized glare-control window blinds)
+- **How busy your computer is:** CPU, memory and graphics card, top right. Click it for more, or switch it off in Settings
 - **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
 
 ## Off duty

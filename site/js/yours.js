@@ -27,6 +27,7 @@ export function cleanYours(x) {
   return {
     present: j.present === true,
     brief: j.brief !== false,
+    machine: j.machine !== false,
     board: WALLS.includes(j.board) ? j.board : 'usual',
     meet: WALLS.includes(j.meet) ? j.meet : 'usual',
     items: Object.fromEntries(Object.entries(obj(j.items)).filter(([k, v]) => k !== '__proto__' && v && Object.hasOwn(ITEMS, v))),
@@ -137,6 +138,10 @@ export class Yours {
       s.present = e.target.checked;
       this.save('present');
     };
+    $('ymachine').onchange = (e) => {
+      s.machine = e.target.checked;
+      this.save('machine');
+    };
     $('ybrief').onchange = (e) => {
       s.brief = e.target.checked;
       this.save('brief');
@@ -224,6 +229,7 @@ export class Yours {
     document.body.classList.toggle('present', s.present);
     $('ypresent').checked = s.present;
     $('ybrief').checked = s.brief;
+    $('ymachine').checked = s.machine;
     $('yboard').value = s.board;
     $('ymeet').value = s.meet;
     for (const b of document.querySelectorAll('#yrules input[type=checkbox]')) b.checked = r[b.name];
