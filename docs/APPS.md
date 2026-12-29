@@ -1,0 +1,33 @@
+# The apps
+
+What people download: the office with Node inside. Nothing else to install, no terminal.
+
+| | File | Where it goes | Starts with |
+|---|---|---|---|
+| Windows | `-setup.exe` (Inno Setup, for one person, no administrator) | `%LOCALAPPDATA%\Programs\Agent Office` | `Agent Office.exe` from `pack/Start.cs`, so no black window |
+| macOS | `.dmg`, one for Apple chips and one for Intel | Applications | `pack/start.sh` in the app |
+| Ubuntu, Debian | `.deb` | `/opt/agent-office` | `pack/start.sh` |
+| Other Linux | `.AppImage` | wherever you keep it | `AppRun` |
+
+All of them run `app/bin/office.mjs app` with their own Node. `packed.json` next to `package.json` says which kind it is.
+
+## Build one
+
+On the system it is for, with a Node from nodejs.org:
+
+```bash
+node pack/build.mjs deb        # or appimage, mac, win. The result is in dist/
+node pack/smoke.mjs FOLDER     # opens it, connects, sends a session, closes it. FOLDER holds node and app
+```
+
+`appimage` needs [appimagetool](https://github.com/AppImage/appimagetool) (`APPIMAGETOOL=/path`), `win` needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6 (`ISCC=path`).
+
+## Release
+
+`.github/workflows/apps.yml` builds and tries all of them for each pull request that touches them. The files are under **Artifacts** of that run.
+
+A tag makes a release as a draft, which nobody sees until you publish it:
+
+1. Set the version in `package.json` and `CITATION.cff`.
+2. `git tag v1.10.0 && git push origin v1.10.0`
+3. When the run is done, open the draft under Releases, try the files, and publish.

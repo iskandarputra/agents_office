@@ -4,7 +4,8 @@
 
 | Command | Options |
 |---|---|
-| `start` | `--port 4400` (remembered) |
+| none, or `app` | Opens the office in its own window, and starts it first if needed. `--port 4400`, `--no-window` (prints a link instead) |
+| `start` | `--port 4400` (remembered). Runs the office and opens nothing |
 | `connect [claude\|codex\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
 | `disconnect [claude\|codex\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
 | `phone [new\|ADDRESS\|test\|off]` | `--quiet 22-7`. A message to your phone, see below |
@@ -15,6 +16,8 @@
 | `status` | |
 | `settings [claude\|codex\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
 | `send TYPE` | `--name`, `--text`, `--kind`, `--call`, `--project`, `--model`, `--parent`, `--agent`, `--source`, `--job` |
+
+Everything from `connect` to `computers` is also on the page, under **Set up**. That needs the office's own window, or the link with `#key=` that `start` prints: any other page only watches. In the installed app the command is `agent-office` in `/opt/agent-office` (`.deb`), or the AppImage itself, with the same words behind it.
 
 Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME` or `~/.codex`, and `~/.gemini/config` for `agy`.
 
@@ -28,7 +31,7 @@ Without `--dir`, `connect` uses `CLAUDE_CONFIG_DIR` or `~/.claude`, `CODEX_HOME`
 
 ## Pull requests
 
-`github owner/name` shows open pull requests, their checks and what was merged, under **Pull requests** and on a wall if you choose it under **Yours**. The office asks through GitHub's own program `gh`, which has your sign-in. It only reads, every 5 minutes, and only while a page is open.
+`github owner/name` shows open pull requests, their checks and what was merged, under **Pull requests** and on a wall if you choose it in **Settings**, **Office**. The office asks through GitHub's own program `gh`, which has your sign-in. It only reads, every 5 minutes, and only while a page is open.
 
 ## Another computer
 
@@ -56,7 +59,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | What | Where | Remembered |
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
-| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Yours | yes |
+| Mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
@@ -69,7 +72,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | Sound on or off | the speaker button | no, it starts off |
 | Time of day | the slider | no |
 
-The page keeps these in the browser. **Yours**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
+The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. A computer that asks for less motion gets no moving camera and no moving party lights.
 
 ## Files
 

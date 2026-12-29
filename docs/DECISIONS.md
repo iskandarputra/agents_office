@@ -79,6 +79,19 @@ What was chosen, why, and what would be a reason to change it.
 - **A budget only tells.** Stopping work is LiteLLM's job, and the office only watches.
 - **Unknown stays unknown.** A session that hasn't reported limits isn't guessed to be a subscription.
 
+## The app
+
+| Decision | Why |
+|---|---|
+| Installers with Node inside, and a window of the browser that is there | Nobody should need a terminal. The office is a local page, and this adds about 30 MB |
+| No Electron | It brings a whole browser along, more than 100 MB, for a page that already runs in yours |
+| No Tauri for now | It still needs Node for the server, and its Linux web view is weak at 3D. Worth another look for a tray icon and updates |
+| Set up is on the page, and the commands stay | Same code behind both, so they can't differ |
+| People first in the sidebar, numbers pinned below | Who needs you is what the page is for. It used to come after five grey buttons |
+| One Settings window | Set up, Picture, Yours and About were four places, and nobody knows which one has the switch |
+| Windows aren't see-through | Text over a moving room is tiring to read, and blurring it costs drawing time |
+| The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
+
 ## Tried and dropped
 
 | Tried | Why not |

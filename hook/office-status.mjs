@@ -33,7 +33,7 @@ function show(j, w) {
   const mine = arg('--then');
   if (mine)
     return new Promise((ok) => {
-      const c = spawn(Buffer.from(mine, 'base64').toString('utf8'), { shell: true, stdio: ['pipe', 'inherit', 'inherit'] });
+      const c = spawn(Buffer.from(mine, 'base64').toString('utf8'), { shell: bash() || true, stdio: ['pipe', 'inherit', 'inherit'] });
       c.on('error', () => ok(1));
       c.on('close', (x) => ok(x ?? 1));
       c.stdin.on('error', () => {});
@@ -43,6 +43,12 @@ function show(j, w) {
     l = [w.five_hour && `5-hour limit ${p(w.five_hour)} used`, w.seven_day && `week ${p(w.seven_day)} used`].filter(Boolean);
   console.log(l.length ? l.join(', ') : j.model?.display_name || 'Claude Code');
   return Promise.resolve(0);
+}
+/** On Windows, Claude Code runs a status line in Git Bash when that is there, so yours was written for it. */
+function bash() {
+  const e = process.env;
+  if (process.platform !== 'win32') return null;
+  return [e.CLAUDE_CODE_GIT_BASH_PATH, ...[e.ProgramFiles, e['ProgramFiles(x86)'], e.LOCALAPPDATA && path.join(e.LOCALAPPDATA, 'Programs')].map((d) => d && path.join(d, 'Git', 'bin', 'bash.exe'))].find((f) => f && fs.existsSync(f));
 }
 function tell(j, windows) {
   return new Promise((ok) => {

@@ -55,6 +55,7 @@ export class Control {
   constructor({ say }) {
     this.say_ = say;
     this.key = null;
+    const once = /[#&]open=([0-9a-f]{20,})/.exec(location.hash);
     const m = /[#&]key=([0-9a-f]{20,})/.exec(location.hash);
     try {
       if (m) {
@@ -71,10 +72,24 @@ export class Control {
     this.shown = null;
     this.drafts = new Map(); // what you have typed for a session and not sent
     this.saybox();
+    this.opening = once ? this.trade(once[1]) : Promise.resolve();
   }
   /** Some session can be answered from the page, though maybe not from this one. */
   get there() {
     return this.rev !== '|';
+  }
+  /** The office's own window comes with a code that works once. */
+  async trade(code) {
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+      const r = await fetch('api/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+      if (!r.ok) return;
+      this.key = (await r.json()).key;
+      sessionStorage.setItem(KEY, this.key);
+    } catch {
+      // without a key the page only watches
+    }
+    if (this.key) this.load();
   }
   /** rev changes whenever a question or a waiting session does. */
   async take(rev) {
@@ -167,9 +182,9 @@ export class Control {
       $('askq').textContent = this.key
         ? 'This one can only be answered where the session is running.'
         : this.there
-          ? 'Answer it where this session is running. To answer here, open the link the office printed when it started.'
+          ? 'Answer it where this session is running. To answer here, close this window and open the office again.'
           : d.source === 'claude-code'
-            ? 'Answer it where this session is running. Want to answer here? Run connect with --control, then start the office again.'
+            ? 'Answer it where this session is running. Want to answer here? Switch it on in Settings.'
             : 'Answer it where this session is running.';
     } else if (this.shown !== ask.id) this.draw(ask, box);
     // writing to it

@@ -19,7 +19,7 @@ With one session you just look at the terminal. With three or more, one of them 
 | **Know if you can start something big** | Look at your plan's 5-hour and weekly limits in the corner |
 | **Know what the API costs** | With [LiteLLM](docs/USAGE.md#litellm), open **API costs**: a bar for every 4 hours, budgets that warn you, and costs per project |
 | **Catch up in the morning** | Someone walks up with the **Brief**: what finished, what failed and who is waiting. **Replay** shows the last 12 hours in about a minute |
-| **Share your screen** | **Yours**, then **Presenting**: project and file names are hidden everywhere on the page |
+| **Share your screen** | **Settings**, **Office**, then **Presenting**: project and file names are hidden everywhere on the page |
 | **Run more work side by side** | See all sessions and their helpers in one room, across accounts and tools |
 | **Explain AI agents to other people** | Show the demo. Every name in it is invented, so no client is on the screen |
 
@@ -31,11 +31,28 @@ With one session you just look at the terminal. With three or more, one of them 
 
 ## Start
 
-You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install and no key to enter.
+**The easy way, without a terminal:** get the app from [Releases](https://github.com/iskandarputra/agents_office/releases), about 100 MB with everything in it.
+
+| | Get | Then |
+|---|---|---|
+| **Windows** | `agent-office-…-setup.exe` | Open it. Windows may warn because the app isn't signed: click **More info**, then **Run anyway** |
+| **macOS** 13.5 or newer | `…-mac-apple.dmg` (M1 and newer) or `…-mac-intel.dmg` | Drag it to Applications and open it. The first time macOS stops it: open **System Settings**, **Privacy & Security**, and click **Open Anyway** |
+| **Ubuntu, Debian** | `…-amd64.deb` | Open it, or `sudo apt install ./agent-office-*.deb` |
+| **Other Linux** | `…-x64.AppImage` | Allow it to run as a program in its properties, then double-click it |
+
+The office opens in its own window. **Set up** opens with it: click **Connect** next to Claude Code, Codex or Antigravity, and start a session. The rest are switches on the same page. Closing the window leaves the office running, so your sessions are still counted; **Settings**, **Set up**, **Quit the office** ends it. Nothing listed there yet? Then use the way below.
+
+**With Node.js** 20 or newer, from the folder. There is nothing to install and no key to enter.
 
 ```bash
 git clone https://github.com/iskandarputra/agents_office.git
 cd agents_office
+node bin/office.mjs               # opens the same window, with the same Set up
+```
+
+**Or only with commands:**
+
+```bash
 node bin/office.mjs connect       # once: connects Claude Code (hooks, limits, token counts)
 node bin/office.mjs connect agy   # optional, once: connects Antigravity CLI (agy)
 node bin/office.mjs connect codex # optional, once: connects Codex
@@ -79,7 +96,7 @@ Your choices stay in this browser, and they only change looks.
 
 ## Picture
 
-Click **Picture** to tune visual quality, atmosphere, and office modes:
+Open **Settings**, **Picture** to tune visual quality, atmosphere, and office modes:
 
 - **Quality:** Automatic, Light, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](docs/PICTURE.md))
 - **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)

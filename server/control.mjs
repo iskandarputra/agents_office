@@ -13,12 +13,30 @@ export class Control {
   /** cleared(agent): a question is gone. told(session): a message was handed to it. changed(): what the page shows is different. */
   constructor({ cleared = () => {}, told = () => {}, changed = () => {} } = {}) {
     this.key = crypto.randomBytes(24).toString('hex');
+    this.code = null;
     this.asks = new Map();
     this.waits = new Map();
     Object.assign(this, { cleared, told, changed });
   }
   ok(k) {
     return !!k && same(k, this.key);
+  }
+  /** For opening a window: a command line can be seen by other programs, so it carries a code that works once and not for long. */
+  once(now = Date.now()) {
+    this.code = { c: crypto.randomBytes(24).toString('hex'), until: now + 60e3, used: false };
+    return this.code.c;
+  }
+  /** The key for the first who brings the code. If somebody brings it again, one of the two wasn't your window: nobody keeps the key. */
+  trade(c, now = Date.now()) {
+    const o = this.code;
+    if (!o || !same(c, o.c)) return null;
+    if (o.used) {
+      this.key = crypto.randomBytes(24).toString('hex');
+      this.code = null;
+      return null;
+    }
+    o.used = true;
+    return now < o.until ? this.key : null;
   }
   /** A session's hook asks. reply(decision) answers it. Returns what to call when the hook goes away, or null. */
   ask(x, reply) {
