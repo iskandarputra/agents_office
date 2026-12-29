@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Agent office</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%274%27 fill=%27%23173c3a%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%273.4%27 fill=%27%23f09a2e%27/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 @font-face{font-family:"Instrument Sans";src:url(vendor/font/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -178,7 +178,8 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:0 12px 10px}
 #upd:hover{background:var(--press)}
 #updtop{display:grid;grid-template-columns:1fr auto;align-items:center}
 #updtop button{grid-column:2;grid-row:1/3;min-height:40px;padding:0 14px;border-radius:12px;background:var(--well)}
-#updnew{padding:0 0 12px}
+#updnew,#updre{padding:0 0 12px}
+#updrt{margin:4px 0 10px;font-size:14px;line-height:1.45}
 #updl{margin:4px 0 12px;padding-left:20px;font-size:14px;line-height:1.45}
 #updnew .acts{display:flex;flex-wrap:wrap}
 #updnew .acts .btn{padding:8px 16px}
@@ -302,9 +303,18 @@ input[type=range]:disabled{opacity:.4}
 #funmode input{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin:0 2px 0 0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--soft);cursor:pointer}
 #funmode input:checked{box-shadow:inset 0 0 0 6px var(--ink)}
 #funnow{margin:4px 0 0;padding-right:36px;color:var(--soft);font-size:14px}
+#radf{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+#radf #rada{grid-column:1/3;min-width:0}
+#radn:empty{display:none}
+#radmy summary{padding:10px 0;cursor:pointer;font-weight:500}
+#radl{display:flex;flex-wrap:wrap;gap:4px 14px}
+#radl a{padding:6px 0;color:inherit}
+#fun p.soft{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--soft)}
+#fun p a{color:inherit}
+#radn{margin:8px 0 0;font-size:13.5px;font-weight:550}
 .music{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
-#tune{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border-radius:14px;border:0;background:var(--well);color:inherit}
-#tune option{background:var(--plain)}
+#radw,#rada,#tune{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border-radius:14px;border:0;background:var(--well);color:inherit}
+#radw option,#tune option{background:var(--plain)}
 #vol{grid-column:1/3;width:100%;height:34px}
 
 /* names over heads: glass without the blur, because there are many and they move */
@@ -359,7 +369,7 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 #info ul{padding-left:18px}
 #info li{margin:5px 0}
 #infoh{display:flex;align-items:center;gap:14px;margin:0 0 16px}
-#infoh svg{flex:none;width:52px;height:52px}
+#infoh img{flex:none;width:52px;height:52px}
 #infoh b{font-size:18px;font-weight:600}
 #infov{margin-left:8px;color:var(--soft)}
 #infoh small{display:block;margin-top:2px;font-size:13.5px;color:var(--soft)}
@@ -507,12 +517,37 @@ dialog h2{margin:0 0 8px;font-size:23px;font-weight:600;letter-spacing:-.02em}
 
 /* ---- layout of the sidebar and of every window ---- */
 :root{
-  --glass:light-dark(rgb(248 249 249/.8),rgb(22 26 29/.74));
-  --thick:light-dark(#f8f9f9,#1c2124);
-  --box:light-dark(rgb(255 255 255/.78),rgb(255 255 255/.055));
+  /* the glass: see-through enough to feel the room, thick enough that small grey text stays readable over anything */
+  --soft:light-dark(#3d464b,#c6ced1);
+  --glass:light-dark(rgb(248 250 251/.72),rgb(20 24 28/.72));
+  --thick:light-dark(rgb(248 250 251/.8),rgb(22 26 30/.8));
+  --box:light-dark(rgb(255 255 255/.5),rgb(255 255 255/.06));
+  --edge:light-dark(rgb(255 255 255/.75),rgb(255 255 255/.13));
+  --rim:light-dark(rgb(255 255 255/.6),rgb(255 255 255/.14));
+  --sheen:linear-gradient(155deg,light-dark(rgb(255 255 255/.6),rgb(255 255 255/.1)),transparent 32%,transparent 78%,light-dark(rgb(255 255 255/.28),rgb(255 255 255/.045)));
+  --blur:blur(30px) saturate(1.8);
+  --lift:inset 0 1px 0 var(--edge),inset 0 0 0 .5px var(--edge),0 1px 2px rgb(0 0 0/.08),0 12px 32px -10px rgb(0 0 0/.34),0 32px 72px -28px rgb(0 0 0/.45);
   --tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23889094' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.500 3 3 3-3'/%3E%3C/svg%3E");
 }
-.plain{--glass:light-dark(rgb(246 247 247/.96),rgb(28 33 36/.96));--thick:var(--plain)}
+.plain{--glass:light-dark(rgb(246 247 247/.96),rgb(28 33 36/.96));--thick:var(--plain);--box:light-dark(rgb(255 255 255/.78),rgb(255 255 255/.055))}
+@media(prefers-reduced-transparency:reduce){:root{--glass:var(--plain);--thick:var(--plain);--sheen:none;--blur:none}}
+@supports not (backdrop-filter:blur(1px)){:root{--glass:light-dark(rgb(243 244 244/.94),rgb(28 33 36/.94));--thick:var(--plain)}}
+/* what can be pressed catches a little light on its upper edge */
+:is(.btn,.acts button,#follow,#askb button,.seg button[aria-pressed=true],#againr button,.box,.usum){box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px light-dark(rgb(18 24 28/.05),rgb(255 255 255/.06))}
+:is(.btn,.acts button).main{background-image:linear-gradient(rgb(255 255 255/.13),transparent 60%);box-shadow:inset 0 1px 0 rgb(255 255 255/.18),0 6px 16px -8px rgb(0 0 0/.5)}
+/* the sidebar can fold away (side.js) */
+#rosterb svg,#sidex svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#sidex{position:absolute;right:12px;top:10px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--soft)}
+#sidex:hover{background:var(--well);color:var(--ink)}
+#side header h2{padding-right:40px}
+@media(min-width:821px){
+  .folded #side{display:none}
+  .folded #rosterb{display:flex;align-items:center;gap:9px;padding:10px 18px 10px 14px}
+  .folded #term{left:16px}
+  .folded #term.big{top:72px}
+  .folded #youbar{left:16px}
+}
+@media(max-width:820px){#sidex,#rosterb svg{display:none}}
 select{appearance:none;-webkit-appearance:none;padding-right:34px!important;background-image:var(--tick)!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:12px!important;cursor:pointer}
 /* the sidebar: who needs you, the people, then the numbers, which always stay in view */
 #side{width:292px}
@@ -567,9 +602,9 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #briefl li{padding:11px 0}
 
 /* a window: the title and the way out stay, the middle scrolls, what you can do stays below */
-.win{padding:0;overflow:hidden;background:var(--thick);-webkit-backdrop-filter:none;backdrop-filter:none;width:min(640px,calc(100% - 32px));max-width:none;max-height:min(760px,88vh);border-radius:24px}
+.win{padding:0;overflow:hidden;background:var(--sheen),var(--thick);width:min(640px,calc(100% - 32px));max-width:none;max-height:min(760px,88vh);border-radius:24px}
 .win[open]{display:flex;flex-direction:column;animation:come .2s cubic-bezier(.2,.8,.3,1)}
-.win::backdrop{background:rgb(10 13 15/.42)}
+.win::backdrop{background:rgb(10 13 15/.3)}
 @keyframes come{from{opacity:0;transform:translateY(10px) scale(.985)}}
 .wh{flex:none;display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 68px 12px 24px;position:relative;border-bottom:1px solid var(--line)}
 .wh h2,#who .wh h2{margin:0;font-size:21px;line-height:1.2}
@@ -683,21 +718,28 @@ body:not(.live) #rail .islive{display:none}
 }
 
 /* how busy the computer is */
-#mach{position:fixed;right:16px;top:16px;z-index:7;border-radius:18px;width:fit-content;max-width:340px}
+#mach{position:fixed;right:16px;top:16px;z-index:7;border-radius:18px;width:fit-content;max-width:470px}
 #machb{display:flex;width:100%;gap:4px;min-height:48px;padding:7px 8px;border-radius:17px}
 #machb:hover{background:var(--well)}
 .mm{flex:1 0 auto;display:grid;grid-template-columns:auto auto;gap:4px 10px;align-items:baseline;min-width:84px;padding:0 8px;text-align:left}
-.mm+.mm{border-left:1px solid var(--line)}
+#machp{display:flex;flex:1;gap:4px}
+#machp[hidden],#machc[hidden]{display:none}
+#machc{display:grid;align-content:center;padding:0 10px;text-align:left;white-space:nowrap}
+#machc b{font-size:15px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+#machc small{font-size:12.5px;color:var(--soft)}
+#machc+#machp:not([hidden]) .mm,.mm+.mm{border-left:1px solid var(--line)}
 .mm small{font-size:12.5px;color:var(--soft)}
 .mm b{font-size:13.5px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .mm .ubar{grid-column:1/3;display:block}
 .mm .ubar i{transform-origin:0 50%;transition:transform .8s ease}
 #machd{padding:4px 18px 14px;border-top:1px solid var(--line)}
-#machl{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:14px}
-#machl :is(dt,dd){padding:8px 0}
-#machl :is(dt,dd):nth-of-type(n+2){border-top:1px solid var(--line)}
-#machl dt{color:var(--soft)}
-#machl dd{margin:0;padding-left:18px;text-align:right;font-variant-numeric:tabular-nums}
+#machl[hidden],#machz[hidden]{display:none}
+:is(#machl,#machz){display:grid;grid-template-columns:auto 1fr;margin:0;font-size:14px}
+#machz:not([hidden])+#machl{border-top:1px solid var(--line)}
+:is(#machl,#machz) :is(dt,dd){padding:8px 0}
+:is(#machl,#machz) :is(dt,dd):nth-of-type(n+2){border-top:1px solid var(--line)}
+:is(#machl,#machz) dt{color:var(--soft)}
+:is(#machl,#machz) dd{margin:0;padding-left:18px;text-align:right;font-variant-numeric:tabular-nums}
 #machn{margin:6px 0 0;max-width:280px;font-size:13px;color:var(--soft)}
 #machn.hot{color:var(--ask);font-weight:600}
 @media(min-width:821px){.mon :is(#panel,#fun,#brief){top:76px;max-height:calc(100% - 188px)}.mon.me #panel{max-height:calc(100% - 248px)}.mon #cctv{top:80px}}
@@ -793,8 +835,8 @@ body:not(.live) #rail .islive{display:none}
 #termagl input{width:18px;height:18px;accent-color:var(--ink)}
 /* the terminal: at the bottom, so that the room stays in sight. Dark in every theme, as the programs in it expect */
 body{--th:min(46vh,520px)}
-#term{position:fixed;left:324px;right:16px;bottom:96px;height:var(--th);display:flex;flex-direction:column;background:var(--plain);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;z-index:8}
-#term.on{color-scheme:var(--tscheme,dark);background:var(--tbg,#15191b);border-color:light-dark(rgb(18 24 28/.14),rgb(255 255 255/.12))}
+#term{position:fixed;left:324px;right:16px;bottom:96px;height:var(--th);display:flex;flex-direction:column;background:var(--sheen),var(--thick);overflow:hidden;z-index:8}
+#term.on{color-scheme:var(--tscheme,dark);-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--tbg,#15191b);border-color:light-dark(rgb(18 24 28/.14),rgb(255 255 255/.12))}
 #term.big{top:16px;height:auto;z-index:9}
 #termgrip{position:absolute;z-index:3;top:0;left:0;right:0;height:9px;cursor:ns-resize;touch-action:none}
 #termgrip::after{content:"";position:absolute;top:3px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity .15s}
@@ -889,9 +931,9 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <body data-bytes="52570274">
 <canvas id="view" tabindex="0" aria-label="3D office. Drag to look around, scroll to zoom, use W A S D to move, click a person to select."></canvas>
 <div id="tags" class="ui" aria-hidden="true"></div>
-<button id="rosterb" class="card ui" type="button">Agents</button>
+<button id="rosterb" class="card ui" type="button" title="Show the sidebar (B)" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg><span>Agents</span></button>
 <section id="side" class="card ui" aria-label="Agents">
-  <header><h2>Agent office</h2><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
+  <header><h2>Agent office</h2><button id="sidex" type="button" title="Hide the sidebar (B)" aria-label="Hide the sidebar" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg></button><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><button id="hook" class="btn main" type="button">Set up your AI tools</button><a href="?demo">See the demo</a></div>
@@ -899,7 +941,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <div id="lists"><ul id="list" aria-label="Sessions"></ul>
   <div id="offs" hidden><h3><button id="offh" type="button" aria-expanded="true" aria-controls="offlist"></button><button id="offset" type="button">Settings</button></h3><ul id="offlist"></ul></div></div>
   <p id="more" hidden></p>
-  <button id="upd" type="button" hidden>Version <span id="updv"></span> is here<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 6 6 6-6 6"/></svg></button>
+  <button id="upd" type="button" hidden><span id="updw"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 6 6 6-6 6"/></svg></button>
   <div id="sum">
     <button id="use" type="button">Usage</button>
     <button id="costv" type="button" hidden>API costs<span></span></button>
@@ -936,6 +978,12 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <div class="acts"><button id="jtennis" class="main" type="button">Play table tennis</button><button id="jarcade" class="main" type="button">Play Bean Drop</button><button id="jparty" type="button">Throw a party</button><button id="jphoto" type="button">Take a photo</button><button id="jrobot" type="button">Call the tray robot</button><button id="jfollow" type="button" aria-pressed="false">Follow the fun</button></div>
   <h3>Music</h3>
   <div class="music"><select id="tune" aria-label="Which record plays"><option value="auto">They choose</option><option value="slow">Slow afternoon</option><option value="groove">Corner table</option><option value="party">After hours</option><option value="">No music</option></select><button id="snd" class="btn" type="button" aria-pressed="false">Turn sound on</button><input id="vol" type="range" min="0" max="100" aria-label="Volume"></div>
+  <h3>Radio</h3>
+  <form id="radf"><select id="radw" aria-label="Station"><option value="free">TheRadio.CC</option><option value="own">Another station</option></select><button id="radp" class="btn" type="submit">Play</button><input id="rada" type="url" maxlength="500" placeholder="https:// address of the stream" aria-label="Address of the stream" spellcheck="false" autocomplete="off" hidden></form>
+  <p id="radn" role="status"></p>
+  <p id="radfree" class="soft">Music under Creative Commons licences, from <a href="https://theradio.cc/" target="_blank" rel="noopener noreferrer">TheRadio.CC</a>.</p>
+  <p class="soft">The station sees your internet address, as with any radio on the internet. It learns nothing about your sessions.</p>
+  <details id="radmy"><summary>Malaysian stations</summary><p class="soft">These play on their own pages, in your usual browser.</p><div id="radl"></div></details>
   <h3>Coffee</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="cofon" checked>Coffee service<small>The robot brings coffee and collects the cups. Off, it stays at its charger</small></label></div>
   <fieldset id="funmode"><legend>Who stays and relaxes</legend>
@@ -950,7 +998,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <div id="replay" class="card" role="group" aria-label="Replay" hidden><b id="replayt"></b><div class="ubar"><i id="replayi"></i></div><button id="replayx" class="btn" type="button">Stop replay</button></div>
 <div id="hud" class="card" hidden><div id="huds" role="status"></div><div id="hudh"></div><button id="hudx" class="btn" type="button">Stop playing</button></div>
 <div id="toast" role="status" popover="manual"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-04</span></div>
-<section id="mach" class="card ui" aria-label="How busy this computer is" hidden><button id="machb" type="button" aria-expanded="false" aria-controls="machd"></button><div id="machd" hidden><dl id="machl"></dl><p id="machn"></p></div></section>
+<section id="mach" class="card ui" aria-label="Time, and how busy this computer is" hidden><button id="machb" type="button" aria-expanded="false" aria-controls="machd"><span id="machc" hidden><b id="clockt"></b><small id="clockd"></small></span><span id="machp"></span></button><div id="machd" hidden><dl id="machz" hidden></dl><dl id="machl"></dl><p id="machn"></p></div></section>
 <nav id="dock" class="card ui" aria-label="Views">
   <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button><button type="button" data-v="cctv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 15.5 5l2.5 6.8-12 3.5zM16.8 8.6l3.2-1 1 2.8-3.2 1M7.5 14.5V19h-4"/></svg>CCTV</button></div>
   <span class="cut"></span>
@@ -1130,6 +1178,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <p class="soft">Sets light, weather, style, names, sounds and who relaxes. You can still change each under Picture and Off duty.</p>
   <h3>What shows</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="ypresent">Presenting<small>Hides project names, files and messages everywhere on this page, for a shared screen</small></label>
+  <label class="opt"><input type="checkbox" id="yclock">Clock and date<small>Top right. Click it for the time in other cities</small></label>
   <label class="opt islive"><input type="checkbox" id="ymachine">Show how busy this computer is<small>Processor, memory and graphics card, top right</small></label>
   <label class="opt islive"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label></div>
   <h3>Terminal</h3>
@@ -1242,9 +1291,10 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
 <dialog id="info" class="win set" aria-labelledby="infot">
   <header class="wh"><h2 id="infot">About</h2><button id="infox" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
-  <div id="infoh"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#173c3a"/><circle cx="8" cy="8" r="3.4" fill="#f09a2e"/></svg><div><b>Agent office</b><span id="infov"></span><small>Made by <a href="https://github.com/iskandarputra" target="_blank" rel="noopener">Iskandar Putra</a>. <a href="https://github.com/iskandarputra/agents_office" target="_blank" rel="noopener">Project page</a></small></div></div>
+  <div id="infoh"><img src="icon.svg" alt="" width="44" height="44"><div><b>Agent office</b><span id="infov"></span><small>Made by <a href="https://github.com/iskandarputra" target="_blank" rel="noopener">Iskandar Putra</a>. <a href="https://github.com/iskandarputra/agents_office" target="_blank" rel="noopener">Project page</a></small></div></div>
   <div id="updbox" class="box islive" hidden>
     <div class="opt" id="updtop"><b id="updt"></b><small id="updn" role="status"></small><button id="updk" type="button">Check now</button></div>
+    <div id="updre" hidden><p id="updrt"></p><div class="acts"><button id="updrb" class="btn main" type="button">Restart the office</button></div></div>
     <div id="updnew" hidden><ul id="updl"></ul>
       <div class="acts"><a id="updg" class="btn main" target="_blank" rel="noopener">Download</a><a id="updp" class="btn" target="_blank" rel="noopener">What’s new</a><button id="upds" class="btn" type="button">Remind me with the next one</button></div>
       <p id="updh" class="soft"></p><div id="updcl"><code id="updc"></code><button id="updcc" class="btn" type="button">Copy</button></div>
@@ -1263,7 +1313,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
   <p>The coffee robot brings a cup to people who order one. Click a person and choose Bring coffee, or click the robot to see its job and battery. Both robots and everything on the fleet screen are simulated. They never touch a session. Turn the service off under Off duty.</p>
   <h3>Moving around</h3>
   <p>Choose Walk to be in the office yourself. Click the floor or use W A S D and Shift, click people, chairs and things or press E next to them, and press V to see through your own eyes. You aren't a session and never count as one.</p>
-  <p>Without that: drag to look, scroll or pinch to zoom, W A S D to walk, right-drag to slide. Click a person to follow them.</p>
+  <p>Without that: drag to look, scroll or pinch to zoom, W A S D to walk, right-drag to slide. Click a person to follow them. B hides the sidebar and brings it back.</p>
   <h3>Credits</h3>
   <p><b>Agent office</b> is made by <a href="https://github.com/iskandarputra/agents_office">Iskandar Putra</a>, &copy; 2026, <a href="LICENSE.txt">MIT License</a>. It also uses work by others:</p>
   <ul>
@@ -1273,6 +1323,7 @@ body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo,#plugv,
     <li>Lettering: Instrument Sans, &copy; 2022 The Instrument Sans Project Authors, SIL Open Font License 1.1.</li>
     <li>Rendering: three.js, &copy; three.js authors, MIT License. Light computed with Blender Cycles.</li>
     <li>Terminal: xterm.js and its add-ons, &copy; The xterm.js authors, MIT License. Letters: Meslo LG, &copy; Andr&eacute; Berg, Apache 2.0, with symbols by Nerd Fonts, &copy; Ryan L McIntyre, MIT License. On Windows also node-pty, &copy; Microsoft Corporation and others, MIT License.</li>
+    <li>Radio, when you play it: <a href="https://theradio.cc/">TheRadio.CC</a>, music under Creative Commons licences. The songs belong to their makers and are not part of this office.</li>
     <li>Table tennis, Bean Drop, the film, the music and sounds, the tray robot and everything else for off duty: made for this office.</li>
     <li>Room, desks, chairs, kitchen, plants, city and surface textures: made for this office.</li>
   </ul>

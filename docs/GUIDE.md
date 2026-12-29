@@ -120,6 +120,16 @@ Click **Off duty** at the bottom of the page to:
 - turn on **Follow the fun**, so the camera moves to whatever is going on
 - choose who stays: everyone who's free, people only when nobody works, or nobody
 
+### Radio
+
+**Off duty**, **Radio** plays [TheRadio.CC](https://theradio.cc/), a station whose music is all under Creative Commons licences. Choose **Another station** to paste the address of a stream you may listen to (`.mp3`, `.aac` or `.ogg`, not HLS). The record player makes room, and the sound button at the bottom stops both. It plays only in the office's own window.
+
+**Malaysian stations** opens the stations' own pages in your usual browser. None of them was found to allow playing in other programs, so the office doesn't.
+
+The station sees your internet address and that you listen, like any radio on the internet. It learns nothing about your sessions.
+
+### Other things to click
+
 You can also click a person, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot there. Sound is off until you turn it on.
 
 ## Walk around
@@ -149,6 +159,8 @@ Open **Settings**, **Picture** to tune visual quality, atmosphere, and office mo
 - **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)
 - **Floor style:** Studio HQ, Robotics R&D, or Operations NOC (dark operational screens, cool lighting, and motorized glare-control window blinds)
 - **How busy your computer is:** CPU, memory and graphics card, top right. Click it for more, or switch it off in Settings
+- **Sidebar:** the button beside its title, or B, folds it away, and the same brings it back. While it's away, a small button at the top left says when somebody needs you.
+- **Clock and date:** top right, before how busy the computer is. Click it for the time in other cities. **Settings**, **Office** switches either off. A phone shows its own clock.
 - **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
 
 ## Roles
@@ -214,6 +226,8 @@ With `--control`, open questions and your messages also pass through the office 
 ## Update
 
 The office looks for a new version every 15 minutes and tells you at the left. **Settings**, **About** has the file for your computer and what to do with it. You can switch the look off there.
+
+After installing it, the office has to start again. If something still runs in one of its terminals, it stays open, also when you close its window, and so the old version goes on. The office then says **Restart for version …** at the left. That ends what runs in its terminals, and asks first.
 
 With git, run `git pull`, start the office again and reload the page.
 

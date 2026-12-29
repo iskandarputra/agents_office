@@ -29,6 +29,8 @@ The robot comes from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoc
 
 Everything else was made for this project: the room, the electronics lab with its equipment, the lobby, desks, chairs, kitchen, plants, street, surface textures, programs and documents, and for off duty the table tennis table, the Bean Drop game and its machine, the record player, music and sounds, the film, the robot and the party lights. It's under the MIT License above.
 
+The radio can play [TheRadio.CC](https://theradio.cc/), which sends only music under Creative Commons licences. Nothing of it is in this project. The songs belong to their makers, and each has its own licence. The Malaysian stations are only links to their own pages; their names belong to them, and none of them made or approved this project.
+
 The names Claude Code, Codex, OpenCode, Gemini, GitHub Copilot, Qwen, Antigravity, DeepSeek, LiteLLM and Apollo belong to their owners, and are used only to say what works with the office. None of them made or approved this project.
 
 Blender and its Python module are under the GPL. They're only used to make files; no part of Blender is in this project.

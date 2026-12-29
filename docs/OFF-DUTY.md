@@ -10,6 +10,7 @@ What people do when no session needs them. All of it is in `site/js/fun/`, and w
 | `arcade.js` | `BeanDrop`, the arcade game. People in the room and you play the same one |
 | `moves.js` | Hands and feet placed by calculation: `Stance`, `limb()`, `grip()`, `doze()` |
 | `sound.js` | Music and sounds, made from oscillators and noise |
+| `radio.js` | The radio in the Off duty card, and the links to Malaysian stations. `server/radio.mjs` fetches the sound |
 | `screens.js` | Results on the wall board, the film, the clock in the meeting room |
 | `ui.js` | The Off duty card, your own games, the photo, the camera that follows the fun |
 

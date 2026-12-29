@@ -61,6 +61,19 @@ await part('demo', { test }, async (p) => {
     await shot(p, 'pulls');
     await p.click('#pullx');
   });
+  await check('demo: the sidebar folds away, stays so, and comes back', async () => {
+    await p.click('#sidex');
+    assert.deepEqual([await shown(p, '#side'), await shown(p, '#rosterb')], [false, true]);
+    await shot(p, 'folded');
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.side')).folded), true);
+    await p.click('#rosterb');
+    assert.deepEqual([await shown(p, '#side'), await shown(p, '#rosterb')], [true, false]);
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('b');
+    assert.ok(!(await shown(p, '#side')));
+    await p.keyboard.press('b');
+    assert.ok(await shown(p, '#side'));
+  });
   await check('demo: every view opens', async () => {
     for (const v of ['overview', 'desks', 'meeting', 'kitchen', 'lounge', 'board', 'robots']) {
       await p.click(`#views [data-v=${v}]`);
@@ -225,12 +238,15 @@ await part('demo', { test }, async (p) => {
     const S = await import('../server/setup.mjs'),
       settings = () => fs.readFileSync(path.join(d, 'claude', 'settings.json'), 'utf8'),
       said = (p, r) => p.waitForFunction((r) => new RegExp(r).test(document.getElementById('setupsaid').textContent), r, { timeout: 15000 });
-    let gone = 0;
-    const webs = [];
+    let gone = 0,
+      again = 0,
+      disk = '';
+    const V = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
+      webs = [];
     const R = 'https://github.com/iskandarputra/agents_office/releases/tag/v',
       github = async (url) =>
         url.endsWith('/latest') ? { status: 302, headers: new Headers({ location: `${R}9.1.0` }) } : { ok: true, status: 200, json: async () => ({ body: '## New\n- **Something** you will like\n- <b>Not</b> markup\n', assets: [{ name: 'agent-office-9.1.0-amd64.deb' }, { name: 'agent-office-9.1.0-arm64.deb' }] }) };
-    await part('setup', { test, live: true, server: { setup: S, web: async (u) => webs.push(u), terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, updates: { version: '1.0.0', kind: 'deb', get: github } } }, async (p, office) => {
+    await part('setup', { test, live: true, server: { setup: S, web: async (u) => webs.push(u), terminal: () => true, remote: { find: () => ['127.0.0.1'] }, pluginDir: path.join(d, 'plugins'), quit: () => gone++, restart: () => again++, updates: { version: V, installed: () => disk, kind: 'deb', get: github } } }, async (p, office) => {
       await check('setup: a window without the key only watches, and says so', async () => {
         await p.click('#hook');
         await p.waitForSelector('#setupno:not([hidden])');
@@ -416,7 +432,7 @@ await part('demo', { test }, async (p) => {
       });
       await check('setup: a newer version is offered, with the right file, and can wait', async () => {
         await p.click('#about');
-        assert.match(await text(p, '#infoh'), /Version 1\.0\.0.*Iskandar Putra/s);
+        assert.match(await text(p, '#infoh'), new RegExp(`Version ${V}.*Iskandar Putra`, 's'));
         await shot(p, 'about');
         // the office's own window has a browser profile where nobody is signed in, so links go to your usual browser
         await p.click('#infoh a:last-child');
@@ -435,6 +451,63 @@ await part('demo', { test }, async (p) => {
         await p.click('#upds');
         assert.ok(!(await shown(p, '#upd')));
         await p.click('#setupb');
+      });
+      await check('setup: a version that is installed but does not run yet says so, and restarts', async () => {
+        disk = '8.0.0';
+        await p.evaluate(() => document.getElementById('setup').close());
+        await p.click('#gear').catch(() => {});
+        await p.click('#about');
+        await p.waitForSelector('#updre:not([hidden])');
+        assert.match(await text(p, '#updrt'), new RegExp(`8\\.0\\.0 is installed, but ${V} still runs`));
+        await shot(p, 'restart');
+        await p.evaluate(() => (window.close = () => (window.__closed = true)));
+        await p.click('#updrb');
+        await p.waitForFunction(() => window.__closed);
+        for (let i = 0; i < 40 && !again; i++) await p.waitForTimeout(50);
+        assert.equal(again, 1);
+        disk = '';
+        await p.click('#infox');
+        assert.match(await text(p, '#upd'), /Restart for version 8\.0\.0/);
+      });
+      await check('setup: the radio plays, makes room, and stops with the sound', async () => {
+        const { createServer } = await import('node:http');
+        const head = Buffer.alloc(44);
+        head.write('RIFF'), head.writeUInt32LE(0x7fffffff, 4), head.write('WAVEfmt ', 8), head.writeUInt32LE(16, 16), head.writeUInt16LE(1, 20), head.writeUInt16LE(1, 22);
+        head.writeUInt32LE(8000, 24), head.writeUInt32LE(16000, 28), head.writeUInt16LE(2, 32), head.writeUInt16LE(16, 34), head.write('data', 36), head.writeUInt32LE(0x7fffff00, 40);
+        const st = createServer((q, r) => {
+          r.writeHead(200, { 'content-type': 'audio/wav' });
+          r.write(head);
+          const t = setInterval(() => r.write(Buffer.alloc(16000)), 100);
+          r.on('close', () => clearInterval(t));
+        });
+        await new Promise((ok) => st.listen(0, '127.0.0.1', ok));
+        try {
+          await p.click('#funb');
+          assert.match(await text(p, '#radfree'), /Creative Commons/);
+          await p.selectOption('#radw', 'own');
+          await p.click('#radp');
+          assert.match(await text(p, '#radn'), /Paste the address/);
+          await p.fill('#rada', `http://127.0.0.1:${st.address().port}/`);
+          await p.click('#radp');
+          await p.waitForFunction(() => /is playing/.test(document.getElementById('radn').textContent), null, { timeout: 20000 });
+          assert.deepEqual([await text(p, '#radp'), await p.getAttribute('#snd', 'aria-pressed')], ['Stop', 'true']);
+          await p.locator('#radf').scrollIntoViewIfNeeded();
+          await shot(p, 'radio');
+          await p.click('#sndq');
+          assert.deepEqual([await text(p, '#radp'), await p.getAttribute('#snd', 'aria-pressed')], ['Play', 'false']);
+          await p.click('#radmy summary');
+          const n = webs.length;
+          await p.click('#radl a >> nth=0');
+          for (let i = 0; i < 40 && webs.length === n; i++) await p.waitForTimeout(50);
+          assert.equal(webs.at(-1), 'https://radio.rtm.gov.my/');
+          await p.locator('#radmy').scrollIntoViewIfNeeded();
+          await shot(p, 'radio-my');
+          await p.click('#funx');
+        } finally {
+          st.closeAllConnections();
+          st.close();
+        }
+        await p.evaluate(() => window.office.setup.show());
       });
       await check('setup: another account shows by itself, connects on its own, and can be chosen for a task', async () => {
         const at = path.join(d, '.claude-work');
@@ -511,14 +584,21 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.match(await text(p, '#machb'), /Memory\d+%/);
     await p.click('#machb');
     assert.match(await text(p, '#machl'), /GB of \d+ GB/);
+    assert.match(await text(p, '#machc'), /\d[:.]\d\d/);
+    assert.match(await text(p, '#machz'), /Today.*20\d\d.*Tokyo/s);
     await shot(p, 'machine');
     await p.click('#machb');
     await p.click('#gear');
     await p.click('#yoursb');
     await p.click('#ymachine');
+    await p.waitForSelector('#machp', { state: 'hidden', timeout: 8000 });
+    assert.ok(await shown(p, '#machc'), 'the clock stays');
+    await shot(p, 'clock');
+    await p.click('#yclock');
     await p.waitForSelector('#mach', { state: 'hidden', timeout: 8000 });
+    await p.click('#yclock');
     await p.click('#ymachine');
-    await p.waitForSelector('#mach:not([hidden])', { timeout: 8000 });
+    await p.waitForSelector('#machp:not([hidden])', { timeout: 8000 });
     await p.click('#yoursx');
   });
   await check('live: the opening greets, says what it does, and when something fails offers to try again', async () => {

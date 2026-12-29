@@ -1,6 +1,19 @@
 // Tells you when there's a newer version, and how to get it. The server looks (server/update.mjs), the page only asks the server.
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.later';
+/** The version of this page. After an update the page is new already, while the program that runs can still be the old one. */
+export const VERSION = '1.14.0';
+const newer = (a, b) => !!a && !!b && a.localeCompare(b, 'en', { numeric: true }) > 0;
+/** The version that is installed but doesn't run yet, or ''. */
+export const waiting = (now) => (now?.installed ? now.installed : newer(VERSION, now?.version) ? VERSION : '');
+/** What to say then. */
+export function wait(now) {
+  const v = waiting(now),
+    n = now.running;
+  return `Version ${v} is installed, but ${now.version} still runs.${n ? ` ${n === 1 ? 'A terminal is' : `${n} terminals are`} open in it, and restarting ends ${n === 1 ? 'it' : 'them'}.` : ''}${
+    now.restart ? '' : now.kind ? ' Choose Settings, Set up, Quit the office. Then open Agent Office again.' : ' Close the office where you started it, and start it again.'
+  }`;
+}
 const el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x ?? '' });
 /** What to do with the file, for each way the office was installed. */
 export function how({ kind, next: n }) {
@@ -16,7 +29,8 @@ export function how({ kind, next: n }) {
 export const ago = (ms) => (ms < 90e3 ? 'just now' : ms < 90 * 60e3 ? `${Math.round(ms / 60e3)} minutes ago` : `${Math.round(ms / 3600e3)} hours ago`);
 /** page: what main.js lends: { live(), key(), opening(), say } */
 export function startUpdates(page) {
-  let now = null;
+  let now = null,
+    sure = 0;
   const later = () => {
     try {
       return localStorage.getItem(KEY);
@@ -25,15 +39,23 @@ export function startUpdates(page) {
     }
   };
   function draw() {
-    const n = now?.next;
-    $('upd').hidden = !n || later() === n.version || !page.live();
+    const w = waiting(now),
+      n = now?.next && newer(now.next.version, w || now.version) ? now.next : null;
+    $('upd').hidden = !page.live() || (!w && (!n || later() === n.version)); // “with the next one” is about getting it, not about a restart
+    $('updw').textContent = w ? `Restart for version ${w}` : n ? `Version ${n.version} is here` : '';
+    $('updre').hidden = !w;
+    if (w) {
+      $('updrt').textContent = wait(now);
+      $('updrb').hidden = !now.restart || !page.key();
+    }
     $('updbox').hidden = !now?.version;
     if (!now?.version) return;
     $('infov').textContent = `Version ${now.version}`;
-    if (n) $('updv').textContent = n.version;
-    $('updt').textContent = n ? `Version ${n.version} is here` : 'New versions';
+    $('updt').textContent = n ? `Version ${n.version} is here` : w ? 'Nearly there' : 'New versions';
     $('updn').textContent = n
-      ? `You have ${now.version}.`
+      ? `You have ${w || now.version}.`
+      : w
+        ? 'Restart the office to use the new version.'
       : now.error
         ? 'I couldn’t reach GitHub to look for a newer one.'
         : now.at
@@ -68,14 +90,17 @@ export function startUpdates(page) {
     }
     draw();
   }
-  async function send(what, body) {
+  async function send(what, body, again = true) {
+    let ok = false;
     try {
       const r = await fetch(`api/setup/${what}`, { method: 'POST', headers: { 'x-office-key': page.key() || '', 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      if (!r.ok) page.say((await r.json()).error);
+      ok = r.ok;
+      if (!ok) page.say((await r.json()).error);
     } catch {
       page.say('The office program isn’t running. Open the office again.');
     }
-    await load();
+    if (again) await load();
+    return ok;
   }
   $('upd').onclick = () => $('about').click();
   $('upds').onclick = () => {
@@ -85,6 +110,16 @@ export function startUpdates(page) {
       // then it shows again
     }
     draw();
+  };
+  $('updrb').onclick = async () => {
+    await load(true);
+    if (now.running && Date.now() - sure > 6000) {
+      sure = Date.now();
+      return page.say('What runs in the office’s terminals would end. Click again to restart.');
+    }
+    if (!(await send('restart', {}, false))) return;
+    page.say('The office starts again in a new window. You can close this one.', 60e3);
+    window.close(); // works in the office's own window
   };
   $('updcc').onclick = () => navigator.clipboard.writeText($('updc').textContent).then(() => page.say('Copied.'), () => page.say("The browser didn't allow copying."));
   $('updk').onclick = async () => {

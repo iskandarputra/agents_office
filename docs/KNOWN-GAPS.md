@@ -47,6 +47,7 @@
 - On macOS, moving the app to the bin leaves its entries in the tools' settings. Click **Disconnect** first. The Windows and `.deb` versions take them out themselves.
 - The window is drawn by the Chrome, Edge or Brave that is there, with a profile of its own. On Linux the dock shows it as the office only with Chrome; with another browser it has that browser's icon. Chromium from Snap uses your own profile. On Windows and macOS it has the browser's icon.
 - The first time after 1.13, the office's own window starts with the usual choices, because its browser profile is new. To take yours along: open the office's address in your browser, **Save my choices**, and **Load choices** in the window. Whether Chrome can still get what it needs to understand speech on this computer in that window wasn't tried.
+- The radio can't play HLS (`.m3u8`), which many stations use, and doesn't show the name of the song. Very old Shoutcast servers don't work either.
 - Without Chrome, Edge or Brave the office opens as a normal browser tab, and **Quit the office** can't close that tab.
 - The build tries each app on GitHub's computers, without a graphics card and without a person. Nobody has clicked through the Windows and macOS installers yet.
 
@@ -95,7 +96,7 @@
 - Motion blur follows the camera, not people or the ball.
 - Light shafts come from the sun only, not from lamps.
 - The new effects (light shafts, reflections, soft shadows, steam) were looked at in pictures, but their speed wasn't measured on a real graphics card.
-- Blurred glass over a moving picture costs time on the graphics card. This wasn't measured on a real one. On the lowest quality the glass is solid.
+- Blurred glass over a moving picture costs time on the graphics card. In a hidden Chrome on an AMD laptop the difference was lost in the noise, but everything ran slowly there, so it says little about a real window. On the lowest quality the glass is solid.
 
 ## Next steps for realism
 

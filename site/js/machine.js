@@ -19,15 +19,23 @@ export function startMachine({ live, on }) {
   const box = $('mach'),
     b = $('machb'),
     parts = new Map();
-  let busy = false;
+  let busy = false,
+    there = false;
   b.onclick = () => {
     const open = $('machd').hidden;
     $('machd').hidden = !open;
     b.setAttribute('aria-expanded', open);
   };
-  const hide = (x) => {
+  /** The box goes only when the clock (clock.js) is away too. */
+  const fit = () => {
+    const x = !there && $('machc').hidden;
+    for (const i of ['machp', 'machl', 'machn']) $(i).hidden = !there;
     box.hidden = x;
     document.body.classList.toggle('mon', !x);
+  };
+  const hide = (x) => {
+    there = !x;
+    fit();
   };
   const bar = (p) => {
     const d = el('span', 'ubar'),
@@ -40,7 +48,7 @@ export function startMachine({ live, on }) {
       short = l.filter((x) => !x.more);
     if ([...parts.keys()].join() !== short.map((x) => x.k).join()) {
       parts.clear();
-      b.replaceChildren(
+      $('machp').replaceChildren(
         ...short.map((x) => {
           const s = el('span', 'mm'),
             v = el('b'),
@@ -57,7 +65,6 @@ export function startMachine({ live, on }) {
       q.i.style.transform = `scaleX(${x.p / 100})`;
       q.d.classList.toggle('hot', x.p >= HOT);
     }
-    b.setAttribute('aria-label', `This computer: ${short.map((x) => `${x.k} ${x.p}%`).join(', ')}. Details`);
     $('machl').replaceChildren(...l.flatMap((x) => [el('dt', '', x.k), el('dd', '', x.long)]));
     $('machn').textContent = full || 'The computer this office runs on. The office itself uses some of it.';
     $('machn').classList.toggle('hot', !!full);
@@ -79,5 +86,5 @@ export function startMachine({ live, on }) {
   setInterval(tick, 3000);
   tick();
   setTimeout(tick, 1200); // the processor needs two looks
-  return { tick };
+  return { tick, fit };
 }

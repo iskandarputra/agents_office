@@ -39,9 +39,10 @@ let need = 0,
   text = 'Agent Office',
   quit = 'Quit',
   rev = 1;
-/** Two people on a dark square, and an orange dot when somebody waits. Drawn here, so that no icon has to be installed. */
+/** The office's sign (site/icon.svg) in a few plain shapes: a and o, and the o turns orange when a session waits. Drawn here, so that no icon has to be installed. */
 function picture(n) {
-  const px = new Uint8Array(n * n * 4),
+  const BACK = [24, 28, 30],
+    px = new Uint8Array(n * n * 4),
     S = 4,
     round = (x, y, r) => {
       const dx = Math.max(r - x, x - 1 + r, 0),
@@ -49,7 +50,8 @@ function picture(n) {
       return dx * dx + dy * dy <= r * r;
     },
     in_ = (x, y, a, b, r) => (x - a) ** 2 + (y - b) ** 2 <= r * r,
-    man = (x, y, a, b, k) => in_(x, y, a, b, 0.115 * k) || (y < b + 0.4 * k && ((x - a) / (0.2 * k)) ** 2 + ((y - b - 0.4 * k) / (0.24 * k)) ** 2 <= 1);
+    ring = (x, y, a) => in_(x, y, a, 0.5, 0.2) && !in_(x, y, a, 0.5, 0.098),
+    letter = (x, y) => ring(x, y, 0.33) || (x > 0.44 && x < 0.54 && y > 0.3 && y < 0.7);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       let r = 0, g = 0, b = 0, a = 0;
@@ -57,8 +59,8 @@ function picture(n) {
         const x = (i + ((s % S) + 0.5) / S) / n,
           y = (j + (Math.floor(s / S) + 0.5) / S) / n;
         if (!round(x, y, 0.24)) continue;
-        const dot = need && in_(x, y, 0.76, 0.26, 0.19),
-          c = dot ? [255, 160, 40] : need && in_(x, y, 0.76, 0.26, 0.25) ? [24, 28, 30] : man(x, y, 0.4, 0.38, 1.05) ? [255, 255, 255] : man(x, y, 0.69, 0.46, 0.85) ? [160, 172, 176] : [24, 28, 30];
+        const a_ = letter(x, y),
+            c = ring(x, y, 0.67) ? (need ? (a_ ? [196, 97, 26] : [255, 160, 40]) : a_ ? [84, 92, 96] : [138, 148, 152]) : a_ ? [244, 246, 246] : BACK;
         (r += c[0]), (g += c[1]), (b += c[2]), a++;
       }
       if (a) px.set([Math.round((a / S / S) * 255), Math.round(r / a), Math.round(g / a), Math.round(b / a)], (j * n + i) * 4);

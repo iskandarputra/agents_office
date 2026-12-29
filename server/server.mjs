@@ -18,6 +18,7 @@ import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
 import { Updates } from './update.mjs';
+import { Radio } from './radio.mjs';
 import { Phone } from './phone.mjs';
 import { Remote } from './remote.mjs';
 import { Tray, line } from './tray.mjs';
@@ -70,6 +71,7 @@ export function createOffice({
   updates = {}, // { version, kind, on }, see update.mjs. Without a version it never asks
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
+  restart = null, // closes it and starts the installed one
   terminal = () => false, // whether the page may open terminals
   web = null, // opens a website in the usual browser
   window: openAgain = null, // opens another window of this office, with a code for it
@@ -93,7 +95,8 @@ export function createOffice({
     url: litellm?.url,
     read: litellm?.url ? (now) => (litellm.read || readLiteLLM)({ ...litellm, now, back: 31 }) : null,
   });
-  const fresh = new Updates(updates),
+  const radio = new Radio(),
+    fresh = new Updates(updates),
     pulls = new GitHub(github),
     pocket = new Phone(typeof phone === 'function' ? { set: phone } : phone);
   const state = new State(rules),
@@ -454,6 +457,7 @@ export function createOffice({
   const OPEN = quit
     ? 'This window can only watch. Close it and open the office again.'
     : 'This window can only watch, because the office was started in a terminal. Close it there with Ctrl+C, then open the office again.';
+  const versions = () => ({ ...fresh.report(), restart: !!restart, running: terminals.running });
   const ours = (q, r, what) => {
     if (q.headers['sec-fetch-site'] !== 'same-origin' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
       q.resume();
@@ -480,9 +484,18 @@ export function createOffice({
         if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
         if (what === 'setup/update-check') {
           await fresh.check(true);
-          return send(r, 200, fresh.report());
+          return send(r, 200, versions());
         }
         if (what === 'setup/web') return (await web?.(j?.url)) ? send(r, 200, {}) : send(r, 409, { error: 'I couldn’t open that in your browser.' });
+        if (what === 'setup/restart') {
+          if (!restart) return send(r, 409, { error: 'Close it where you started it, and start it again.' });
+          send(r, 200, {});
+          return setTimeout(restart, 100);
+        }
+        if (what === 'setup/radio') {
+          const x = await radio.tune(j?.url);
+          return send(r, x.error ? 409 : 200, x);
+        }
         if (what === 'setup/remote') {
           const x = j?.on === false ? (remote.off(), {}) : await remote.on(j?.ip);
           return send(r, x.error ? 409 : 200, { ...x, remote: remote.view() });
@@ -607,7 +620,8 @@ export function createOffice({
       r.writeHead(200, { 'content-type': TYPE['.html'], 'cache-control': 'no-store', 'x-dns-prefetch-control': 'off', 'content-security-policy': x.policy });
       return r.end(x.html);
     }
-    if (url.pathname === '/api/update') return send(r, 200, fresh.report());
+    if (url.pathname === '/api/update') return send(r, 200, versions());
+    if (url.pathname.startsWith('/api/radio/') && q.method === 'GET') return radio.pipe(url.pathname.slice(11), r);
     if (url.pathname === '/api/machine') return machine.report().then((x) => send(r, 200, x));
     if (url.pathname === '/api/github') {
       pulls.check();
@@ -710,6 +724,7 @@ export function createOffice({
         clearTimeout(timer);
         work.end();
         fresh.end();
+        radio.off();
         terminals.end();
         remote.off();
         tray?.stop();

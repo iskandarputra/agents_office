@@ -174,10 +174,11 @@ export class Sound {
     if (!this.on || !this.x || this.x.state !== 'running') return;
     const t = this.x.currentTime,
       d = Math.hypot(ear.x - speaker.x, ear.z - speaker.z),
-      near = 1 / (1 + (d / 6) ** 2);
-    this.music.gain.setTargetAtTime(this.tune ? 0.85 * this.quiet * (0.3 + 0.7 * near) : 0, t, 0.25);
+      near = 1 / (1 + (d / 6) ** 2),
+      tune = this.radio ? '' : this.tune; // the record player makes room for the radio
+    this.music.gain.setTargetAtTime(tune ? 0.85 * this.quiet * (0.3 + 0.7 * near) : 0, t, 0.25);
     this.tone.frequency.setTargetAtTime(1400 + 9000 * near, t, 0.25);
-    if (!this.tune) return;
+    if (!tune) return;
     const T = TUNES[this.tune],
       s = 60 / T.bpm / 4;
     if (this.next < t - 0.3) this.next = t + 0.05; // the page was in the background

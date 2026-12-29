@@ -27,6 +27,8 @@ import { Voice } from './voice.js';
 import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
+import { startClock } from './clock.js';
+import { startSide } from './side.js';
 import { startUpdates } from './update.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
@@ -822,6 +824,8 @@ function roster() {
   $('need').textContent = need ? (need > 1 ? `${need} agents need you` : '1 agent needs you') : 'Nobody is waiting on you';
   $('need').classList.toggle('on', !!need);
   $('rosterb').classList.toggle('on', !!need);
+  const short = need ? (need > 1 ? `${need} need you` : '1 needs you') : 'Agents';
+  if ($('rosterb').lastChild.textContent !== short) $('rosterb').lastChild.textContent = short;
   // who needs you first, then in the order they came, helpers right under their session
   const place = (a) => (a.off ? a.i : (a.order ?? a.i)),
     boss = (a) => sim.ids?.get(a.d?.parent) || a,
@@ -1131,7 +1135,8 @@ async function start() {
   frame(16);
   intro.done();
   document.body.classList.add('ready');
-  startMachine({ live: () => live, on: () => yours.set.machine });
+  const machine = startMachine({ live: () => live, on: () => yours.set.machine });
+  startClock({ on: () => yours.set.clock && innerWidth > 820, changed: machine.fit }); // a phone shows its own
   updates = startUpdates({ live: () => live, key: () => control.key, opening: () => control.opening, say: (t) => ui.say(t) });
   setTimeout(hello, window.__test ? 0 : 1900); // the room first
   if (live) {
@@ -1553,6 +1558,7 @@ const ui = new FunUI(
     snap,
     you: () => you,
     select: (a) => select(a),
+    key: () => control.key,
     calm,
     coarse: matchMedia('(pointer: coarse)').matches,
     day: () => tod,
@@ -1637,7 +1643,7 @@ $('need').onclick = () => {
     b = a[(a.indexOf(sel) + 1) % a.length];
   if (b) select(b);
 };
-$('rosterb').onclick = () => document.body.classList.toggle('roster');
+startSide();
 $('tod').oninput = (e) => {
   if (LOOK.realtime) {
     LOOK.realtime = false;
