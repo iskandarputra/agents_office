@@ -94,7 +94,7 @@ export class Who {
       else cast.choose(key, id, old);
       if (!id) {
         const used = S.looks(a);
-        to = a.real || a.you ? cast.order(a.d.id || 'you').find((x) => !used.has(x) && x !== old) : a.usual;
+        to = cast.order(a.d.id || 'you').find((x) => !used.has(x) && x !== old);
       }
       if (!to || to === old) return this.show();
       // two people never look the same: whoever has this look takes the old one
@@ -131,8 +131,6 @@ export class Who {
       ? `Pick the people you like to see. Up to ${S.fun?.cap === 7 ? 'seven' : 'ten'} are here at once, and the others take turns. New sessions get them first.`
       : a.you
         ? "Choose how you look when you walk around. You aren't a session, and never count as one."
-      : !a.real
-        ? `Choose who plays ${a.name} in the demo.`
         : a.d.parent
           ? 'Choose a character. Helpers with this name get it from now on.'
           : `Choose a character. Sessions in ${a.d.project || a.name} get it from now on.`;

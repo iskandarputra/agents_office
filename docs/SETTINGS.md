@@ -80,7 +80,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
 | Who is in the office: anyone, or the people you choose | People | yes |
-| The character of a session's project, a kind of helper, or a person in the demo | Click them, then Change character | yes |
+| The character of a session's project, or a kind of helper | Click them, then Change character | yes |
 | How you look when you walk around, and through whose eyes | Walk | yes |
 | Coffee service on or off | Off duty, or click the coffee robot | yes |
 | Which record plays, volume | Off duty | yes |

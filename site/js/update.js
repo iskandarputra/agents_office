@@ -1,8 +1,9 @@
 // Tells you when there's a newer version, and how to get it. The server looks (server/update.mjs), the page only asks the server.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.later';
 /** The version of this page. After an update the page is new already, while the program that runs can still be the old one. */
-export const VERSION = '1.15.0';
+export const VERSION = '1.16.0';
 const newer = (a, b) => !!a && !!b && a.localeCompare(b, 'en', { numeric: true }) > 0;
 /** The version that is installed but doesn't run yet, or ''. */
 export const waiting = (now) => (now?.installed ? now.installed : newer(VERSION, now?.version) ? VERSION : '');
@@ -83,7 +84,7 @@ export function startUpdates(page) {
   async function load(asked) {
     if (!page.live() && !asked) return;
     try {
-      const r = await fetch('api/update', { cache: 'no-store' });
+      const r = await call('api/update', { cache: 'no-store' });
       if (r.ok) now = await r.json();
     } catch {
       return; // the office is closed
@@ -93,7 +94,7 @@ export function startUpdates(page) {
   async function send(what, body, again = true) {
     let ok = false;
     try {
-      const r = await fetch(`api/setup/${what}`, { method: 'POST', headers: { 'x-office-key': page.key() || '', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await call(`api/setup/${what}`, { method: 'POST', headers: { 'x-office-key': page.key() || '', 'content-type': 'application/json' }, body: JSON.stringify(body) });
       ok = r.ok;
       if (!ok) page.say((await r.json()).error);
     } catch {

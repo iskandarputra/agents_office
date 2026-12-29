@@ -1,7 +1,12 @@
 // Walking routes: a 10 cm grid of free floor, A* over it, then the path is pulled tight.
+// The terrace in front of the building and the pavement are on the same grid, at negative y (z above 0). No way leads there: it's one storey
+// down, and people take the lift (Office.down in sim.js).
+import { BLOCKS, outsideFloor } from './street.js';
 const S = 0.1,
-  NX = 229,
-  NY = 110;
+  X0 = -3,
+  Y0 = -11,
+  NX = 292,
+  NY = 220;
 // blocked rectangles in floor-plan metres (x0,y0,x1,y1); y runs north, so three.js z = -y
 export const RECT = [
   [6.9, 2.5, 10.1, 4.1],
@@ -63,10 +68,13 @@ const R = 0.25,
   G = new Uint8Array(NX * NY);
 for (let j = 0; j < NY; j++)
   for (let i = 0; i < NX; i++) {
-    const x = (i + 0.5) * S,
-      y = (j + 0.5) * S;
-    let b = x < R || y < R || x > 22.9 - R || y > 11 - R;
-    for (const r of RECT) {
+    const x = X0 + (i + 0.5) * S,
+      y = Y0 + (j + 0.5) * S,
+      out = y < 0;
+    let b = out
+      ? !outsideFloor(x, -y)
+      : x < R || y < R || x > 22.9 - R || y > 11 - R;
+    for (const r of out ? BLOCKS : RECT) {
       const dx = Math.max(r[0] - x, 0, x - r[2]),
         dy = Math.max(r[1] - y, 0, y - r[3]);
       if (dx * dx + dy * dy < R * R) {
@@ -74,7 +82,7 @@ for (let j = 0; j < NY; j++)
         break;
       }
     }
-    if (!b)
+    if (!b && !out)
       for (const d of DISC)
         if (Math.hypot(x - d[0], y - d[1]) < d[2] + R) {
           b = true;
@@ -86,14 +94,17 @@ for (let j = 0; j < NY; j++)
 export function blockDisc(x, z, r) {
   const R2 = r + R;
   for (let j = 0; j < NY; j++)
-    for (let i = 0; i < NX; i++) if (Math.hypot((i + 0.5) * S - x, (j + 0.5) * S + z) < R2) G[j * NX + i] = 1;
+    for (let i = 0; i < NX; i++) if (Math.hypot(X0 + (i + 0.5) * S - x, Y0 + (j + 0.5) * S + z) < R2) G[j * NX + i] = 1;
 }
 const at = (i, j) => (i < 0 || j < 0 || i >= NX || j >= NY ? 1 : G[j * NX + i]);
-const cell = (x, z) => [Math.min(NX - 1, Math.max(0, Math.floor(x / S))), Math.min(NY - 1, Math.max(0, Math.floor(-z / S)))];
+const cell = (x, z) => [Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / S))), Math.min(NY - 1, Math.max(0, Math.floor((-z - Y0) / S)))];
 export const free = (x, z) => {
   const [i, j] = cell(x, z);
   return !at(i, j);
 };
+/** The terrace is on the same map as the office, but a floor below. Nothing goes from one to the other here: see across() in sim.js. */
+const down = (j) => j < -Y0 / S;
+export const indoors = (z) => z < 0;
 function near(i, j) {
   if (!at(i, j)) return [i, j];
   for (let r = 1; r < 14; r++) {
@@ -101,7 +112,7 @@ function near(i, j) {
       bd = 1e9;
     for (let a = -r; a <= r; a++)
       for (let b = -r; b <= r; b++)
-        if (Math.max(Math.abs(a), Math.abs(b)) === r && !at(i + a, j + b)) {
+        if (Math.max(Math.abs(a), Math.abs(b)) === r && !at(i + a, j + b) && down(j + b) === down(j)) {
           const d = a * a + b * b;
           if (d < bd) {
             bd = d;
@@ -116,7 +127,7 @@ function near(i, j) {
 export const nearest = (x, z) => {
   if (free(x, z)) return [x, z];
   const [i, j] = near(...cell(x, z));
-  return [(i + 0.5) * S, -(j + 0.5) * S];
+  return [X0 + (i + 0.5) * S, -(Y0 + (j + 0.5) * S)];
 };
 function clear(a, b) {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) || 1;
@@ -134,8 +145,9 @@ const crowd = (a, b, pc) => {
   return false;
 };
 export function route(x0, z0, x1, z1, people = []) {
+  if (indoors(z0) !== indoors(z1)) return [{ x: x0, z: z0 }, { x: x0, z: z0 }];
   // people standing still make their surroundings costly, so routes bend around them
-  const pc = people.map((p) => [p.x / S, -p.z / S]),
+  const pc = people.map((p) => [(p.x - X0) / S, (-p.z - Y0) / S]),
     extra = (i, j) => {
       let c = 0;
       for (const q of pc) {
@@ -212,7 +224,7 @@ export function route(x0, z0, x1, z1, people = []) {
     q.push(p[m]);
     k = m;
   }
-  const out = q.map((c) => ({ x: (c[0] + 0.5) * S, z: -(c[1] + 0.5) * S }));
+  const out = q.map((c) => ({ x: X0 + (c[0] + 0.5) * S, z: -(Y0 + (c[1] + 0.5) * S) }));
   out[0] = { x: x0, z: z0 };
   out.push({ x: x1, z: z1 });
   return out;

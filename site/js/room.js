@@ -1,6 +1,8 @@
 // The room: baked meshes, glass, view outside, live screens and pictures.
 import * as THREE from 'three';
 import { RAIN } from './rain.js';
+import { town, HOLE } from './town.js';
+import { outside } from './outside.js';
 import { entrance } from './entrance.js';
 import { U, getJSON, unb64, tex, geom, patch, Probes, cube6 } from './core.js';
 
@@ -44,7 +46,7 @@ const SPECIAL = {
     }),
 };
 
-export async function loadRoom(scene, onBytes, base = '') {
+export async function loadRoom(scene, onBytes, base = '', full = false) {
   const names = [
     'floor_c',
     'floor_n',
@@ -77,12 +79,9 @@ export async function loadRoom(scene, onBytes, base = '') {
   ];
   const T = {},
     lm = {};
-  const [json, chairJ, cityD, cityN, citySky] = await Promise.all([
+  const [json, chairJ] = await Promise.all([
     getJSON(base + 'room.json', onBytes),
     getJSON(base + 'chair.json', onBytes),
-    tex(base + 'tex/city_day.webp', { srgb: true, repeat: false }),
-    tex(base + 'tex/city_dusk.webp', { srgb: true, repeat: false }),
-    tex(base + 'tex/city_sky.webp', { repeat: false }),
     ...names.map((n) =>
       tex(base + `tex/${n}.webp`, { srgb: n.endsWith('_c') }).then((t) => {
         T[n] = t;
@@ -180,16 +179,15 @@ export async function loadRoom(scene, onBytes, base = '') {
     return g;
   };
 
-  // view outside: a rendered park panorama for day and dusk, seen from the second storey
-  const sg = new THREE.SphereGeometry(70, 48, 24, 0, Math.PI, Math.PI / 4, Math.PI / 2);
+  // the sky, calculated with its real range of brightness and clouds that drift. The town under it is in town.js
+  const sg = new THREE.SphereGeometry(290, 48, 32);
   const view = new THREE.Mesh(
     sg,
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      // the park is a picture. The sky is calculated, with its real range of brightness and clouds that drift
-      uniforms: { a: { value: cityD }, b: { value: cityN }, m: { value: citySky }, day: { value: 1 }, cloud: { value: 0 }, t: { value: 0 }, disc: { value: 1 }, S: { value: SUN.clone().negate() } },
-      vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform sampler2D a,b,m; uniform float day,cloud,t,disc; uniform vec3 S;
+      uniforms: { day: { value: 1 }, cloud: { value: 0 }, t: { value: 0 }, disc: { value: 1 }, bare: { value: 0 }, hole: { value: new THREE.Vector4() }, S: { value: SUN.clone().negate() } },
+      vertexShader: 'varying vec3 d; void main(){ d=(modelMatrix*vec4(position,1.)).xyz-cameraPosition; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec3 d; uniform float day,cloud,t,disc,bare; uniform vec3 S; ${HOLE}
       float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
@@ -200,18 +198,29 @@ export async function loadRoom(scene, onBytes, base = '') {
         vec3 w=mix(dusk,k,day);
         vec2 p=n.xz/(e+.16)*1.15+vec2(t*(.0042+.004*cloud),t*.0011); float f=fb(p+.35*fb(p*1.9));
         float v=clamp(smoothstep(.47-cloud*.35,.74-cloud*.22,f)+cloud*.45,0.,1.)*smoothstep(.015,.16,e), th=smoothstep(.5,.95,fb(p+S.xz*.16));
+        float dark=1.-smoothstep(0.,.16,day);
         vec3 lit=mix(vec3(3.7,3.65,3.55),vec3(1.5,1.7,2.05),th)+vec3(1.,.85,.62)*pow(c,9.)*(1.-th)*4.5*(1.-cloud*.85);
         lit=mix(lit,vec3(1.15,1.22,1.32),cloud*.72);
-        return mix(w,mix(dusk*1.05+vec3(.05,.035,.04),lit,day),v*mix(.55,.95,day)); }
-      void main(){ vec3 n=normalize(d);
-      vec2 uv=vec2(.5-atan(n.x,n.z)/3.14159265, asin(n.y)/1.57079633+.5);
-      vec3 c=mix(texture2D(b,uv).rgb*1.15, texture2D(a,uv).rgb*mix(3.2,1.65,cloud), day);
-      c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(.92,.96,1.03),cloud*.45);
-      float q=smoothstep(.01,.4,texture2D(m,uv).r); if(q>.004) c=mix(c,sky(n,texture2D(b,uv).rgb*1.15),q); gl_FragColor=vec4(c,1.); }`,
+        return mix(w,mix(dusk*1.05+vec3(.05,.035,.04)*(1.-.8*dark),lit,day),v*mix(.55,.95,day)); }
+      void main(){ through(cameraPosition+d); vec3 e=normalize(d); float k=pow(1.-clamp(e.y,0.,1.),4.5), w=.5+.5*dot(normalize(e.xz+1e-4),vec2(-.94,.34));
+      // around sunset a warm light low in the west, and after that a dark blue night
+      vec3 dusk=mix(vec3(.05,.075,.18),mix(vec3(.20,.19,.30),vec3(.62,.34,.24),w*w),k);
+      float dark=1.-smoothstep(0.,.16,day);
+      dusk=mix(dusk,mix(vec3(.007,.011,.027),vec3(.027,.035,.062),k),dark);
+      vec3 c=sky(e,dusk);
+      vec2 p=e.xz/(abs(e.y)+.35)*70.; vec2 q=fract(p)-.5; float s=h(floor(p));
+      c+=vec3(.8,.88,1.)*step(.988,s)*(1.-smoothstep(.04,.16,length(q)))*(.2+.8*fract(s*917.))*smoothstep(.03,.3,e.y)*dark*(1.-cloud);
+      // with no city in front of it, a bright horizon would glare into the room: softer there, and a calm haze below it
+      vec3 low=mix(vec3(.62,.85,1.12),min(c*vec3(.62,.72,.84),vec3(1.4)),smoothstep(-.02,.16,e.y));
+      low=mix(low,vec3(.42,.55,.68),1.-smoothstep(-.4,.02,e.y));
+      vec3 deep=mix(c,vec3(.012,.017,.034),1.-smoothstep(-.3,.02,e.y));
+      c=mix(c,mix(deep,low,day),bare);
+      gl_FragColor=vec4(c,1.); }`,
     }),
   );
-  view.position.set(9, 1.7, 1);
+  view.position.set(9, 0, 1);
   view.frustumCulled = false;
+  view.renderOrder = 2; // last: only where nothing stands in front of it
   scene.add(view);
 
   // glass partitions: reflection only, stronger at a grazing angle, with a faint manifestation band and rain on the windows (rain.js)
@@ -226,6 +235,9 @@ export async function loadRoom(scene, onBytes, base = '') {
       void main(){ vec3 v=normalize(w-cameraPosition), N=normalize(n); float c=abs(dot(v,N)); vec3 r=reflect(v,N);
         vec3 s=mix(vec3(1e-4),r,step(1e-4,abs(r))), f=max((uBoxMax-w)/s,(uBoxMin-w)/s); vec3 b=w+r*min(min(f.x,f.y),f.z)-uEnvPos;
         float F=.05+.95*pow(1.-c,5.); vec3 e=textureCube(env,b).rgb;
+        #ifdef RAIN
+        if(cameraPosition.z>w.z){ F=.09+.91*pow(1.-c,5.); e=street(w,r,1.); } // from the street the glass shows the street
+        #endif
         float bd=band*smoothstep(.0,.004,u.y-.345)*smoothstep(.0,.004,.40-u.y)*step(.35,fract(u.x*60.));
         float al=clamp(F+.025+bd*.32,0.,1.); vec3 g=e*F+vec3(.75)*bd*.2;
         #ifdef RAIN
@@ -236,7 +248,7 @@ export async function loadRoom(scene, onBytes, base = '') {
   const clear = gm.clone();
   clear.uniforms = { ...gm.uniforms, band: { value: 0 } };
   const facade = gm.clone();
-  facade.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 }, fine: { value: 1 }, time: { value: 0 }, dayT: { value: cityD }, duskT: { value: cityN }, skyT: { value: citySky }, day: view.material.uniforms.day, cloud: view.material.uniforms.cloud, from: { value: view.position } };
+  facade.uniforms = { ...gm.uniforms, band: { value: 0 }, rain: { value: 0 }, fine: { value: 1 }, time: { value: 0 }, outT: { value: null }, day: view.material.uniforms.day };
   facade.defines = { RAIN: 1 };
   facade.fragmentShader = facade.fragmentShader.replace('void main(){', `${RAIN}\n      void main(){`);
   const panes = [];
@@ -288,11 +300,6 @@ export async function loadRoom(scene, onBytes, base = '') {
 
   // sunlight: real time, so people and chairs cast true shadows through the window frames
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.89, 0.74), 8.5);
-  sun.position
-    .copy(SUN)
-    .multiplyScalar(-24)
-    .add(new THREE.Vector3(11.45, 1.5, -5));
-  sun.target.position.set(11.45, 1.5, -5);
   scene.add(sun, sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
@@ -300,8 +307,17 @@ export async function loadRoom(scene, onBytes, base = '') {
   sun.shadow.normalBias = 0.012;
   sun.shadow.radius = 2.2;
   const sc = sun.shadow.camera;
-  Object.assign(sc, { left: -13.4, right: 13.4, top: 7.1, bottom: -6.5, near: 4, far: 44 });
-  sc.updateProjectionMatrix();
+  /** The shadows are drawn for the office, or for the street and the front of the building when you are down there. */
+  const setSun = (street) => {
+    const [x, y, z] = street ? [11.45, -0.6, 1] : [11.45, 1.5, -5];
+    sun.target.position.set(x, y, z);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(SUN).multiplyScalar(-24).add(sun.target.position);
+    Object.assign(sc, street ? { left: -18, right: 18, top: 10.5, bottom: -10.5, near: 4, far: 44 } : { left: -13.4, right: 13.4, top: 7.1, bottom: -6.5, near: 4, far: 44 });
+    sc.updateProjectionMatrix();
+    U.uSunS.value.set(1 / (sc.right - sc.left), 1 / (sc.top - sc.bottom), 40);
+  };
+  setSun(false);
 
   // unseen boxes outside the shell, so no sunlight slips through its corners
   const block = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
@@ -322,9 +338,12 @@ export async function loadRoom(scene, onBytes, base = '') {
   }
 
   const door = entrance(scene, probes),
+    country = town(scene, SUN, full),
+    out = outside(scene, T, facade, panes, door.name, makeChair),
     thin = [];
+  out.front(full);
   scene.traverse((o) => {
     if (o.isMesh && (o.material.transparent || o.material.alphaTest || o.material.colorWrite === false)) thin.push(o);
   });
-  return { door, thin, json, layout: json.layout, probes, room, ceil, glow, makeChair, sun, view, glass: gm, facade, panes, setBlinds, tex: T };
+  return { door, out, country, city: (on) => town(scene, SUN, on), thin, json, layout: json.layout, probes, room, ceil, glow, makeChair, sun, view, glass: gm, facade, panes, setBlinds, setSun, tex: T };
 }

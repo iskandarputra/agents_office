@@ -1,3 +1,4 @@
+import { call, pretendWith } from './office.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,10 +9,13 @@ import { LightPass, MotionPass } from './fx.js';
 import { Air } from './air.js';
 import { U } from './core.js';
 import { loadRoom } from './room.js';
+import { Staff } from './ground.js';
 import { loadPeople, addClips, damp, wrap } from './people.js';
-import { Sim, rosterLooks, STATE } from './sim.js';
+import { STATE } from './sim.js';
 import { Live } from './live.js';
-import { officeFeed, hasFeed, pretendFeed } from './feed.js';
+import { GROUND } from './street.js';
+import { officeFeed, hasFeed } from './feed.js';
+import { DemoOffice } from './demo.js';
 import { Screens } from './screens.js';
 import { free } from './nav.js';
 import { cast, face, keyOf, known as isLook } from './cast.js';
@@ -42,7 +46,6 @@ import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
 import { FunUI } from './fun/ui.js';
 import { Sound } from './fun/sound.js';
-import { BeanDrop } from './fun/arcade.js';
 import { getJSON } from './core.js';
 import { Body } from './robot/body.js';
 import { Gear } from './robot/gear.js';
@@ -77,7 +80,7 @@ renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
-  camera = new THREE.PerspectiveCamera(50, 1, 0.06, 160);
+  camera = new THREE.PerspectiveCamera(50, 1, 0.06, 330);
 scene.background = new THREE.Color(0.62, 0.62, 0.6);
 const composer = new EffectComposer(
   renderer,
@@ -117,6 +120,7 @@ composer.addPass(ao);
     };
     room.panes.forEach(hide);
     hide(room.view);
+    hide(room.country.group);
     hide(sim.blob);
     hide(ring);
     caps.forEach(hide);
@@ -163,6 +167,7 @@ composer.addPass(grade);
 
 // ---------------------------------------------------------------- quality: starts high, steps down only if frames are slow
 const Q = { level: T.q ?? 3, auto: T.q === undefined, res: 1, mirror: true, fx: true };
+let staff = null; // the people on the ground floor (ground.js)
 /** What the person chose under Picture. Everything is on until somebody turns it off. */
 const LOOK = {
   quality: 'auto',
@@ -178,6 +183,7 @@ const LOOK = {
   theme: 'hq',
   realtime: false,
   director: false,
+  outside: true, // the city, the street and the terrace. Off, they aren't made at all, which saves memory and graphics
   brand: '',
 };
 try {
@@ -237,12 +243,14 @@ const VIEWS = {
   lounge: { e: [6.7, 1.6, 4.9], t: [2.1, 0.72, 2.4] },
   board: { e: [13.0, 1.72, 6.75], t: [17.6, 1.35, 7.9] },
   robots: { e: [8.35, 1.62, 7.35], t: [5.75, 1.22, 8.75] },
+  ground: { e: [16.2, -2.55, 1.3], t: [7.4, -3.25, 4.6] },
   lobby: { e: [18.35, 1.66, 5.05], t: [20.35, 1.2, 7.3] },
   lab: { e: [18.42, 1.72, 0.62], t: [20.95, 1.12, 3.6] },
   bench: { e: [18.85, 1.72, 2.75], t: [20.15, 1.16, 4.5] },
   probe: { e: [18.7, 1.62, 0.6], t: [20.15, 1.05, 1.75] },
   hood: { e: [20.55, 1.7, 2.75], t: [22.2, 1.42, 4.4] },
   fleet: { e: [7.35, 1.5, 8.15], t: [5.7, 1.45, 8.15] },
+  outside: { e: [-1, -2.2, -16.5], t: [12.6, -0.9, -1] },
   cctv: { e: [17.45, 3.05, 10.45], t: [9.0, 0.92, 3.3] },
 };
 function look(e, t, k = 2.4) {
@@ -349,7 +357,15 @@ const pan = (dx, dy) => {
   goal.t.z += (dx * Math.sin(a) - dy * Math.cos(a)) * s;
   bound();
 };
+/** Down in the street, or upstairs in the office. The camera is where it looks. */
+const outdoors = () => goal.t.y < -0.6;
 const bound = () => {
+  if (outdoors()) {
+    goal.t.x = THREE.MathUtils.clamp(goal.t.x, -2, 25);
+    goal.t.z = THREE.MathUtils.clamp(goal.t.z, goal.t.x > 0.4 && goal.t.x < 16.8 ? -6 : 0, LOOK.outside ? 10 : 0);
+    goal.t.y = THREE.MathUtils.clamp(goal.t.y, GROUND, -0.7);
+    return;
+  }
   goal.t.x = THREE.MathUtils.clamp(goal.t.x, 0.5, 22.4);
   goal.t.z = THREE.MathUtils.clamp(goal.t.z, goal.t.x > 17.5 ? -7.8 : -10.5, -0.5);
   goal.t.y = THREE.MathUtils.clamp(goal.t.y, 0, 2.6);
@@ -389,6 +405,25 @@ const LAB0 = new THREE.Vector3(18.3, 0.25, -4.5),
   LAB1 = new THREE.Vector3(22.6, 2.95, -0.45),
   LOB0 = new THREE.Vector3(18.25, 0.25, -7.8),
   LOB1 = new THREE.Vector3(21.1, 2.8, -5.0);
+// out in the street, and in the hall on the ground floor on the way there
+const OUT0 = new THREE.Vector3(-9, GROUND + 0.35, 0.6),
+  OUT1 = new THREE.Vector3(32, 7, 18),
+  HALL0 = new THREE.Vector3(17.75, GROUND + 0.35, -7.8),
+  HALL1 = new THREE.Vector3(20.2, -0.75, 18),
+  GROUND0 = new THREE.Vector3(0.2, GROUND + 0.35, -6.4),
+  GROUND1 = new THREE.Vector3(17.1, -0.8, -0.45);
+/** Going down to the street or back up is a short dark moment, not a flight through the floor. */
+function storey() {
+  cam.out = outdoors();
+  Object.assign(cam, { az: goal.az, po: goal.po, d: goal.d, sd: undefined });
+  cam.t.copy(goal.t);
+  room.setSun(cam.out);
+  room.out.shell.visible = cam.out;
+  renderer.shadowMap.needsUpdate = true;
+  if (T.manual || !document.body.classList.contains('ready')) return;
+  document.body.classList.add('cut');
+  setTimeout(() => document.body.classList.remove('cut'), 120);
+}
 let held = null; // a camera held by a game: { e, t, side }
 function moveCamera(dt) {
   if (held) {
@@ -421,9 +456,10 @@ function moveCamera(dt) {
     if (follow.robot) goal.t.set(follow.p.pos.x, 1.05, follow.p.pos.z);
     else {
       follow.p.B.Spine2.getWorldPosition(goal.t);
-      goal.t.y = follow.seat ? 1.0 : 1.18;
+      goal.t.y = follow.p.pos.y + (follow.seat ? 1.0 : 1.18);
     }
   }
+  if (outdoors() !== !!cam.out) storey();
   const k = cam.k;
   cam.t.x = damp(cam.t.x, goal.t.x, k, dt);
   cam.t.y = damp(cam.t.y, goal.t.y, k, dt);
@@ -431,13 +467,17 @@ function moveCamera(dt) {
   cam.az = damp(cam.az, goal.az, k, dt);
   cam.po = damp(cam.po, goal.po, k, dt);
   cam.d = damp(cam.d, goal.d, k, dt);
-  eye.set(Math.sin(cam.po) * Math.sin(cam.az), Math.cos(cam.po), Math.sin(cam.po) * Math.cos(cam.az));
+  // from far away nothing else holds the camera, so here it is kept from going under the floor
+  const po = cam.out ? cam.po : Math.min(cam.po, Math.acos(Math.min(1, (0.25 - cam.t.y) / cam.d)));
+  eye.set(Math.sin(po) * Math.sin(cam.az), Math.cos(po), Math.sin(po) * Math.cos(cam.az));
   let d = cam.d;
   const east = cam.t.x > 18.1,
     lobby = cam.t.z < -4.82,
-    lo = east ? (lobby ? LOB0 : LAB0) : LO,
-    hi = east ? (lobby ? LOB1 : LAB1) : HI;
-  if (goal.d < 8.2)
+    hall = cam.out && cam.t.z < 0.4,
+    low = hall && cam.t.x < 17.3,
+    lo = cam.out ? (low ? GROUND0 : hall ? HALL0 : OUT0) : east ? (lobby ? LOB0 : LAB0) : LO,
+    hi = cam.out ? (low ? GROUND1 : hall ? HALL1 : OUT1) : east ? (lobby ? LOB1 : LAB1) : HI;
+  if (goal.d < 8.2 || cam.out)
     for (const a of ['x', 'y', 'z']) {
       const v = eye[a];
       if (v > 1e-4) d = Math.min(d, Math.max(0.4, (hi[a] - cam.t[a]) / v));
@@ -445,6 +485,7 @@ function moveCamera(dt) {
     }
   cam.sd = cam.sd === undefined ? d : d < cam.sd ? damp(cam.sd, d, 14, dt) : damp(cam.sd, d, 6, dt);
   camera.position.copy(cam.t).addScaledVector(eye, cam.sd);
+  if (!cam.out) camera.position.y = Math.max(0.2, camera.position.y);
   camera.lookAt(cam.t);
   camera.updateMatrixWorld();
 }
@@ -514,7 +555,7 @@ const vc = new THREE.PerspectiveCamera(),
   qv = new THREE.Vector4(),
   bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function reflect(force = false) {
-  const on = Q.mirror && camera.position.y > 0.1 && camera.position.y < 3.4;
+  const on = Q.mirror && !cam.out && camera.position.y > 0.1 && camera.position.y < 3.4;
   U.uMirOn.value = on ? 1 : 0;
   if (!on) return;
   const step = Q.level > 2 ? 2 : 3;
@@ -546,6 +587,7 @@ function reflect(force = false) {
       off.push(o);
     }
   };
+  room.country.fine.forEach(hide);
   hide(room.room.userData.floor);
   hide(sim.blob);
   for (const g of room.panes) hide(g);
@@ -554,8 +596,10 @@ function reflect(force = false) {
   gear?.micro?.forEach(hide);
   renderer.setRenderTarget(mir);
   renderer.clear();
+  if (room.view.visible) peek(vc); // the mirror picture looks up, and sees more of the towers
   renderer.render(scene, vc);
   renderer.setRenderTarget(null);
+  if (room.view.visible) peek(camera);
   off.forEach((o) => {
     o.visible = true;
   });
@@ -608,7 +652,11 @@ function light(v) {
   if (th === 'lab') room.sun.color.lerp(new THREE.Color(0.94, 0.98, 1.04), 0.35);
   else if (th === 'noc') room.sun.color.lerp(new THREE.Color(0.75, 0.86, 1.02), 0.45);
   room.view.material.uniforms.day.value = d;
+  room.view.material.uniforms.bare.value = LOOK.outside ? 0 : 1;
   room.view.material.uniforms.cloud.value = cloud;
+  room.out.light(v, cloud);
+  room.country.light(v, cloud, Math.min(1, room.sun.intensity / 8.5));
+  room.out.wet = w === 'rain' || !LOOK.outside; // nobody goes out then
   if (room.facade) room.facade.uniforms.rain.value = w === 'rain' ? 1 : 0;
   sound.rainLevel = w === 'rain' ? 1 : 0;
   grade.uniforms.day.value = v * (1 - cloud * 0.35) * (th === 'noc' ? 0.35 : 1);
@@ -622,8 +670,72 @@ function light(v) {
   room.door?.light(v);
   for (const q of sim.seats) q.lit = 0;
 }
+/** A small picture of the outside in all directions, for drops on the windows and for what the glass shows from outside. */
+const outCube = new THREE.CubeCamera(0.5, 320, new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
+function around() {
+  const L = room.country,
+    off = [...scene.children.filter((o) => o !== room.view && o !== L.group), ...L.fine].filter((o) => o.visible),
+    was = L.group.visible;
+  for (const o of off) o.visible = false;
+  L.group.visible = true;
+  room.view.material.uniforms.disc.value = 0;
+  outCube.position.set(11.4, 0.4, 3);
+  outCube.update(renderer, scene);
+  room.facade.uniforms.outT.value = outCube.renderTarget.texture;
+  room.view.material.uniforms.disc.value = 1;
+  L.group.visible = was;
+  for (const o of off) o.visible = true;
+}
+/**
+ * What is outside is drawn only where it can be seen: from the street, or from inside while a window is in the picture.
+ * With the roof off, seen from above, there's only the building, with its terrace if it has one: no city, not even the sky.
+ */
+const PANES = [3.4, -3.4].map((y) => [[0, 0], [22.9, 0], [22.9, y], [0, y]].map(([x, h]) => new THREE.Vector3(x, h, 0))), // also upside down, for the mirror picture in the floor
+  frustum = new THREE.Frustum(),
+  viewM = new THREE.Matrix4();
+/** Whether any bit of the windows is in the picture: what is left of them after cutting along each side of the view. */
+function windowSeen() {
+  frustum.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return PANES.some((P) => {
+    for (const plane of frustum.planes) {
+      const next = [];
+      P.forEach((a, i) => {
+        const b = P[(i + 1) % P.length],
+          da = plane.distanceToPoint(a),
+          db = plane.distanceToPoint(b);
+        if (da >= 0) next.push(a);
+        if (da * db < 0) next.push(a.clone().lerp(b, da / (da - db)));
+      });
+      if (!(P = next).length) return false;
+    }
+    return true;
+  });
+}
+/** Whether the camera is in one of the rooms upstairs. Behind the walls it isn't, however low it is. */
+const indoors = ({ x, y, z }) => y > 0 && y < 3.3 && z < -0.3 && z > -11 && x > 0 && x < 22.9;
+function beyond(roofless) {
+  camera.updateMatrixWorld();
+  const on = cam.out || (!roofless && windowSeen());
+  show(on, cam.out || roofless, on || roofless);
+  if (on) peek(camera);
+}
+/** Of the city, only what this camera sees through the windows of its floor. From the street, what it looks at. */
+const peek = (c) => {
+  const hole = c.position.z < -0.1 && (cam.out ? [-0.42, 23.32, GROUND, -0.4] : [-0.1, 23, -0.1, 3.5]);
+  room.country.cull(c, hole);
+  room.view.material.uniforms.hole.value.set(...(hole || [0, 0, 0, 0]));
+};
+function show(far, house, yard) {
+  room.view.visible = room.country.group.visible = far;
+  room.out.group.visible = house;
+  if (room.out.yard) room.out.yard.visible = yard;
+}
 function captureEnv() {
   envDirty = 0;
+  room.country.cull();
+  room.view.material.uniforms.hole.value.set(0, 0, 0, 0);
+  show(true, true, true); // light and reflections don't depend on where you look
+  around();
   const old = env,
     h = [...sim.agents.map((a) => a.p.root), body.root, ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
   h.push(...air.all.filter((o) => o.visible));
@@ -652,6 +764,7 @@ function captureEnv() {
   });
   for (const g of room.panes) g.visible = true;
   ring.visible = !!sel;
+  beyond(ceilHidden);
 }
 let ceilHidden = false;
 function showCeil(on) {
@@ -670,7 +783,7 @@ let sel = null;
 const WORK = new Set(['coffee', 'robot', 'fleet', 'bench', 'hood', 'probe']); // what can be clicked on a working day too
 function hit(x, y) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const h = ray.intersectObjects([...caps, ...things.picks.filter((o) => sim.fun || WORK.has(o.userData.thing))], false)[0];
+  const h = ray.intersectObjects([...caps.filter((o) => sim.below(o.userData.a) === !!cam.out), ...things.picks.filter((o) => !cam.out && (sim.fun || WORK.has(o.userData.thing)))], false)[0];
   hover.thing = h?.object.userData.thing || null;
   return h?.object.userData.a || null;
 }
@@ -684,7 +797,7 @@ function pickAt(x, y) {
   const now = performance.now(),
     o = ray.ray.origin,
     d = ray.ray.direction;
-  if (now - tapped < 420 && d.y < -0.01) {
+  if (!cam.out && now - tapped < 420 && d.y < -0.01) {
     const k = -o.y / d.y,
       px = o.x + d.x * k,
       pz = o.z + d.z * k;
@@ -771,35 +884,7 @@ function panel(force) {
   session.card(null); // livePanel knows
   document.body.classList.toggle('offsel', !!a.off);
   if (a.off) return offPanel(a);
-  if (a.real) return livePanel(a);
-  const st = STATE[a.state],
-    key = a.state + a.task + a.doing + a.log[0]?.t + (a.q ? 1 : 0);
-  $('pbar').style.width = Math.round(a.prog * 100) + '%';
-  $('ppc').textContent = Math.round(a.prog * 100) + '%';
-  if (!force && key === last) return;
-  last = key;
-  $('pname').textContent = a.name;
-  $('prole').textContent = roleName(a.job) || a.role;
-  $('pstate').textContent = st[0];
-  $('pstate').style.setProperty('--c', st[1]);
-  $('ptask').textContent = a.task;
-  $('pdoing').textContent = a.doing[0].toUpperCase() + a.doing.slice(1);
-  $('ask').hidden = !a.q;
-  if (a.q) {
-    $('askq').hidden = $('askb').hidden = false;
-    $('askq').textContent = a.q.q;
-    const [y, n] = $('askb').children;
-    y.textContent = a.q.yes;
-    n.textContent = a.q.no;
-  }
-  $('plog').replaceChildren(
-    ...a.log.slice(0, 6).map((l) => {
-      const li = el('li'),
-        s = Math.max(0, Math.round(sim.clock - l.t));
-      li.append(el('span', '', l.text), el('time', '', s < 60 ? 'just now' : `${Math.floor(s / 60)} min ago`));
-      return li;
-    }),
-  );
+  livePanel(a);
 }
 /** Someone off duty: a name, what they're enjoying, and what you can ask for. Nothing here comes from a session. */
 function offPanel(a) {
@@ -810,7 +895,7 @@ function offPanel(a) {
   $('ptt').textContent = `Play table tennis with ${a.name}`;
 }
 function roster() {
-  if (live) header();
+  header();
   const W = sim.waiting || [];
   $('more').hidden = !W.length;
   if (W.length)
@@ -859,7 +944,7 @@ function people(L, order) {
     }
   });
 }
-const asks = (a) => !!a.q || a.state === 'need',
+const asks = (a) => a.state === 'need',
   tv = new THREE.Vector3();
 const boxes = [];
 function tags() {
@@ -874,7 +959,7 @@ function tags() {
     tv.y += a.seat ? 0.27 : 0.29;
     const d = tv.distanceTo(camera.position);
     tv.project(camera);
-    const on = tv.z < 1 && Math.abs(tv.x) < 1.05 && Math.abs(tv.y) < 1.05,
+    const on = sim.below(a) === !!cam.out && tv.z < 1 && Math.abs(tv.x) < 1.05 && Math.abs(tv.y) < 1.05,
       t = a.tag;
     const big = a === sel || a === hover.a || asks(a);
     // people with a session keep their tags; someone off duty shows theirs only up close
@@ -888,7 +973,7 @@ function tags() {
             ? 0
             : d < 7
               ? 1
-              : d > 13 && camera.position.y < 3.4
+              : d > 13 && camera.position.y < 3.4 && !cam.out
                 ? 0.0
                 : 0.85;
     const X = ((tv.x + 1) / 2) * innerWidth,
@@ -940,13 +1025,19 @@ async function start() {
   intro.known(now); // only numbers, so also while presenting
   day = live ? 'live' : /[?&]demo=work\b/.test(location.search) ? 'work' : 'off';
   document.body.classList.toggle('live', live);
+  if (!live) {
+    demo = new DemoOffice(day);
+    pretendWith(demo);
+    await control.pretend();
+    alerts.pretend();
+  }
   header();
   startUsage(live);
   startWork(live);
   startCosts(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)));
   startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
-  const all = firstLooks(now || []);
-  const [r, l, rb] = await Promise.all([loadRoom(scene, progress), loadPeople(all, progress), getJSON('robot.json', progress)]);
+  const all = firstLooks(now || demo.list);
+  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
   // pictures of somebody who comes in later go to the graphics card one at a time, so that nothing stutters
   l.warm = async (L) => {
@@ -981,7 +1072,7 @@ async function start() {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
-  cubeCam = new THREE.CubeCamera(0.05, 160, cube);
+  cubeCam = new THREE.CubeCamera(0.05, 330, cube);
   const cg = new THREE.CapsuleGeometry(0.3, 1.15, 3, 8),
     cm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   join = (a) => {
@@ -1018,7 +1109,7 @@ async function start() {
     a.btn.parentNode.remove();
   };
   ray.layers.set(3);
-  open(day);
+  open();
   size();
   const initTod = LOOK.realtime ? clockTod() : 1;
   $('tod').value = Math.round(initTod * 100);
@@ -1041,9 +1132,9 @@ async function start() {
   }
   await intro.step(3);
   tour = T.view ? 0 : 1;
-  if (live) {
+  {
     const first = new Promise((ok) => {
-      stopFeed = officeFeed().start({
+      stopFeed = (live ? officeFeed() : demo).start({
         onStatus: (x) => {
           if (x !== link) {
             link = x;
@@ -1070,7 +1161,7 @@ async function start() {
       });
     });
     await Promise.race([first, new Promise((ok) => setTimeout(ok, 3000))]);
-  } else if (day === 'off') take({ now: Date.now(), events: 1, agents: [] });
+  }
   sim.fun?.fill();
   // an office with nobody at work opens on whatever is going on
   if (sim.fun && !T.view && !sim.real.length && sim.fun.off().length) {
@@ -1113,6 +1204,7 @@ async function start() {
     air,
     fx,
     motion,
+    staff,
     LOOK,
     cam,
     goal,
@@ -1136,10 +1228,12 @@ async function start() {
   frame(16);
   intro.done();
   document.body.classList.add('ready');
-  const machine = startMachine({ live: () => live, on: () => yours.set.machine });
+  const machine = startMachine({ on: () => yours.set.machine });
   startClock({ on: () => yours.set.clock && innerWidth > 820, changed: machine.fit }); // a phone shows its own
-  updates = startUpdates({ live: () => live, key: () => control.key, opening: () => control.opening, say: (t) => ui.say(t) });
+  updates = startUpdates({ live: () => true, key: () => control.key, opening: () => control.opening, say: (t) => ui.say(t) });
   setTimeout(hello, window.__test ? 0 : 1900); // the room first
+  // their pictures are fetched only once somebody sees the ground floor
+  setTimeout(() => (staff.may = true), window.__test ? 0 : 5000);
   if (live) {
     if (!window.__test) setTimeout(() => setup.first(), 2000); // when hello isn't open
     brief.start();
@@ -1159,6 +1253,7 @@ let lib,
   body,
   join,
   gone,
+  demo = null, // the invented office program, only in the demo
   day = 'live', // live: real agents; work: the demo's working day; off: the demo off duty
   known = new Map();
 /** The looks to load before the office opens: for the sessions that run now, then for whoever is around. */
@@ -1167,14 +1262,13 @@ function firstLooks(agents) {
     out = [],
     add = (id) => id && isLook(id) && !out.includes(id) && out.push(id);
   for (const d of agents) add(cast.wanted(keyOf({ d, real: true }), new Set(out)));
-  if (!live && (day === 'work' || !cast.crew)) rosterLooks().forEach(add);
   for (const id of cast.order(cast.day)) if (out.length < Math.max(n, Math.min(14, agents.length + 1))) add(id);
   return out;
 }
-/** Fills the room with people: real agents, the demo's working day, or the demo off duty. */
-function open(kind) {
-  day = kind;
-  sim = kind === 'work' ? new Sim(lib, room, scene) : new Live(lib, room, scene);
+/** Fills the room with people. */
+function open() {
+  staff ||= new Staff(lib, room, scene, () => sim.looks());
+  sim = new Live(lib, room, scene);
   sim.onJoin = join;
   sim.onLeave = gone;
   sim.onEvent = () => {};
@@ -1197,55 +1291,30 @@ function open(kind) {
   sim.tray = new Tray(sim, things, sound);
   sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
   sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
-  sim.coffee.onOrder = (o) => sim.demo && o.by === 'them' && o.who.emit('message.send', 'Ordered a coffee');
   gear.source = new Simulated(sim);
-  if (kind === 'work') {
-    new BeanDrop().draw(things.acv.getContext('2d'), 240, 200, 'Bean Drop');
-    things.act.needsUpdate = true;
-  }
-  if (kind !== 'work') {
-    sim.fun = new Fun(sim, things, sound);
-    sim.fun.cam = camera;
-    sim.fun.cap = innerWidth < 760 ? 7 : 10;
-  }
+  sim.fun = new Fun(sim, things, sound);
+  sim.fun.cam = camera;
+  sim.fun.cap = innerWidth < 760 ? 7 : 10;
   ui.attach(sim.fun || null, sim);
-  document.body.dataset.day = kind;
-  $('dayw').setAttribute('aria-pressed', kind === 'work');
-  $('dayo').setAttribute('aria-pressed', kind === 'off');
+  marks();
 }
-/** The demo's switch between a working day and the office off duty. */
-let opening = false;
-async function openDay(kind) {
-  if (replay.on) {
-    replay.home = null;
-    replay.stop();
-  }
-  if (live || kind === day || opening) return;
-  opening = true;
-  if (kind === 'work') await Promise.all(rosterLooks().map((id) => lib.load(id)));
-  opening = false;
+/** The demo's switch between a working day and the office off duty: sessions start or end, and people do what they do in the live office. */
+function openDay(kind) {
+  if (live || kind === day) return;
+  if (replay.on) replay.stop();
+  day = kind;
   select(null);
   ui.setFollow(false);
-  held = null;
-  const walking = you.on;
-  you.leave();
-  sim.fun?.setParty(false);
-  pretend?.stop();
-  sim.clear();
-  U.uMood.value.set(0, U.uMood.value.y, 0);
-  sound.play(null);
-  open(kind);
-  known = new Map();
-  if (kind === 'off') {
-    take({ now: Date.now(), events: 1, agents: [] });
-    sim.fun.fill();
-    for (let i = 0; i < 40; i++) sim.update(0.05, camera.position);
-    if (!calm) ui.setFollow(true);
-  } else view('desks');
-  light(tod);
-  header();
-  if (walking) you.enter();
+  marks();
+  demo.day(kind);
+  if (kind === 'work') view('desks');
+  else if (!calm) ui.setFollow(true);
 }
+const marks = () => {
+  document.body.dataset.day = day;
+  $('dayw').setAttribute('aria-pressed', day === 'work');
+  $('dayo').setAttribute('aria-pressed', day === 'off');
+};
 /** The last real picture, also while a replay shows an older one. */
 let newest = null;
 /** While you present, nothing that could name a client gets any further than this. */
@@ -1253,7 +1322,7 @@ const shownAs = (d) => (yours.set.present ? yours.mask.picture(d) : d);
 /** Budgets, unusual costs and limits that the office program noticed. */
 async function told() {
   try {
-    const r = await fetch('api/notices', { cache: 'no-store' });
+    const r = await call('api/notices', { cache: 'no-store' });
     if (r.ok) alerts.notices(await r.json());
   } catch {
     // the header already says when the office is closed
@@ -1278,7 +1347,6 @@ let live = false,
   stopFeed = null;
 const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', copilot: 'Copilot CLI', qwen: 'Qwen Code', antigravity: 'Antigravity' };
 const sound = new Sound();
-let pretend = null;
 function header() {
   const n = sim?.stats?.agents?.length || 0,
     h = $('mode'),
@@ -1287,7 +1355,7 @@ function header() {
   h.textContent = !live && replay?.on
     ? 'Replay of a made-up day'
     : !live
-    ? 'Demo with invented agents'
+    ? n ? `Demo, ${n} invented agents` : 'Demo, no session is running'
     : replay?.on
       ? 'Replay of earlier, not live'
     : link !== 'live'
@@ -1297,7 +1365,7 @@ function header() {
         : sim?.fun && sim.fun.mode !== 'off'
           ? 'Live, no session is running'
           : 'Live, nobody is here yet';
-  $('need').hidden = day !== 'work' && !n;
+  $('need').hidden = !n;
   $('pend').disabled = !n;
   e.hidden = !(live && link === 'live' && !n);
   const s = sim?.stats;
@@ -1352,7 +1420,7 @@ function livePanel(a) {
     $('pbar').style.width = v * 100 + '%';
     $('ppc').textContent = `${d.done} of ${d.tasks}`;
   }
-  const mine = live && !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
+  const mine = !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
   control.show(mine ? d : null);
   session.card(mine ? d : null);
   if (!mine) $('ask').hidden = true;
@@ -1446,6 +1514,14 @@ function frame(ms, first, dry) {
   you.update(dt);
   // a replay goes faster than life, in steps small enough to walk around things
   for (let i = replay.on ? 3 : 1; i--; ) sim.update(first ? 1 / 60 : dt, camera.position);
+  // the ground floor is seen from outside only
+  const seen = cam.out || camera.position.z > 0.2;
+  room.out.within.visible = seen;
+  if (seen && staff.may) {
+    staff.may = false;
+    staff.come(Q.level > 1 ? 8 : 3);
+  }
+  staff.update(first ? 1 / 60 : Math.min(dt, 0.1), seen, camera.position);
   ui.update(dt);
   sound.office(dt, camera.position, sim);
   if (sim.fun) sound.update(camera.position, HIFI);
@@ -1462,6 +1538,7 @@ function frame(ms, first, dry) {
     lib.trim(used);
   }
   room.view.material.uniforms.t.value = calm ? 0 : air.clock = (air.clock || 0) + dt;
+  room.country.update(camera, calm ? 0 : air.clock, Q.level, renderer.domElement.height, room.facade ? room.facade.uniforms.rain.value : 0);
   if (room.facade) {
     room.facade.uniforms.time.value = calm ? 0 : air.clock;
     room.facade.uniforms.fine.value = Q.level > 2 && LOOK.drops ? 1 : 0;
@@ -1500,15 +1577,16 @@ function frame(ms, first, dry) {
   }
   scr.theme = LOOK.theme || 'hq';
   scr.update(first ? 1 : dt, sim);
-  const hi = camera.position.y > 3.3 || camera.position.z > -0.3;
+  const hi = !cam.out && !indoors(camera.position);
   if (hi !== ceilHidden) showCeil(!hi);
+  beyond(hi);
   scene.background.setRGB(0.6 * tod + 0.05, 0.6 * tod + 0.055, 0.59 * tod + 0.07);
   for (const a of sim.agents) {
-    a.cap.position.set(a.p.pos.x, a.seat ? 0.7 : 0.88, a.p.pos.z);
+    a.cap.position.set(a.p.pos.x, a.p.pos.y + (a.seat ? 0.7 : 0.88), a.p.pos.z);
     a.cap.updateMatrixWorld();
   }
   if (sel) {
-    ring.position.set(sel.p.pos.x, 0.022, sel.p.pos.z);
+    ring.position.set(sel.p.pos.x, sel.p.pos.y + 0.022, sel.p.pos.z);
     ring.material.color.set(asks(sel) ? 0xf09020 : 0x35c7a5);
   }
   const sunOn = room.sun.intensity > 0.05,
@@ -1525,7 +1603,7 @@ function frame(ms, first, dry) {
     fx.haze = LOOK.shafts ? 1 : 0;
     fx.mirror = LOOK.mirrors ? 1 : 0;
     fx.time = calm ? 0 : air.clock;
-    fx.enabled = ao.enabled && fine && (LOOK.shafts || LOOK.mirrors);
+    fx.enabled = ao.enabled && fine && !cam.out && (LOOK.shafts || LOOK.mirrors);
     // the next pass puts the contact shadows into the picture as well, which saves two passes over the whole screen
     ao.output = fx.enabled ? GTAOPass.OUTPUT.Off : GTAOPass.OUTPUT.Default;
     ao.needsSwap = !fx.enabled;
@@ -1622,26 +1700,15 @@ $('offh').onclick = () => {
 $('dayw').onclick = () => openDay('work');
 $('dayo').onclick = () => openDay('off');
 $('pstart').onclick = () => {
-  if (day !== 'off') return;
-  if (!pretend || pretend.over) pretend = pretendFeed(take);
-  pretend.add();
+  if (day === 'off') demo.add();
 };
-$('pend').onclick = () => pretend?.end();
+$('pend').onclick = () => demo?.end();
 document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => view(b.dataset.v)));
 $('close').onclick = () => select(null);
 $('follow').onclick = () => {
   follow = follow ? null : sel;
   followed();
 };
-[...$('askb').children].forEach(
-  (b) =>
-    (b.onclick = () => {
-      if (sel) {
-        sim.answer(sel, b.textContent);
-        $('ask').hidden = true;
-      }
-    }),
-);
 $('need').onclick = () => {
   const a = sim.agents.filter(asks),
     b = a[(a.indexOf(sel) + 1) % a.length];
@@ -1676,12 +1743,28 @@ function picture(fresh) {
   for (const b of $('picf').children) b.setAttribute('aria-pressed', b.dataset.f === (LOOK.theme || 'hq'));
   for (const b of $('pico').querySelectorAll('input')) {
     b.checked = LOOK[b.name];
-    b.disabled = Q.level < 3 && !['air', 'tags', 'ambience', 'realtime', 'director'].includes(b.name);
+    b.disabled = Q.level < 3 && !['air', 'tags', 'ambience', 'realtime', 'director', 'outside'].includes(b.name);
   }
   if ($('picbrand').value !== (LOOK.brand || '')) $('picbrand').value = LOOK.brand || '';
   const brand = (LOOK.brand || '').trim() || 'Agent office';
   document.querySelector('#side header h2').textContent = brand;
   sound.ambienceOn = LOOK.ambience !== false;
+  if (room && sim && room.country.full !== LOOK.outside) {
+    if (!LOOK.outside) {
+      // the terrace goes too, so everybody comes in first
+      room.out.wet = true;
+      sim.onIn = () => you.run(you.ride('up'));
+      sim.callIn();
+      if (cam.out || outdoors()) view('overview');
+    }
+    // off: all of it is taken out of memory, not only hidden
+    room.country.dispose();
+    room.country = room.city(LOOK.outside);
+    const was = room.out.thin;
+    room.out.front(LOOK.outside);
+    room.thin = [...room.thin.filter((o) => !was.includes(o)), ...room.out.thin];
+    envDirty = 1;
+  }
   if (room && sim) {
     const v = LOOK.realtime ? clockTod() : tod;
     if (LOOK.realtime) $('tod').value = Math.round(v * 100);
@@ -1693,6 +1776,7 @@ function picture(fresh) {
     gear.drawWorldClocks?.();
   }
   document.body.classList.toggle('plain', Q.level < 2);
+  document.body.classList.toggle('nocity', !LOOK.outside);
   size();
 }
 const who = new Who(() => sim);
@@ -1796,7 +1880,7 @@ const yours = new Yours({
     scr.redrawAll(sim);
   },
 });
-startWindows({ live: () => live, bell: $('alert') });
+startWindows({ bell: $('alert') });
 $('pitem').replaceChildren(...Object.entries(ITEMS).map(([k, n]) => new Option(n, k)));
 $('pitem').onchange = (e) => sel && !sel.off && yours.setItem(keyOf(sel), e.target.value);
 const brief = new Brief({
@@ -1827,12 +1911,6 @@ const replay = new Replay({
     select(null);
     ui.open(false);
     ui.setFollow(false);
-    if (!live && day === 'work') {
-      // the made-up day is acted out by people like in the live office; afterwards the demo goes on where it was
-      await openDay('off');
-      replay.home = 'work';
-    }
-    pretend?.stop();
     if (!you.on) view('desks');
   },
   now: () => newest?.agents || [],

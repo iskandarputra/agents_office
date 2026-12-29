@@ -1,4 +1,5 @@
 // How busy the computer is, top right. The server measures it (server/machine.mjs), and only while this page is in view.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x ?? '' });
 export const size = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(1)} TB` : `${(b / 1e9).toFixed(b < 1e10 ? 1 : 0)} GB`);
@@ -15,7 +16,7 @@ export function rows(m) {
   const full = m.disk && m.disk.free < 5e9 ? 'The disk is nearly full.' : mem >= HOT ? 'Memory is nearly full. Close something, or sessions get slow.' : '';
   return { l, full };
 }
-export function startMachine({ live, on }) {
+export function startMachine({ on }) {
   const box = $('mach'),
     b = $('machb'),
     parts = new Map();
@@ -66,16 +67,16 @@ export function startMachine({ live, on }) {
       q.d.classList.toggle('hot', x.p >= HOT);
     }
     $('machl').replaceChildren(...l.flatMap((x) => [el('dt', '', x.k), el('dd', '', x.long)]));
-    $('machn').textContent = full || 'The computer this office runs on. The office itself uses some of it.';
+    $('machn').textContent = full || m.note || 'The computer this office runs on. The office itself uses some of it.';
     $('machn').classList.toggle('hot', !!full);
     hide(false);
   }
   async function tick() {
-    if (!live() || !on()) return hide(true);
+    if (!on()) return hide(true);
     if (busy || document.hidden) return;
     busy = true;
     try {
-      const r = await fetch('api/machine', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+      const r = await call('api/machine', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
       if (!r.ok) throw 0;
       draw(await r.json());
     } catch {

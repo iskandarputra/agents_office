@@ -1,6 +1,7 @@
 // Tells you that a session needs you or is finished while you look at something else: a number in the tab's title, and a
 // message from the browser if you switched that on. It only points at a session. You never answer in the alert itself.
 import { RULES, quietNow } from './yours.js';
+import { place } from './office.js';
 const KEY = 'agent-office.alerts',
   TOLD = 'agent-office.told',
   LONG = 60e3; // a short turn ends while you're still looking
@@ -11,7 +12,7 @@ export class Alerts {
     this.long = new Set(); // who was told about for waiting long
     this.told = [];
     try {
-      const l = JSON.parse(localStorage.getItem(TOLD));
+      const l = JSON.parse(localStorage.getItem(place(TOLD)));
       if (Array.isArray(l)) this.told = l;
     } catch {
       // then it may tell something twice
@@ -21,11 +22,17 @@ export class Alerts {
     this.shown = new Map();
     this.on = false;
     try {
-      this.on = localStorage.getItem(KEY) === 'on' && globalThis.Notification?.permission === 'granted';
+      this.on = localStorage.getItem(place(KEY)) === 'on' && globalThis.Notification?.permission === 'granted';
     } catch {
       // without storage they start switched off
     }
     button.onclick = () => this.set(!this.on);
+    this.draw();
+  }
+  /** The demo: off until you switch it on, and only for this visit. */
+  pretend() {
+    this.on = false;
+    this.told = [];
     this.draw();
   }
   draw() {
@@ -42,7 +49,7 @@ export class Alerts {
     }
     this.on = on;
     try {
-      localStorage.setItem(KEY, on ? 'on' : 'off');
+      localStorage.setItem(place(KEY), on ? 'on' : 'off');
     } catch {
       // see above
     }
@@ -110,7 +117,7 @@ export class Alerts {
       else continue;
       this.told = [...this.told, n.id].slice(-200);
       try {
-        localStorage.setItem(TOLD, JSON.stringify(this.told));
+        localStorage.setItem(place(TOLD), JSON.stringify(this.told));
       } catch {
         // see above
       }

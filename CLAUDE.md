@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, live, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
@@ -39,10 +39,11 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).
-- `site/js/sim.js` has the room's behaviour (`Office`) and the demo (`Sim`). `site/js/live.js` has the real agents (`Live`).
+- `site/js/sim.js` has the room's behaviour (`Office`). `site/js/live.js` has the agents (`Live`). `site/js/demo.js` is the demo's invented office program, and `site/js/office.js` chooses between it and the real one.
 - `site/js/fun/` has the office off duty: activities, games, sound, and its part of the page. See `docs/OFF-DUTY.md`.
 - `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
 - `site/js/main.js` has the renderer, camera and panels. `fx.js` has light shafts, reflections on tables and motion blur, `air.js` steam, smoke, water and dust. `cast.js` has the list of characters and what the user chose, `who.js` the window for choosing. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
+- `site/js/town.js` has the city outside, `outside.js` the building seen from there, `ground.js` the ground floor and its staff, `street.js` where things are. All of it is made by code: no pictures, no models. The staff are never agents and not in `sim.all`. The city and the terrace exist only with Surroundings on (`LOOK.outside`), and `beyond()` in `main.js` draws them only where they can be seen.
 - `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. `tools/faces.mjs` takes the small pictures of people, `*_face.webp`. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `site/icon.svg` is the logo: the letters a and o overlapping, the o in orange. `node tools/icon.mjs` makes `pack/icon*.png` from it, `server/tray-linux.js` draws a plain version for the icon near the clock.
 - `clients/` and `examples/` are for people's own scripts.
@@ -67,6 +68,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Never print the page's key in `app --background`: the output can end up in a log.
 - Never send agent data anywhere else, and never ask for or store an API key. Two exceptions, both only when the user set them up: the phone gets "A session needs you" or "may be stuck" and never a name, and `gh` is asked about the repositories the user listed. The look for a new version goes to GitHub too: it adds nothing about the user, installs nothing, and can be switched off. Another computer comes in through a tunnel, with a key that is good for events only.
 - Panels, windows and pop-ups are all the same frosted glass: use the variables `--glass`, `--thick`, `--box`, `--edge` and `--lift` in the styles, never a colour of your own. Small grey text must stay readable over a dark and a bright room. A running terminal stays solid, and with Light quality everything does. A window is `dialog.win` with `.wh` (title, close), `.wb` (scrolls) and `.wf` (what you can do). Rows that belong together go in a `.box`. A setting goes into a section of Settings (`site/js/windows.js`), not into a new window. Colour is for states and for what needs the user, not for decoration.
+- The demo is the live office with invented data. Never write `if demo` for what a button or a person does: add the answer to `demo.js`. All requests go through `call()` in `office.js`. `node tools/ui.mjs same` compares the buttons.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
 - A replay shows saved events only, always says it's a replay, and ends when a real session starts or needs the user. While presenting, `Mask` in `yours.js` takes names out of the feed: anything new that shows a project must take its data from there or be hidden by `.present`.
 - Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, usage or desk of their own (`a.home`). They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
@@ -83,6 +85,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 
 - Plan coordinates are metres: x along the windows, y into the room, z up. In three.js that point is `(x, z, -y)`. `yawOf()` converts a direction.
 - `site/js/nav.js` has its own list of furniture to walk around. Moving furniture in `pipeline/model.py` means changing that list, and often `PLACES` in `sim.js`.
+- The terrace (z above 0) and the office are on one walking map but on two floors. `route()` never joins them: people go through `across()` in `sim.js`, robots stay upstairs. Whatever looks for people near it must check `sim.level()` or `sim.below()`.
 - The page's materials are three.js materials changed by text replacement in `core.js` `patch()`. A new three.js version can break it silently, so compare pictures before and after.
 - The sun's shadow map is read as plain depth (`BasicShadowMap`): `core.js` makes the shadows soft, and `fx.js` and `air.js` look up what is in the sun. Another shadow type breaks all three.
 - Materials of the room write how smooth they are into the picture's alpha, for the reflections in `fx.js`. A new opaque material without `patch()` leaves 1, which means none.

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Key, LIMIT } from './control.mjs';
 import { certificate } from './cert.mjs';
 const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site'),
-  FILES = { '/': ['phone/index.html', 'text/html; charset=utf-8'], '/phone.js': ['phone/phone.js', 'text/javascript; charset=utf-8'], '/js/control.js': ['js/control.js', 'text/javascript; charset=utf-8'] },
+  FILES = { '/': ['phone/index.html', 'text/html; charset=utf-8'], '/phone.js': ['phone/phone.js', 'text/javascript; charset=utf-8'], '/js/control.js': ['js/control.js', 'text/javascript; charset=utf-8'], '/js/office.js': ['js/office.js', 'text/javascript; charset=utf-8'] },
   HOURS = 12;
 const OWN = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/, // private networks, and the range that Tailscale uses
   MADE_UP = /^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|cni|flannel|utun)|vEthernet|VirtualBox|VMware/i;

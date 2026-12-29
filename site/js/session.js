@@ -1,5 +1,6 @@
 // What you can do with one session from its card: read the conversation and write to it, see what changed in its folder, stop it.
 // Only for the page with the key. The server reads all of it when you open it (server/talk.mjs, server/changes.mjs), nothing is kept.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -91,7 +92,7 @@ export class Session {
   async ask(what, body, id, where) {
     let j;
     try {
-      const r = await fetch(`api/control/${what}`, { method: 'POST', headers: { 'x-office-key': this.page.control.key || '', 'content-type': 'application/json' }, body: JSON.stringify({ session: id, ...body }), cache: 'no-store' });
+      const r = await call(`api/control/${what}`, { method: 'POST', headers: { 'x-office-key': this.page.control.key || '', 'content-type': 'application/json' }, body: JSON.stringify({ session: id, ...body }), cache: 'no-store' });
       j = await r.json();
       if (r.ok) return j;
     } catch {

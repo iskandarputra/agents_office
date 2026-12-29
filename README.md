@@ -1,12 +1,35 @@
-<img src="site/icon.svg" width="76" alt="">
+<p align="center">
+  <img src="docs/header.jpg" alt="Agent office: a two-storey office building in the evening, with people working behind the windows">
+</p>
 
-# Agent office
+<h1 align="center">Agent office</h1>
 
-**See all your AI coding agents at once, as people in a 3D office. When one waves, it needs you.**
+<p align="center">
+  <b>See all your AI coding agents at once, as people in a 3D office.<br>When one waves, it needs you.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/iskandarputra/agents_office/releases/latest"><img src="https://img.shields.io/github/v/release/iskandarputra/agents_office?style=flat-square&label=release&color=f5a03a" alt="Latest release"></a>
+  <a href="https://github.com/iskandarputra/agents_office/releases/latest"><img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-262c30?style=flat-square" alt="For Windows, macOS and Linux"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-262c30?style=flat-square" alt="MIT licence"></a>
+  <a href="#your-data-stays-with-you"><img src="https://img.shields.io/badge/runs%20on-your%20computer-262c30?style=flat-square" alt="Runs on your computer"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/iskandarputra/agents_office/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#start">Start</a> &nbsp;·&nbsp;
+  <a href="docs/GUIDE.md">Guide</a> &nbsp;·&nbsp;
+  <a href="docs/USE-CASES.md">Use cases</a> &nbsp;·&nbsp;
+  <a href="#for-developers">For developers</a>
+</p>
+
+---
+
+Every person at a desk is one of your real sessions. The office runs on your computer, and by itself it only watches.
+
+**Works with** Claude Code · Codex · OpenCode · Gemini CLI · Copilot CLI · Qwen Code · Antigravity · your own scripts
 
 ![The office with several sessions at their desks, plan limits on the left and the rooms at the bottom](docs/office.jpg)
-
-Every person at a desk is one of your real sessions: Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI, Qwen Code, Antigravity or your own script. It runs on your computer and by itself only watches.
 
 ## Start
 
@@ -40,7 +63,7 @@ All commands are in [docs/SETTINGS.md](docs/SETTINGS.md).
 
 </details>
 
-Only want to look? Click **See the demo** in the office. Everyone in it is invented.
+Only want to look? Click **See the demo** in the office. It works like the real one, and everyone in it is invented.
 
 ## What you see
 
@@ -61,12 +84,33 @@ Only want to look? Click **See the demo** in the office. Everyone in it is inven
 - **Know your limits.** See your 5-hour and weekly [limits, tokens](docs/GUIDE.md#usage) and [API costs](docs/USAGE.md#litellm), for each account.
 - **Show what was done.** [Work](docs/GUIDE.md#work) counts the agents' hours for each project, ready to copy or save.
 - **Catch up.** **Brief** says what happened while you were away, and **Replay** shows the last 12 hours in a minute.
-- **Take a break.** [Walk around](docs/GUIDE.md#walk-around), play table tennis, or have the robot bring you a coffee.
+- **Take a break.** [Walk around](docs/GUIDE.md#walk-around), play table tennis, or go down to the street for some [fresh air](docs/GUIDE.md#outside-and-the-ground-floor).
 
 Everything is explained in the **[guide](docs/GUIDE.md)**. For ideas on using it with clients or in talks, see [use cases](docs/USE-CASES.md).
 
-![The whole office from above: desks, meeting room, kitchen, lounge, lobby and electronics lab](docs/overview.jpg)
+<table>
+  <tr>
+    <td width="50%"><img src="docs/question.jpg" alt="A session asks if it may run a command, with Allow once and Don't allow"></td>
+    <td width="50%"><img src="docs/terminal.jpg" alt="The terminal in the office, with a shell that has run some tests"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Answer a question</b> without looking for its window</td>
+    <td align="center"><b>Your own shell</b> and your AI tools, right there</td>
+  </tr>
+</table>
 
+<table>
+  <tr>
+    <td width="33%"><img src="docs/overview.jpg" alt="The whole building from above, with its rooms"></td>
+    <td width="33%"><img src="docs/night.jpg" alt="The office at night, with the city behind the windows"></td>
+    <td width="33%"><img src="docs/ground.jpg" alt="The ground floor with a front desk, a lounge and a coffee bar"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>From above:</b> every room at once</td>
+    <td align="center"><b>At night:</b> the city lights up</td>
+    <td align="center"><b>Downstairs:</b> front desk and coffee bar</td>
+  </tr>
+</table>
 ## Your data stays with you
 
 - The office gets tool names, file names and the first word of commands. Messages, code and answers stay out, unless you switch on more.
@@ -79,7 +123,7 @@ More in [what it can see](docs/GUIDE.md#what-it-can-see).
 
 - **Nobody comes in:** restart the session and send it a message. Check that its tool says **Connected** in **Set up**.
 - **It looks like Chrome:** it is. The office uses the Chrome, Edge or Brave you already have, which keeps the app small. Its window is separate from your tabs, accounts and extensions.
-- **It moves slowly:** turn on hardware acceleration in your browser, or choose **Light** in **Settings**, **Picture**.
+- **It moves slowly:** turn on hardware acceleration in your browser, or open **Settings**, **Picture**, and choose **Light** or switch off **Surroundings**.
 - **The port is in use:** another office is open, perhaps the installed one. Quit it, or run `node bin/office.mjs start --port 4400`.
 
 What isn't done or tested yet is in [known gaps](docs/KNOWN-GAPS.md).

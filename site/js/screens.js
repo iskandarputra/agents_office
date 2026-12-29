@@ -533,42 +533,6 @@ function telemetry(c, a) {
   });
   foot(c, d.name, d.tasks ? `${d.done}/${d.tasks} tasks` : STATE[a.state][0], clockStr(), !!d.errors);
 }
-function demoTelemetry(c, a) {
-  const col = STATE[a.state][1];
-  c.fillStyle = '#0f1619';
-  c.fillRect(0, 0, TW, TH);
-  bar(c, `${a.name} · ${a.role}`, col, `${Math.round(a.prog * 100)}%`);
-  c.fillStyle = '#162126';
-  c.beginPath();
-  c.roundRect(14, 40, TW - 28, 56, 6);
-  c.fill();
-  mono(c, 10);
-  c.fillStyle = '#758b8e';
-  c.fillText('ACTIVE TASK', 24, 56);
-  F(c, 15, 600);
-  c.fillStyle = '#eef4f2';
-  c.fillText(fit(c, a.task, TW - 52), 24, 76);
-  c.fillStyle = '#24353a';
-  c.fillRect(24, 84, TW - 52, 4);
-  c.fillStyle = col;
-  c.fillRect(24, 84, (TW - 52) * Math.min(1, a.prog), 4);
-  mono(c, 10);
-  c.fillStyle = '#6f8588';
-  c.fillText('RECENT EVENTS', 16, 115);
-  c.fillStyle = '#1d2b30';
-  c.fillRect(14, 121, TW - 28, 1);
-  mono(c, 11.5);
-  (a.log || []).slice(0, 7).forEach((l, i) => {
-    const y = 139 + i * 21;
-    c.fillStyle = i ? '#51676a' : col;
-    c.beginPath();
-    c.arc(20, y - 4, 3, 0, 7);
-    c.fill();
-    c.fillStyle = i ? '#a5b7b9' : '#eef4f2';
-    c.fillText(fit(c, l.text, TW - 46), 30, y);
-  });
-  foot(c, a.doing, STATE[a.state][0], clockStr());
-}
 function nocDash(c, t, k, title = 'CLUSTER TELEMETRY') {
   c.fillStyle = '#080e13';
   c.fillRect(0, 0, TW, TH);
@@ -885,7 +849,7 @@ export class Screens {
   tile(i) {
     const [d, m, col, row] = this.tiles[i],
       c = this.c,
-      job = this.sim?.agents.find((a) => (this.live ? a.home === this.live.seats[d] : a.desk === d))?.job,
+      job = this.sim?.agents.find((a) => this.live && a.home === this.live.seats[d])?.job,
       own = ofJob(job, m, (x) => this.gear && x.drawImage(this.gear.map.c.canvas, 0, this.live ? 32 : 5, TW, this.live ? TH - 32 : 294));
     c.save();
     c.translate(col * TW, row * TH);
@@ -905,34 +869,7 @@ export class Screens {
         own,
         th,
       );
-    else {
-      const a = this.sim?.agents.find((x) => x.desk === d);
-      if (th === 'noc') {
-        if (m > 0 && a) demoTelemetry(c, a);
-        else {
-          (d % 2 === 0 ? nocDash : term)(c, this.t + d * 13, d * 2 + m + 1, a ? `${a.role} · ${a.name}` : 'NOC NODE');
-          if (a) {
-            bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
-            foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
-          }
-        }
-      } else if (th === 'lab') {
-        if (own) own(c, this.t + d * 13, d * 2 + m + 1);
-        else if (m > 0 && a) demoTelemetry(c, a);
-        else (d % 2 === 0 ? labDash : firmware)(c, this.t + d * 13, d * 2 + m + 1);
-        if (a && !m) {
-          bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
-          foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
-        }
-      } else if (a && m > 0 && !own) demoTelemetry(c, a);
-      else {
-        (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
-        if (a && !m) {
-          bar(c, `${a.name} · ${a.doing}`, STATE[a.state][1], a.role);
-          foot(c, a.task, `${Math.round(a.prog * 100)}%`, clockStr());
-        }
-      }
-    }
+    else (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
     c.restore();
   }
   // every number and name on these two comes from the feed
@@ -1115,83 +1052,7 @@ export class Screens {
       this.board.t.needsUpdate = true;
       return;
     }
-    if (this.live) return this.liveBoard(sim);
-    const c = this.board.c,
-      W = 1420,
-      H = 800,
-      th = this.theme || 'hq',
-      need = sim.agents.filter((a) => a.state === 'need' || a.q).length;
-    c.fillStyle = th === 'noc' ? '#080d11' : th === 'lab' ? '#0d171a' : '#0e1a1c';
-    c.fillRect(0, 0, W, H);
-    c.fillStyle = th === 'noc' ? '#101920' : th === 'lab' ? '#142328' : '#152528';
-    c.fillRect(0, 0, W, 86);
-    c.fillStyle = th === 'noc' && need ? '#d98218' : '#22383c';
-    c.fillRect(0, 86, W, 2);
-    if (th === 'noc' && need) {
-      c.strokeStyle = 'rgba(240,154,46,.55)';
-      c.lineWidth = 6;
-      c.strokeRect(3, 3, W - 6, H - 6);
-      c.lineWidth = 1;
-    }
-    F(c, 34, 600);
-    c.fillStyle = '#eef4f2';
-    const bName = this.brand && this.brand !== 'Agent office' ? `${this.brand} · ` : '';
-    c.fillText(bName + (th === 'noc' ? 'Operations NOC' : th === 'lab' ? 'Robotics & R&D' : 'Today'), 44, 54);
-    mono(c, 18);
-    c.fillStyle = '#89a5a2';
-    c.fillText('Sample data', th === 'hq' ? 170 : 340, 52);
-    c.fillStyle = '#dbe6e3';
-    c.textAlign = 'right';
-    const utc = new Date().toISOString().slice(11, 16);
-    c.fillText(th === 'noc' ? `LOCAL ${clockStr()}  ·  UTC ${utc}` : clockStr(), W - 44, 52);
-    c.textAlign = 'left';
-    const cols = [
-      ['Needs you', (a) => a.state === 'need', '#e07b00'],
-      ['Working', (a) => ['work', 'think', 'walk'].includes(a.state), '#2fa37d'],
-      ['Meetings and breaks', (a) => ['meet', 'talk', 'rest'].includes(a.state), '#8a78c9'],
-    ];
-    cols.forEach(([t, f, col], i) => {
-      const x = 44 + i * 450;
-      F(c, 22, 600);
-      c.fillStyle = col;
-      c.fillRect(x, 108, 420, 4);
-      c.fillStyle = '#dbe6e3';
-      c.fillText(t, x, 146);
-      sim.agents
-        .filter(f)
-        .slice(0, 7)
-        .forEach((a, j) => {
-          const y = 166 + j * 86;
-          c.fillStyle = '#162629';
-          c.beginPath();
-          c.roundRect(x, y, 420, 74, 8);
-          c.fill();
-          c.fillStyle = col;
-          c.fillRect(x, y, 4, 74);
-          F(c, 20, 600);
-          c.fillStyle = '#f0f5f3';
-          c.fillText(`${a.name} · ${a.role}`, x + 18, y + 30, 240);
-          F(c, 16, 400);
-          c.fillStyle = '#9fb5b1';
-          c.fillText(a.task, x + 18, y + 56, 384);
-          c.fillStyle = '#24383b';
-          c.fillRect(x + 270, y + 21, 130, 6);
-          c.fillStyle = col;
-          c.fillRect(x + 270, y + 21, 130 * a.prog, 6);
-        });
-    });
-    c.fillStyle = th === 'noc' ? '#0c151c' : '#122124';
-    c.fillRect(0, H - 44, W, 44);
-    c.fillStyle = '#22383c';
-    c.fillRect(0, H - 44, W, 1);
-    const feed = sim.agents
-      .slice(0, 5)
-      .map((a) => `${a.name} (${a.role}): ${a.doing}`)
-      .join('   ·   ');
-    mono(c, 15);
-    c.fillStyle = '#89a9a8';
-    c.fillText(fit(c, `ACTIVITY  |  ${feed}`, W - 88), 44, H - 17);
-    this.board.t.needsUpdate = true;
+    this.liveBoard(sim);
   }
   drawMeet(sim) {
     if (WALL[this.walls.meet] && !sim.fun?.film) {
@@ -1199,75 +1060,10 @@ export class Screens {
       this.meet.t.needsUpdate = true;
       return;
     }
-    if (this.live) return this.liveMeet(sim);
-    const c = this.meet.c,
-      t = this.t,
-      W = 1280,
-      H = 720,
-      th = this.theme || 'hq',
-      dark = th !== 'hq';
-    c.fillStyle = th === 'noc' ? '#080e13' : th === 'lab' ? '#0e191c' : '#f7f7f4';
-    c.fillRect(0, 0, W, H);
-    c.fillStyle = th === 'noc' ? '#2c7fb8' : th === 'lab' ? '#2c9e8d' : '#12433e';
-    c.fillRect(0, 0, 26, H);
-    F(c, 52, 600);
-    c.fillStyle = dark ? '#eef4f6' : '#16211f';
-    c.fillText(th === 'noc' ? '24/7 Operations Telemetry' : th === 'lab' ? 'Robotics & Lab Bench' : sim.topic || 'Release 2.4 plan', 80, 110);
-    F(c, 24, 500);
-    c.fillStyle = dark ? '#8ba5b0' : '#7d8a87';
-    c.fillText(th === 'noc' ? `LOCAL ${clockStr()} · UTC ${new Date().toISOString().slice(11, 16)} · Sample` : 'Sample slide', 82, 152);
-    const fleet = th === 'lab' ? this.gear?.source?.read()?.robots : null;
-    const rows =
-      fleet && fleet.length
-        ? fleet.slice(0, 4).map((r) => [`${r.name} (${r.job || 'ready'})`, r.battery ?? 0.5])
-        : th === 'noc'
-          ? [
-              ['API Gateway SLO', 0.99],
-              ['Worker Queue Health', 0.94],
-              ['Auth Latency Budget', 0.86],
-              ['CI Pipeline Pass Rate', 0.91],
-            ]
-          : [
-              ['Queue retries', 0.92],
-              ['Settings screen', 0.64],
-              ['Billing tests', 0.78],
-              ['Docs', 0.41],
-            ];
-    rows.forEach(([n, v], i) => {
-      const y = 226 + i * 104;
-      F(c, 28, 500);
-      c.fillStyle = dark ? '#e4eff2' : '#2b3836';
-      c.fillText(fit(c, n, 560), 82, y);
-      c.fillStyle = dark ? '#1a2a32' : '#dfe4e1';
-      c.fillRect(82, y + 18, 560, 20);
-      c.fillStyle = i === 3 && th === 'hq' ? '#e07b00' : th === 'noc' ? '#38b5e6' : '#1b9986';
-      c.fillRect(82, y + 18, 560 * Math.min(1, v + Math.sin(t * 0.1) * 0.01), 20);
-    });
-    c.strokeStyle = th === 'noc' ? '#38d49a' : '#1b9986';
-    c.lineWidth = 7;
-    c.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const y = 560 - i * 7 - Math.sin(i * 0.5 + (sim.topicN || 0)) * 26;
-      i ? c.lineTo(740 + i * 11.5, y) : c.moveTo(740, y);
-    }
-    c.stroke();
-    c.fillStyle = dark ? '#2a3c44' : '#aeb8b5';
-    c.fillRect(736, 600, 470, 3);
-    this.meet.t.needsUpdate = true;
+    this.liveMeet(sim);
   }
   drawWhite(sim) {
-    const items = this.live
-        ? (sim.stats?.agents || []).slice(0, 6).map((a) => ({
-            id: a.id,
-            parent: a.parent,
-            title: a.project || a.name,
-            sub: a.text || a.state,
-            state: a.state,
-          }))
-        : sim.agents
-            .filter((a) => !a.off)
-            .slice(0, 6)
-            .map((a) => ({ id: a.name, parent: null, title: `${a.role} · ${a.name}`, sub: a.task, state: a.state })),
+    const items = (sim.stats?.agents || []).slice(0, 6).map((a) => ({ id: a.id, parent: a.parent, title: a.project || a.name, sub: a.text || a.state, state: a.state })),
       key = items.map((x) => `${x.id}:${x.title}:${x.sub}:${x.state}`).join('|');
     if (key === this.whiteKey) return;
     this.whiteKey = key;
@@ -1306,7 +1102,7 @@ export class Screens {
         );
     F(c, 30, 600);
     c.fillStyle = '#20282c';
-    c.fillText(this.live ? 'Active architecture & sessions' : 'Sprint architecture (sample)', 58, 66);
+    c.fillText('Active architecture & sessions', 58, 66);
     line([[56, 80], [490, 82]], '#1d4f9e', 3);
     const slots = [
         [64, 118],
@@ -1494,12 +1290,7 @@ export class Screens {
       this.tiles.forEach((_, i) => this.tile(i));
       this.map.needsUpdate = true;
     }
-    if (sim.demo && this.live) {
-      this.live = null; // the demo went back to its working day
-      this.tiles.forEach((_, i) => this.tile(i));
-      this.map.needsUpdate = true;
-    }
-    if (!sim.demo && this.live !== sim) {
+    if (this.live !== sim) {
       this.live = sim;
       this.tiles.forEach((_, i) => this.tile(i));
       this.map.needsUpdate = true;

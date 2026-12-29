@@ -55,6 +55,14 @@ With nobody free, a new agent walks in through the door, as before.
 - People with an open session do neither, because their desk and its screen belong to the session.
 - A new session may get a chair that somebody off duty sits in. That person then becomes its agent, so nobody has to walk.
 
+## Down to the street
+
+`do_outside` in `fun.js` sends people down for some air, only with Surroundings on. `down()`, `up()` and `across()` in `sim.js` take them through the lobby, the lift and the entrance. While `a.trip` is set, no session gets that person: somebody upstairs is quicker. If a session needs exactly that look, a second person with the same look comes at once, see `call()` in `live.js`. When it rains, everybody comes in.
+
+The terrace and the office are on one walking map, but `route()` and `nearest()` in `nav.js` never lead from one floor to the other. The robots stay upstairs.
+
+The staff and guests on the ground floor (`Staff` in `ground.js`) are not off-duty people and not agents. Add somebody in `POSTS`.
+
 ## The programme
 
 `Fun.plan()` switches between everyone doing their own thing (`mix`) and something shared: `match`, `dance`, `film`, `meeting`, `party`. While somebody works it stays at `mix`. `can()` gives each activity a weight for the moment, `LIKES` a preference for each person. Every minute or so there's a small surprise: a paper plane, the robot, a group photo.

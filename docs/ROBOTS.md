@@ -24,7 +24,7 @@ A glass room next to the desks, with its own windows and a sliding door that sta
 - **Test table:** logic analyser, a second signal generator, a robot joint
 - **Side bench:** computer with a circuit diagram, reflow oven, 3D printer, tools on the wall
 
-What the displays show is decoration, and is the same whatever a session does. In the demo the electronics engineer solders and the embedded engineer reads the logic analyser. Off duty, people build little things there. A real session's person never goes there by themselves.
+What the displays show is decoration, and is the same whatever a session does. Off duty, people build little things there. A real session's person never goes there by themselves.
 
 To add a display: put the device in `lab.py`, call `display(id, …)` for it, give the id a place in `AT` and a drawing in `draw()` in `lab.js`. The numbers at the top of `lab.js`, `lab.py` and `RECT` in `nav.js` must agree.
 
@@ -39,7 +39,7 @@ To add a display: put the device in `lab.py`, call `display(id, …)` for it, gi
 
 There are four cups and at most six orders. Your orders come before the ones people make themselves.
 
-**Who orders.** In the demo, anyone at a desk. In the live office, only people off duty or with an idle session. Someone whose session works gets a coffee only when you click **Bring coffee**. `lazy()` has that rule; keep it, because a real agent's person must not do things its session didn't cause.
+**Who orders.** Only people off duty or with an idle session. Someone whose session works gets a coffee only when you click **Bring coffee**. `lazy()` has that rule; keep it, because a real agent's person must not do things its session didn't cause.
 
 **Where the cup goes.** The person's desk, left of the keyboard. Without a desk, the nearest table in `TABLES`. Somebody off duty who stands nearby fetches it and drinks it (`treat()` in `fun/fun.js`).
 
@@ -88,7 +88,7 @@ const mine = {
 | Electronics engineer | `electronics` | Board and multimeter on the desk, schematic and board layout on the screens, the bench in the electronics lab |
 | Fleet management engineer | `fleet` | Tablet and radio on the desk, map and battery history on the screens, the fleet screen |
 
-In the demo Tom, Ben and Omar have them. For real sessions you choose, in `roles.json`:
+In the demo, `radio-tools`, `firmware` and `fleet-planner` have them. For real sessions you choose, in `roles.json`:
 
 ```bash
 node bin/office.mjs roles     # makes the file, or shows what's in it

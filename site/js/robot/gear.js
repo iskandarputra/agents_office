@@ -59,7 +59,7 @@ export class Gear {
       this.kitT = 0.4;
       for (const s of sim.seats)
         if (s.kind === 'desk') {
-          const a = sim.agents.find((a) => (sim.demo ? a.desk === s.id : a.home === s));
+          const a = sim.agents.find((a) => a.home === s);
           this.kit(s, a?.job);
           this.item(s, a && !a.off && !a.leaving ? this.itemOf(a) : '');
         }
@@ -179,11 +179,11 @@ export class Gear {
     const pulse = 0.5 + 0.5 * Math.sin((this.clock || 0) * 6.2),
       boost = this.theme === 'noc' ? 1.38 : this.theme === 'lab' ? 1.15 : 1;
     for (const b of this.beacons) {
-      const a = sim.agents.find((x) => !x.off && (sim.demo ? x.desk === b.id : x.home?.id === b.id));
+      const a = sim.agents.find((x) => !x.off && x.home?.id === b.id);
       let hex = 0x000000,
         e = 0;
       if (a) {
-        const st = a.q ? 'need' : a.state;
+        const st = a.state;
         if (st === 'need') {
           hex = 0xff9a26;
           e = 1.45 + 1.25 * pulse;
@@ -237,10 +237,10 @@ export class Gear {
   updatePlates(sim) {
     const cols = { work: '#24b082', think: '#4288e6', need: '#ff9a26', failed: '#dc3e30', meet: '#8a63c9', talk: '#8a63c9', quiet: '#8d9594' };
     for (const p of this.plates) {
-      const a = sim.agents.find((x) => !x.off && (sim.demo ? x.desk === p.id : x.home?.id === p.id)),
+      const a = sim.agents.find((x) => !x.off && x.home?.id === p.id),
         name = a ? a.name : `Desk ${p.id + 1}`,
         sub = a ? (a.d?.project || a.role || a.job || 'Active') : 'Available',
-        st = a ? (a.q ? 'need' : a.state) : 'empty',
+        st = a ? a.state : 'empty',
         key = `${name}|${sub}|${st}`;
       if (key === p.key) continue;
       p.key = key;

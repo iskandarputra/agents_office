@@ -1,5 +1,6 @@
 // The last hours again in about a minute. People act out saved events, faster than life, and the bar says that it's a replay. The
 // real feed keeps running behind it: a new session, or one that needs you, ends the replay at once.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
   LONG = 60e3; // how long a full one takes
 export class Replay {
@@ -16,7 +17,7 @@ export class Replay {
     try {
       if (this.page.demo()) j = { frames: sample() };
       else {
-        const r = await fetch('api/replay', { cache: 'no-store' });
+        const r = await call('api/replay', { cache: 'no-store' });
         if (!r.ok) throw 0;
         j = await r.json();
       }

@@ -5,7 +5,7 @@
 // becomes its person (see call() in live.js), and goes back to relaxing when the session has gone.
 import * as THREE from 'three';
 import { free, nearest } from '../nav.js';
-import { yawOf, ROSTER } from '../sim.js';
+import { yawOf } from '../sim.js';
 import { cast, nameOf } from '../cast.js';
 import { damp, wrap } from '../people.js';
 import { U as UNI } from '../core.js';
@@ -42,8 +42,11 @@ export const SAYS = {
   meeting: 'In the meeting room',
   you: 'Talking with you',
   report: 'Bringing you the news',
+  outside: 'Getting some fresh air',
 };
 // what somebody does for fun at a desk: the words for it, how much hand work it is, and how long one stays at it
+/** Which desk somebody likes. */
+const DESK = { Female_Adult_09: 0, Male_Adult_12: 1, Female_Adult_14: 2, Male_Adult_08: 3, Female_Adult_05: 4, Male_Adult_02: 5, Female_Adult_15: 6, Male_Adult_14: 7 };
 const PC = {
   game: { says: 'Playing a game at the desk', hands: 0.95 },
   chess: { says: 'Playing chess online', hands: 0.25 },
@@ -102,6 +105,20 @@ const GROUPS = [
     [4.06, 4.7],
     [1.8, 4.6],
   ];
+// places on the terrace, in the page's metres: x and z
+const AIR = [
+  [2.2, 5.1],
+  [6.7, 6.2],
+  [9.9, 5.6],
+  [14.6, 5.2],
+  [15.4, 6.4],
+  [19.6, 4.2],
+  [22.4, 5.6],
+  [12.2, 6.2],
+  [3.4, 8.6],
+  [10.6, 8.9],
+  [21.2, 8.4],
+];
 export const PHOTO = { from: [3.0, 1.52, 1.75], to: [2.95, 1.12, 4.9] };
 
 export class Fun {
@@ -314,10 +331,11 @@ export class Fun {
         dance: this.dancers.length < DANCE.length ? 0.25 : 0,
         film: 0,
         photo: 0,
+        outside: this.airy() ? 1.3 : 0,
       };
     if (P === 'match') o.watch *= 4;
     if (P === 'dance') o.dance *= 24;
-    if (P === 'party') ((o.dance *= 60), (o.chat *= 1.4), (o.shelf = o.nap = o.film = o.desk = o.meeting = 0));
+    if (P === 'party') ((o.dance *= 60), (o.chat *= 1.4), (o.shelf = o.nap = o.film = o.desk = o.meeting = o.outside = 0));
     if (P === 'meeting') o.meeting *= 9;
     if (P === 'film' && this.film && this.seats().length) o.film = 9;
     if (this.my === 'tennis') o.tennis = 0;
@@ -668,6 +686,57 @@ export class Fun {
     this.sim.hold(a, 'phone');
     yield* this.hang(a, U(20, 45));
   }
+  /** Whether it's a moment to go out: no rain, not in the middle of the night, and enough people stay upstairs. */
+  airy() {
+    const n = this.sim.agents.filter((a) => a.trip).length;
+    return !this.sim.R.out.wet && (this.sim.R.view.material.uniforms.day.value > 0.03 || !n) && n < Math.min(3, this.off().length / 3);
+  }
+  /** Down with the lift for some air in front of the building: a bench, a coffee, a call, a few steps up and down. */
+  *do_outside(a) {
+    const S = this.sim,
+      p = a.p,
+      wet = () => S.R.out.wet;
+    if (wet()) return void (yield* this.hang(a, 1)); // a change of plan: rain, or there's no outside any more
+    if (a.instant) a.trip = true;
+    else yield* S.down(a);
+    a.until = this.clock + U(70, 140);
+    a.says = SAYS.outside;
+    let seat = R() < 0.55 && S.benches.filter((s) => !s.who);
+    seat = seat && seat.length ? pick(seat) : null;
+    while (this.clock < a.until && !wet()) {
+      if (seat) {
+        yield* S.lounge(a, seat);
+        a.there = true;
+        a.says = 'Sitting outside';
+        let clip = 0;
+        const end = this.clock + U(35, 70);
+        while (this.clock < Math.min(end, a.until) && !wet())
+          if ((clip -= yield) < 0) {
+            const c = pick(['sofa', 'sofa2', 'sofaLook', 'sofaLook']);
+            p.play(c, { fade: 0.7, at: 0 });
+            clip = p.C[c].dur * U(0.85, 1);
+          }
+        yield* S.stand(a);
+        seat = null;
+        a.says = SAYS.outside;
+        continue;
+      }
+      // a place with nobody next to it, looking at the street
+      const [x, z] = pick(AIR.filter(([x, z]) => !S.agents.some((o) => o !== a && S.below(o) && Math.hypot(o.p.pos.x - x, o.p.pos.z - z) < 1.3)));
+      yield* S.walk(a, x, z, U(-0.7, 0.7));
+      a.there = true;
+      const what = pick(['look', 'phone', 'drink', 'stretch']);
+      if (what === 'phone') S.hold(a, 'phone');
+      if (what === 'drink') S.hold(a, 'mug');
+      p.play(what, { fade: 0.5 });
+      const end = this.clock + (what === 'stretch' ? 7 : U(14, 30));
+      while (this.clock < end && !wet()) yield;
+      S.hold(a, null);
+    }
+    a.there = false;
+    a.says = wet() ? 'Coming in from the rain' : 'Coming back up';
+    yield* S.up(a);
+  }
   *do_shelf(a) {
     const s = this.sim.spot('shelf'),
       p = a.p;
@@ -764,7 +833,7 @@ export class Fun {
   *do_desk(a) {
     const S = this.sim,
       L = this.desks(),
-      s = a.seat || L.find((x) => x.id === ROSTER.find((r) => r.av === a.av)?.desk) || pick(L),
+      s = a.seat || L.find((x) => x.id === DESK[a.av]) || pick(L),
       p = a.p;
     if (!s) return void (yield* S.wait(0.5));
     if (!a.seat) yield* S.sit(a, s);
@@ -1302,7 +1371,9 @@ export class Fun {
   /** Where something is going on, for a camera that follows the fun. */
   scenes() {
     const L = [],
-      t = this.tennis;
+      t = this.tennis,
+      air = this.sim.agents.find((a) => a.trip && a.there && this.sim.below(a));
+    if (air) L.push({ id: 'outside', w: 1.5, e: [air.p.pos.x - 3.4, -2.5, -air.p.pos.z - 4.2], t: [air.p.pos.x + 0.6, -3.05, -air.p.pos.z] });
     if (t.full && t.state !== 'over')
       L.push(
         { id: 'tennis', w: 3, e: [14.7, 1.7, 10.1], t: [12.75, 0.92, 7.6] },

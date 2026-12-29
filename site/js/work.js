@@ -1,5 +1,6 @@
 // The Work view: how long agents worked on each project, how long they waited for you, and what that used. Made to be copied into
 // an invoice or a message to a client, so one project can be picked alone: nothing about another client goes along.
+import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -246,7 +247,7 @@ export function startWork(live) {
   const read = async () => {
     if (!live || !$('work').open) return;
     try {
-      const r = await fetch('api/work', { cache: 'no-store' });
+      const r = await call('api/work', { cache: 'no-store' });
       if (r.ok) {
         now = await r.json();
         body();
