@@ -3,6 +3,7 @@
 //   node shots.mjs --live --ui             the live room with a test crowd, with the panels showing
 //   node shots.mjs --person Ben --dist .9  a person up close (name as in the list)
 //   node shots.mjs --at 13,1.7,6.7 --to 17.6,1.3,7.9   from one point to another (metres: x along the windows, height, depth)
+//   node shots.mjs --weather rain          clear, overcast or rain
 import { open, options, step, OUT } from './browser.mjs';
 import { crowd } from './crowd.mjs';
 import path from 'node:path';
@@ -10,6 +11,7 @@ const o = options({
   live: false,
   ui: false,
   evening: false,
+  weather: '',
   person: '',
   dist: 1,
   side: 0.5,
@@ -34,6 +36,7 @@ if (o.live) {
   await page.waitForTimeout(600);
   await step(page, 25);
 }
+if (o.weather) await page.evaluate((w) => document.querySelector(`#picw [data-w=${w}]`).click(), o.weather);
 await step(page, o.seconds);
 if (o.evening)
   await page.evaluate(() => {

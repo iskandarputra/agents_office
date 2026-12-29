@@ -171,6 +171,7 @@ const LOOK = {
   motion: true,
   air: true,
   soft: true,
+  drops: true,
   tags: true,
   ambience: true,
   weather: 'clear',
@@ -1461,7 +1462,10 @@ function frame(ms, first, dry) {
     lib.trim(used);
   }
   room.view.material.uniforms.t.value = calm ? 0 : air.clock = (air.clock || 0) + dt;
-  if (room.facade) room.facade.uniforms.time.value = calm ? 0 : air.clock;
+  if (room.facade) {
+    room.facade.uniforms.time.value = calm ? 0 : air.clock;
+    room.facade.uniforms.fine.value = Q.level > 2 && LOOK.drops ? 1 : 0;
+  }
   room.setBlinds?.(LOOK.theme === 'noc' ? 1 : LOOK.weather === 'clear' && tod > 0.75 ? 0.22 : 0, dt);
   if (!$('cctv').hidden && fc % 15 === 0) {
     const now = new Date();

@@ -13,6 +13,7 @@ Every effect on the page, where it is, and how it's switched off. Three quality 
 | Screen space reflections | On tables, counters and metal | `LightPass` in `fx.js` | 3 | Reflections on tables |
 | Planar reflection | The floor is a true mirror picture, blurred by how rough it is | `reflect()` in `main.js` | 2 and 3 | |
 | Particles | Steam over coffee, solder smoke that the hood draws in, water at the tap, dust in the sun | `air.js` | all | Steam, smoke and dust |
+| Rain on the windows | Drops are small lenses that show the view outside upside down. They grow, run down in fits and starts, leave a thin line of water and take the drops in their way with them. From far, drops too small to see mottle the glass | `rain.js`, the facade glass in `room.js` | all, with the view bent by each drop at 3 | Drops on the windows |
 | Bloom | A little glow around lamps, windows and glints | `bloom` in `main.js` | all | |
 | Motion blur | Only while the camera moves, and never for somebody who asked for less motion | `MotionPass` in `fx.js` | 3 | Motion blur |
 | Noise | Fine film grain, stronger in the dark. It also hides steps in smooth areas | last line of `grade` in `main.js` | all | |
