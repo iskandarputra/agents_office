@@ -47,6 +47,12 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **Answering.** Only with `connect --control`. `office-answer.mjs ask` is a `PermissionRequest` hook. It posts the question to `/api/control/ask`, which stays open until you answer; if you answer in the terminal first, Claude Code ends the hook and the question goes from the page. `office-answer.mjs wait` starts in the background after each turn (`asyncRewake`) and holds `/api/control/wait` open; a message ends it with exit code 2, which wakes the session. Both use the token. The page reads `GET /api/control` and posts to `/answer` and `/say` with the header `x-office-key`. The stream carries only a string that changes when there is something new to fetch. If the office is closed, both hooks try again every 2 seconds.
 
+**One session.** `POST /api/control/talk`, `/changes`, `/undo`, `/back`, `/commit`, `/say` and `/stop` work on `{ session }`, with `x-office-key`. `talk.mjs` finds the file or, for OpenCode, the database in which the tool keeps that session, and reads its end. The folder comes from there or from the terminal; it isn't in the events. `changes.mjs` runs git with paths taken literally and without the project's own diff programs. Each file carries a mark of its size and time, so what changed after you looked can't be undone or committed.
+
+**A new task** is `POST /api/terminal/open` with `task`, which the tool gets as its first message (`ASK` in `terminal.mjs`), or `again` to go on with the last session. On Windows it's typed once the session shows up, because `cmd` would read parts of a text as commands. `say` goes to the waiting hook if there is one, and otherwise types into the terminal as a paste, looks once more that nothing is asked, and presses Enter.
+
+**OpenCode answers** through its plugin (`hook/opencode-answer.mjs`): it posts to `/api/control/ask` and `/wait` like Claude Code's hook, and hands your answer to OpenCode with the client that plugins get.
+
 **Terminals.** `server/terminal.mjs` starts them: with `script`, which Linux and macOS have, or with node-pty in the Windows app. `/api/terminal` answers only with `x-office-key`, for reading too, so the token isn't enough. `GET /stream` sends what they show, `/folders?at=` lists a folder's folders and `/folders?find=` searches your own files by folder name (kept in memory for a minute), `POST /open`, `/write`, `/size` and `/close` do the rest. The last 400 kB of each stay in memory for a page that opens later. A terminal has `AGENT_OFFICE_TERMINAL` in its environment; the hooks pass it on as `term`, and that is how a person leads to their terminal. When one ends, its sessions leave.
 
 **What the page may run.** The page comes with a Content-Security-Policy: only its own files, and the inline scripts by their hash. A name from the feed can't become code that uses the key.
@@ -84,6 +90,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `alerts.js` | The tab's title and the browser's alerts |
 | `control.js` | Answering and writing in the panel |
 | `update.js` | Says that there's a newer version, and what to do with its file. Asks `/api/update`, never GitHub |
+| `session.js` | The conversation and the changes of one session |
 | `terminal.js` | The terminals, drawn with xterm.js, which loads on first use |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |

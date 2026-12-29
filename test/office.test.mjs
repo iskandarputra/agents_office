@@ -20,6 +20,10 @@ import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
 import { recent } from '../site/js/terminal.js';
+import { talk, lines, tidy } from '../server/talk.mjs';
+import * as changes from '../server/changes.mjs';
+import { shape, answers } from '../hook/opencode-answer.mjs';
+import { together as grouped, blocks, kind } from '../site/js/session.js';
 import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
 import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
@@ -1977,6 +1981,225 @@ test('terminal: only with the key of the page, really a terminal, nothing kept, 
     assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /PRIVATE/);
     assert.doesNotMatch(JSON.stringify(await (await fetch(url.replace('terminal', 'state'))).json()), /PRIVATE/);
   } finally {
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('conversation: read from what each tool saved, without what the tool added itself', () => {
+  const j = (...l) => l.map((x) => JSON.stringify(x)).join('\n') + '\n{"cut off',
+    want = [{ who: 'you', text: 'Fix it' }, { who: 'step', text: 'Bash: run the tests' }, { who: 'agent', text: 'Fixed.' }];
+  assert.deepEqual(
+    lines('claude', j(
+      { type: 'user', isMeta: true, message: { content: 'hidden' } },
+      { type: 'user', message: { content: 'Fix it' } },
+      { type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'tool_use', name: 'Bash', input: { command: 'npm test', description: 'run the tests' } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } },
+      { type: 'user', message: { content: '<system-reminder>x</system-reminder>' } },
+      { type: 'assistant', isSidechain: true, message: { content: [{ type: 'text', text: 'a helper' }] } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Fixed.' }] } },
+    )), want);
+  assert.deepEqual(
+    lines('codex', j(
+      { type: 'response_item', payload: { type: 'message', role: 'developer', content: [{ text: 'rules' }] } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ text: '<environment_context>x' }] } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ text: 'Fix it' }] } },
+      { type: 'response_item', payload: { type: 'function_call', name: 'Bash', arguments: '{"cmd":"run the tests"}' } },
+      { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ text: 'Fixed.' }] } },
+    )), want);
+  // Gemini CLI writes a message again when there's more of it
+  assert.deepEqual(lines('gemini', j({ type: 'user', id: '1', content: [{ text: 'Fix it' }] }, { type: 'gemini', id: '2', content: 'Fi' }, { type: 'gemini', id: '2', content: 'Fixed.' })), [want[0], want[2]]);
+  assert.deepEqual(lines('copilot', j({ type: 'user.message', data: { content: 'Fix it' } }, { type: 'user.message', agentId: 'h', data: { content: 'for a helper' } }, { type: 'assistant.message', data: { content: 'Fixed.', toolRequests: [] } })), [want[0], want[2]]);
+  assert.equal(tidy([['agent', 'x'.repeat(30000)]])[0].text.length, 20001);
+  const d = tmp(),
+    id = '11111111-2222-3333-4444-555555555555';
+  fs.mkdirSync(path.join(d, 'projects', 'p'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'projects', 'p', `${id}.jsonl`), j({ type: 'user', cwd: '/work/shop', message: { content: 'Fix it' } }, { type: 'user', cwd: '/work/shop/sub', message: { content: 'More' } }));
+  assert.deepEqual([talk('claude-code', id, [d]).folder, talk('claude-code', id, [d]).messages.length], ['/work/shop', 2]);
+  // a name can't lead out of the folder
+  fs.writeFileSync(path.join(d, 'secret.jsonl'), '{}');
+  for (const x of ['../../secret', '..', '', null, 'a/b/c/d/e/f']) assert.equal(talk('claude-code', x, [d]), null);
+  assert.equal(talk('constructor', id, [d]), null);
+  fs.rmSync(d, { recursive: true, force: true });
+  assert.deepEqual(grouped([want[0], want[1], want[1], want[2]]), [want[0], { steps: [want[1].text, want[1].text] }, want[2]]);
+  assert.deepEqual(blocks('Look:\n```js\na()\n```\nDone'), [[false, 'Look:'], [true, 'a()'], [false, 'Done']]);
+  assert.deepEqual(['+a', '-a', '@@ 1', ' a'].map(kind), ['plus', 'minus', 'at', '']);
+});
+test('changes: seen as they are, undone without losing them, and only the chosen files are committed', async () => {
+  const d = fs.realpathSync(tmp()),
+    git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' }),
+    put = (f, x) => fs.writeFileSync(path.join(d, f), x),
+    get = (f) => fs.readFileSync(path.join(d, f), 'utf8'),
+    pick = async (...n) => (await changes.look(d)).files.filter((f) => n.includes(f.path)).map(({ path, mark }) => ({ path, mark }));
+  try {
+    assert.match((await changes.look(d)).none, /isn’t under git/);
+    assert.match((await changes.look('')).none, /don’t know/);
+    git('init', '-q', '-b', 'main');
+    for (const [k, v] of [['user.name', 't'], ['user.email', 't@t'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git('config', k, v);
+    put('new.txt', 'x\n');
+    assert.match((await changes.undo(d, await pick('new.txt'))).error, /no commit yet/);
+    for (const f of ['a.txt', 'b.txt', 'c.txt', 'gone.txt', 'gone2.txt']) put(f, 'one\ntwo\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'first');
+    put('a.txt', 'one\n2\n');
+    put('b.txt', 'mine\n');
+    git('add', 'b.txt'); // prepared by the user
+    put('*.txt', 'a name that looks like a pattern\n');
+    fs.rmSync(path.join(d, 'gone.txt'));
+    git('rm', '-q', 'gone2.txt');
+    const l = await changes.look(d);
+    assert.equal(l.branch, 'main');
+    assert.deepEqual(l.files.map((f) => `${f.path} ${f.state}`).sort(), ['*.txt new', 'a.txt changed', 'b.txt changed', 'gone.txt deleted', 'gone2.txt deleted']);
+    assert.deepEqual([l.files.find((f) => f.path === 'a.txt').plus, l.files.find((f) => f.path === 'a.txt').minus], [1, 1]);
+    assert.match((await changes.diff(d, 'a.txt')).text, /^@@[^]*\n-two\n\+2\n/);
+    assert.equal((await changes.diff(d, '*.txt')).text, '+a name that looks like a pattern');
+    for (const f of ['../x', '/etc/passwd', '.git/config', 'c.txt']) assert.ok((await changes.diff(d, f)).error, f);
+    // it changed after you looked
+    const old = await pick('a.txt');
+    put('a.txt', 'one\nsomething else\n');
+    assert.match((await changes.undo(d, old)).error, /has changed since/);
+    assert.match((await changes.commit(d, old, 'x')).error, /has changed since/);
+    // undo takes only what was chosen, and all of it comes back
+    const r = await changes.undo(d, await pick('a.txt', '*.txt', 'gone.txt', 'gone2.txt'));
+    assert.equal(r.error, undefined);
+    assert.equal(get('a.txt'), 'one\ntwo\n');
+    assert.equal(get('gone2.txt'), 'one\ntwo\n');
+    assert.equal(get('b.txt'), 'mine\n');
+    assert.deepEqual((await changes.look(d)).files.map((f) => f.path), ['b.txt']);
+    assert.deepEqual(await changes.back(d, r.undone), {});
+    assert.equal(get('a.txt'), 'one\nsomething else\n');
+    assert.equal(get('b.txt'), 'mine\n');
+    assert.equal(get('*.txt'), 'a name that looks like a pattern\n');
+    assert.ok(!fs.existsSync(path.join(d, 'gone.txt')) && !fs.existsSync(path.join(d, 'gone2.txt')));
+    assert.match((await changes.back(d, r.undone)).error, /already/);
+    // a commit has the chosen files and nothing else, even when another one is prepared
+    assert.match((await changes.commit(d, await pick('a.txt'), ' ')).error, /Write what/);
+    assert.ok((await changes.commit(d, await pick('a.txt', '*.txt', 'gone.txt'), '--amend')).commit);
+    assert.equal(git('log', '-1', '--format=%s').trim(), '--amend');
+    assert.deepEqual(git('show', '--name-only', '--format=').trim().split('\n').sort(), ['*.txt', 'a.txt', 'gone.txt']);
+    assert.equal(git('rev-list', '--count', 'HEAD').trim(), '2');
+    assert.deepEqual((await changes.look(d)).files.map((f) => f.path).sort(), ['b.txt', 'gone2.txt']);
+  } finally {
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+test('OpenCode: the whole request reaches the page, and only your answer goes back', async () => {
+  assert.deepEqual(shape({ permission: 'bash', patterns: ['rm x'], metadata: { command: 'rm x' } }, { tool: 'bash', args: { command: 'rm x', description: 'd' } }), { tool: 'Bash', input: { command: 'rm x', description: 'd' } });
+  assert.deepEqual(shape({ permission: 'edit', patterns: ['a'], metadata: {} }, { tool: 'write', args: { filePath: '/p/a', content: 'x' } }), { tool: 'Write', input: { file_path: '/p/a', content: 'x', 'allows edit': 'a' } });
+  assert.deepEqual(shape({ permission: 'external_directory', patterns: ['/etc/*'], metadata: {} }, { tool: 'read', args: { filePath: '/etc/x' } }), { tool: 'read', input: { filePath: '/etc/x', 'allows external_directory': '/etc/*' } });
+  assert.deepEqual(shape({ permission: 'odd', patterns: ['p'], metadata: { a: 1 } }), { tool: 'odd', input: { a: 1, 'allows odd': 'p' } });
+  assert.equal(answers({ client: {}, data: '' }), null);
+  const d = tmp(),
+    o = createOffice({ token: 't' }),
+    port = await o.listen(0),
+    sent = [],
+    a = answers({ data: d, client: { _client: { post: async (x) => sent.push(x) } } }),
+    until = async (f) => {
+      for (let i = 0; i < 100 && !f(); i++) await new Promise((ok) => setTimeout(ok, 20));
+      assert.ok(f());
+    };
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 't' }));
+  try {
+    const asked = (id) => a.event({ type: 'permission.asked', properties: { id, sessionID: 's', permission: 'bash', patterns: ['ls'], metadata: { command: 'ls' } } });
+    asked('p1');
+    await until(() => o.control.view().asks.length === 1);
+    assert.equal(sent.length, 0);
+    o.control.answer({ id: o.control.view().asks[0].id, allow: true });
+    await until(() => sent.length === 1);
+    assert.deepEqual([sent[0].path.requestID, sent[0].body], ['p1', { reply: 'once' }]);
+    asked('p2');
+    await until(() => o.control.view().asks.length === 1);
+    o.control.answer({ id: o.control.view().asks[0].id, allow: false, note: 'no' });
+    await until(() => sent.length === 2);
+    assert.deepEqual(sent[1].body, { reply: 'reject', message: 'no' });
+    // answered in OpenCode itself: it goes from the page, and nothing is sent
+    asked('p3');
+    await until(() => o.control.view().asks.length === 1);
+    a.event({ type: 'permission.replied', properties: { requestID: 'p3', sessionID: 's' } });
+    await until(() => !o.control.view().asks.length);
+    a.event({ type: 'question.asked', properties: { id: 'q1', sessionID: 's', questions: [{ question: 'Which?', options: [{ label: 'A' }] }] } });
+    await until(() => o.control.view().asks.length === 1);
+    o.control.answer({ id: o.control.view().asks[0].id, allow: true, answers: { 'Which?': 'A' } });
+    await until(() => sent.length === 3);
+    assert.deepEqual(sent[2].body, { answers: [['A']] });
+    a.event({ type: 'session.idle', properties: { sessionID: 's' } });
+    await until(() => o.control.view().open.length === 1);
+    o.control.say({ session: 's', text: 'go on' });
+    await until(() => sent.length === 4);
+    assert.deepEqual([sent[3].path.id, sent[3].body.parts[0].text], ['s', 'go on']);
+  } finally {
+    a.end();
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+test('a new task: its words reach the tool unchanged, and a message is typed only when nothing is asked', async (t) => {
+  if (missing() || process.platform === 'win32') return t.skip('no terminal here');
+  const d = tmp(),
+    out = path.join(d, 'got'),
+    bin = C.TOOLS.qwen.bin,
+    o = createOffice({ token: 't', terminal: () => true }),
+    url = `http://127.0.0.1:${await o.listen(0)}/api/control/`,
+    call = async (p, body, key = o.control.key) => {
+      const r = await fetch(url + p, { method: 'POST', headers: { 'x-office-key': key, authorization: 'Bearer t', 'content-type': 'application/json' }, body: JSON.stringify({ session: 'q-session', ...body }) });
+      return [r.status, await r.json()];
+    },
+    typed = () => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''),
+    until = async (f, what) => {
+      for (let i = 0; i < 150; i++) {
+        if (f()) return;
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      assert.fail(`${what}: ${JSON.stringify(typed())}`);
+    },
+    ev = (type, x) => o.take([{ type, agent: 'q-session', project: 'shop', source: 'qwen', term: id, ...x }]);
+  let id = '';
+  try {
+    for (const p of ['talk', 'say', 'stop', 'changes', 'undo', 'back', 'commit']) assert.equal((await call(p, {}, 't'))[0], 401, p);
+    assert.equal((await call('constructor', {}))[0], 404);
+    // stands in for the tool: notes what it was started with and which keys it gets
+    fs.writeFileSync(path.join(d, 'tool'), `#!${process.execPath}\nconst fs=require('fs');fs.appendFileSync(${JSON.stringify(out)},JSON.stringify(process.argv.slice(2))+'\\n');process.stdin.setRawMode(true);process.stdin.on('data',d=>fs.appendFileSync(${JSON.stringify(out)},JSON.stringify(String(d))+'\\n'));`, { mode: 0o755 });
+    C.TOOLS.qwen.bin = path.join(d, 'tool');
+    const task = `Don't "do" $(touch ${d}/bad) \`x\` \\ !! ;\n--yolo & second line`;
+    assert.match(o.terminals.open({ cwd: d, task }).error, /can’t start like that/);
+    ({ id } = o.terminals.open({ tool: 'qwen', cwd: d, task: task + '\x1b\x03', again: true }));
+    await until(() => typed().includes('\n'), 'started');
+    assert.deepEqual(JSON.parse(typed().split('\n')[0]), ['--continue', `--prompt-interactive=${task}`]);
+    assert.ok(!fs.existsSync(path.join(d, 'bad')));
+    fs.writeFileSync(out, '');
+    ev('turn.start');
+    assert.equal((await call('say', { text: 'too early' }))[0], 409);
+    ev('input.needed', { text: 'Needs permission' });
+    assert.equal((await call('say', { text: 'not a yes' }))[0], 409);
+    assert.match((await call('stop'))[1].error, /Answer that first/);
+    ev('input.cleared');
+    ev('turn.end');
+    assert.match((await call('stop'))[1].error, /isn’t doing anything/);
+    assert.deepEqual(await call('say', { text: 'two\nlines\x1b[A' }), [200, {}]);
+    await until(() => /\\r"/.test(typed()), 'the message');
+    assert.equal(typed().split('\n').filter(Boolean).map((x) => JSON.parse(x)).join(''), '\x1b[200~two\nlines[A\x1b[201~\r');
+    // a question comes up between the words and Enter
+    fs.writeFileSync(out, '');
+    const say = call('say', { text: 'words' });
+    await until(() => typed().includes('words'), 'the words');
+    ev('input.needed', { text: 'Needs permission' });
+    assert.match((await say)[1].error, /wasn’t sent/);
+    await new Promise((ok) => setTimeout(ok, 200));
+    assert.doesNotMatch(typed(), /\\r/);
+    ev('input.cleared');
+    ev('turn.start');
+    assert.equal((await call('stop'))[0], 200);
+    await until(() => typed().includes('"\\u001b"'), 'Esc');
+    // another tool's session, a helper and another computer can't use this terminal
+    o.take([{ type: 'turn.end', agent: 'other-session', project: 'shop', source: 'codex', term: id }]);
+    assert.equal((await call('say', { session: 'other-session', text: 'x' }))[0], 409);
+    o.take([{ type: 'turn.end', agent: 'q', project: 'shop', source: 'qwen', term: id }], 'laptop');
+    assert.match((await call('changes', { session: 'laptop~q' }))[1].error, /another computer/);
+    assert.match((await call('changes'))[1].none, /isn’t under git/);
+    // nobody may undo or commit while someone works in the folder
+    assert.match((await call('undo', { files: [] }))[1].error, /is working in this folder/);
+  } finally {
+    C.TOOLS.qwen.bin = bin;
     await o.close();
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }

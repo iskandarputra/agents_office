@@ -36,6 +36,7 @@ const VALUE = [
   known = {
     app: ['--port', '--no-window'],
     start: ['--port'],
+    stop: ['--port'],
     connect: ['--dir', '--account', '--detail', '--no-usage', '--control'],
     disconnect: ['--dir'],
     status: [],
@@ -118,6 +119,14 @@ const joined = () =>
   fail(`This computer reports to the office on your other one, as "${config().joined}". Open http://127.0.0.1:${config().port} while the tunnel is up. To have an office here instead, run: node bin/office.mjs leave`);
 const mine = (port, o) => `http://127.0.0.1:${port}/#key=${o.control.key}`,
   SECRET = "The link works until the office closes. Whoever has it can let your agents run commands, so don't share it.";
+/** Asks the office on this port to close: 'closed', 'opened' when terminals run in it and it showed its window instead, or 'no'. */
+async function leave(port) {
+  const r = await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST', headers: { authorization: `Bearer ${config().token}` } }).catch(() => null);
+  if (!r?.ok) return 'no';
+  if ((await r.json().catch(() => ({}))).opened) return 'opened';
+  for (let i = 0; i < 40 && (await there(port)); i++) await new Promise((ok) => setTimeout(ok, 100));
+  return 'closed';
+}
 /** Starts the office if it isn't running and opens it in its own window. This is what the installed app does. */
 async function app() {
   joined();
@@ -132,11 +141,12 @@ async function app() {
   };
   if ((await there(port)) === 'office') {
     // the page's key is only in the running program, which gives it to nobody. So for a window that can do more than watch, start afresh
-    const r = await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` } }).catch(() => null);
-    if (!r?.ok) return show();
-    if ((await r.json().catch(() => ({}))).opened) return; // terminals are open there, so it stays and has opened the window
-    for (let i = 0; i < 40 && (await there(port)); i++) await new Promise((ok) => setTimeout(ok, 100));
+    const r = await leave(port);
+    if (r === 'no') return show();
+    if (r === 'opened') return; // terminals are open there, so it stays and has opened the window
   }
+  // on another port than last time: the one from before must not go on beside this one, with the same files
+  if (c.port && c.port !== port && (await there(c.port)) === 'office' && (await leave(c.port)) === 'opened') return;
   let o;
   const end = stopWith(() => o);
   o = await make(end);
@@ -176,7 +186,9 @@ try {
     } catch (e) {
       fail(
         e.code === 'EADDRINUSE'
-          ? `Port ${port} is already in use. The office may already be running at http://127.0.0.1:${port}. To use another port, add --port 4400.`
+          ? (await there(port)) === 'office'
+            ? `The office is already running at http://127.0.0.1:${port}. It goes on when its window is closed. To close it, run: node bin/office.mjs stop`
+            : `Another program uses port ${port}. To use another port, add --port 4400.`
           : e.message,
       );
     }
@@ -188,6 +200,17 @@ try {
     console.log(`The office is open at http://127.0.0.1:${port}\nLeave this window open. Press Ctrl+C to close the office.`);
     console.log(`\nTo set it up and answer your sessions on the page, open it with this link instead:\n  ${mine(port, o)}\n${SECRET}`);
     if (!linked().length) console.log('\nNothing is connected yet. Use that link, or run: node bin/office.mjs connect');
+  } else if (cmd === 'stop') {
+    const port = one('--port') ? Number(one('--port')) : config().port;
+    if ((await there(port)) !== 'office') console.log(`No office is running at http://127.0.0.1:${port}.`);
+    else
+      console.log(
+        {
+          closed: 'The office is closed. Your agents carry on as normal.',
+          opened: 'Something runs in its terminals, so it stays open and has shown its window. Close it there: Settings, Set up, Quit.',
+          no: 'That office was started in a terminal. Close it there with Ctrl+C.',
+        }[await leave(port)],
+      );
   } else if (cmd === 'connect') {
     config();
     const t = tool(),
@@ -196,8 +219,8 @@ try {
     const away = !!config().joined; // limits and answering stay with the office's own computer
     if (away && has('--control')) fail('Sessions on a joined computer can be watched, not answered. Leave out --control.');
     if (one('--account') && d.length > 1) fail('Use --account with one --dir at a time.');
-    if (has('--control') && t !== 'claude')
-      fail(`Answering from the page works with Claude Code only. Connect ${C.TOOLS[t].name} without --control to watch it.`);
+    if (has('--control') && !['claude', 'opencode'].includes(t))
+      fail(`Answering from the page works with Claude Code and OpenCode. Connect ${C.TOOLS[t].name} without --control to watch it.`);
     const steps = t === 'agy' ? await S.agyVersion() : undefined;
     for (const x of d) {
       const r = await S.connect(t, x, { account: one('--account'), detail: has('--detail'), usage: !has('--no-usage'), control: has('--control'), steps: canSeeSteps(steps) });
@@ -264,7 +287,7 @@ try {
         may = false;
       try {
         on = C.connected(x.dir, x.tool);
-        may = x.tool === 'claude' && C.controlled(x.dir, x.tool);
+        may = ['claude', 'opencode'].includes(x.tool) && C.controlled(x.dir, x.tool);
       } catch {
         /* unreadable */
       }
@@ -412,12 +435,13 @@ A change shows with the next thing a session does.`);
 All of this also works without the window:
 
   start [--port 4317]          Run the office and print its address
+  stop                         Close the office that runs in the background
   connect [TOOL]               Let the office see that tool's activity: claude, codex, opencode, gemini, copilot, qwen
                                or agy. Without a name it's Claude Code
           [--dir FOLDER]       A different settings folder. Repeat it for more than one account
           [--account NAME]     What to call this account in the office
           [--detail]           Also show your messages and task names
-          [--control]          Also answer and write to sessions on the page (Claude Code)
+          [--control]          Also answer and write to sessions on the page (Claude Code, OpenCode)
           [--no-usage]         Leave out plan limits and token counts
   disconnect [TOOL]            Remove the office from its settings. Without a name from all of them
   roles                        Choose a role for each project folder

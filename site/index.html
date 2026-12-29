@@ -699,6 +699,49 @@ body:not(.live) #rail .islive{display:none}
 @media(max-width:820px){#mach{right:8px}#mach .mm{min-width:0;padding:0 6px}#mach .mm .ubar{display:none}#machb{min-height:44px;align-items:center}.mon #cctv{top:70px}.roster #mach{z-index:4}}
 .playing #mach{display:none}
 
+/* one session: its conversation, and what changed */
+#taskb{margin:4px 14px 10px}
+#taskb[hidden]{display:none}
+#pdo{margin-top:12px}
+#chga{margin-left:auto}
+#talks{color:var(--soft);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#talkl{display:grid;gap:14px}
+#talkl h3{margin:0 0 3px;font-size:13px;font-weight:600;color:var(--soft)}
+#talkl article{min-width:0}
+#talkl article.you{padding:11px 14px;border-radius:14px;background:var(--well)}
+#talkl p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+#talkl article>:last-child{margin-bottom:0}
+#talkl .steps{font-size:13.5px;color:var(--soft)}
+#talkl summary{min-height:32px;line-height:32px;cursor:pointer}
+#talkl ul{margin:0;padding-left:20px;overflow-wrap:anywhere;line-height:1.5}
+:is(#talkl,.diff) pre{margin:0 0 8px;padding:10px 12px;border-radius:11px;background:var(--well);overflow:auto;max-height:420px;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace}
+:is(#talkf,#chgf){display:block}
+#chgf[hidden]{display:none}
+:is(#talkt,#chgm,#termask){width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:var(--well);color:inherit;font:inherit;font-size:14px;resize:vertical}
+:is(#talkf,#chgf) .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+#talkn{flex:1;min-width:180px;font-size:13px;color:var(--soft)}
+#talkgo:disabled{opacity:.45}
+#chgl{margin:12px 0;padding:0;list-style:none}
+#chgl[hidden]{display:none}
+#chgl li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;padding:0 14px}
+#chgl li+li{border-top:1px solid var(--line)}
+#chgl input{width:18px;height:18px;accent-color:var(--ink)}
+#chgl li>button{display:flex;align-items:center;gap:12px;min-height:48px;text-align:left}
+#chgl li>button>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#chgl b{font-weight:600}
+#chgl small{color:var(--soft);font-size:12.5px}
+#chgl span small{margin-left:8px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.diff{grid-column:1/-1;min-width:0;padding-bottom:10px;font-size:13.5px}
+.diff pre{margin:0;padding:8px 0}
+.diff pre span{display:block;width:max-content;min-width:100%;padding:0 12px}
+.diff .plus{background:light-dark(rgb(30 150 90/.14),rgb(60 200 130/.18))}
+.diff .minus{background:light-dark(rgb(205 60 50/.13),rgb(240 100 90/.18))}
+.diff .at{color:var(--soft)}
+#chgsaid{white-space:pre-wrap;overflow-wrap:anywhere}
+#termask{margin:2px 0 6px}
+#termagl{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:8px;font-size:14px;cursor:pointer}
+#termagl input{width:18px;height:18px;accent-color:var(--ink)}
 /* the terminal: at the bottom, so that the room stays in sight. Dark in every theme, as the programs in it expect */
 #term{position:fixed;left:324px;right:16px;bottom:96px;height:min(46%,520px);display:flex;flex-direction:column;background:var(--plain);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;z-index:8}
 #term.big{top:16px;height:auto;z-index:9}
@@ -743,7 +786,7 @@ body:not(.live) #rail .islive{display:none}
 #termsaid{margin:12px 0 0!important;font-weight:550}
 .terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - min(46%,520px) - 10px)}
 @media(max-width:480px){.live #dock #sndq,.live #dock #sndq+.cut{display:none}}
-body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!important}
+body:not(.live) :is(#termb,#taskb),.present :is(#termb,#term,#taskb,#pdo),.playing #term{display:none!important}
 @media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig{display:none}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
@@ -757,6 +800,7 @@ body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!im
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><button id="hook" class="btn main" type="button">Set up your AI tools</button><a href="?demo">See the demo</a></div>
+  <button id="taskb" class="btn main" type="button" hidden>New task</button>
   <div id="lists"><ul id="list" aria-label="Sessions"></ul>
   <div id="offs" hidden><h3><button id="offh" type="button" aria-expanded="true" aria-controls="offlist"></button><button id="offset" type="button">Settings</button></h3><ul id="offlist"></ul></div></div>
   <p id="more" hidden></p>
@@ -772,7 +816,7 @@ body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!im
   <button id="close" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
   <div id="pface" aria-hidden="true"></div><h2 id="pname"></h2><p id="prole"></p><div id="pstate"></div>
   <div id="ask" hidden><p id="askq"></p><div id="askb"><button type="button"></button><button type="button"></button></div><div id="askc" hidden></div></div>
-  <div id="pterm" class="acts" hidden><button type="button">Open its terminal</button></div>
+  <div id="pdo" class="acts" hidden><button id="ptalk" type="button">Conversation</button><button id="pchg" type="button">Changes</button><button id="pterm" type="button">Open its terminal</button><button id="pstop" type="button">Stop</button></div>
   <form id="say" hidden><textarea id="sayt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div class="row"><button id="saygo" class="btn main" type="submit">Send</button><span id="sayn" role="status"></span></div></form>
   <div id="offp" class="acts" hidden><button id="pwave" type="button">Wave</button><button id="pcheer" type="button">Cheer</button><button id="pdance" type="button">Dance</button><button id="ptt" type="button"></button></div>
   <div id="pnow"><h3 id="pth">Current task</h3><div id="ptask"></div><div id="pdoing"></div>
@@ -834,7 +878,9 @@ body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!im
         <div id="termc"></div>
         <div id="termd"></div>
       </section>
-      <section aria-labelledby="termth"><h2 id="termth">2. Start in <b id="termin"></b></h2><p id="termpath" class="soft"></p>
+      <section aria-labelledby="termth"><h2 id="termth">2. Say what to do in <b id="termin"></b>, and choose who</h2><p id="termpath" class="soft"></p>
+        <textarea id="termask" rows="3" maxlength="20000" aria-label="What should it do?" placeholder="What should it do? You can also leave this empty and write later"></textarea>
+        <label id="termagl"><input type="checkbox" id="termag">Go on with the last session in this folder</label>
         <div id="termt"></div><p id="termsaid" role="status"></p>
         <p class="soft">It goes on when you hide this or close the window, and ends when you quit the office.</p>
       </section>
@@ -849,6 +895,16 @@ body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!im
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
   <button id="about" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11.300v4.700M12 8v.1"/></svg>About</button>
 </nav>
+<dialog id="talkd" class="win" aria-labelledby="talkh">
+  <header class="wh"><h2 id="talkh"></h2><small id="talks" role="status"></small><button id="talkx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus><p id="talksaid" class="soft" role="status"></p><div id="talkl"></div></div>
+  <form id="talkf" class="wf"><textarea id="talkt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div class="row"><button id="talkgo" class="btn main" type="submit">Send</button><button id="talkask" class="btn" type="button" hidden>See its question</button><span id="talkn" role="status"></span></div></form>
+</dialog>
+<dialog id="chgd" class="win" aria-labelledby="chgh">
+  <header class="wh"><h2 id="chgh">Changes</h2><button id="chga" class="btn" type="button">Look again</button><button id="chgx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus><p id="chgp" class="soft"></p><ul id="chgl" class="box"></ul><p id="chgsaid" role="status"></p><button id="chgb" class="btn" type="button" hidden>Bring it back</button></div>
+  <form id="chgf" class="wf"><input id="chgm" type="text" maxlength="5000" autocomplete="off" aria-label="What this change does" placeholder="What this change does"><div class="row"><button id="chgc" class="btn main" type="submit">Commit</button><button id="chgu" class="btn" type="button">Undo</button></div></form>
+</dialog>
 <dialog id="usage" class="win" aria-labelledby="ut">
   <header class="wh"><h2 id="ut">Usage</h2><div id="uper" class="seg" role="group" aria-label="Period"></div><button id="usex" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
@@ -892,6 +948,10 @@ body:not(.live) #termb,.present :is(#termb,#term),.playing #term{display:none!im
     <label class="opt"><input type="checkbox" id="susage">Limits and token counts<small>How much of your plan is used</small></label>
     <label class="opt"><input type="checkbox" id="sdetail">Show my messages and task names<small>They stay on this computer, in the office's activity log</small></label>
     </div>
+  </div>
+  <div id="sopen" hidden>
+    <h3>OpenCode</h3>
+    <div class="box"><label class="opt"><input type="checkbox" id="soanswer">Answer from this page<small>Say yes or no and write to a session here. Without it the office only watches</small></label></div>
   </div>
   <h3>Terminal</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="sterm">Terminals in the office<small>Start Claude Code, another tool or a shell from here. Only this window can use them</small></label></div>

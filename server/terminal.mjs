@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFile } from 'node:child_process';
 import { TOOLS, connected, defaultDir } from './connect.mjs';
 import { linked } from './setup.mjs';
-export const LIMIT = { open: 12, keep: 400e3, write: 2e5 };
+export const LIMIT = { open: 12, keep: 400e3, write: 2e5, task: 20000 };
 const WIN = process.platform === 'win32',
   MAC = process.platform === 'darwin',
   require = createRequire(import.meta.url),
@@ -37,6 +37,11 @@ const shell = () => {
 };
 const usual = () => (/^(ba|z|fi|k|da|)sh$/.test(path.basename(shell())) ? shell() : fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh');
 const has = () => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, 'script')));
+// How each tool takes a first message and stays open, and how it goes on with the last session of a folder
+const ASK = { claude: (t) => ['--', t], codex: (t) => ['--', t], opencode: (t) => [`--prompt=${t}`], gemini: (t) => [`--prompt-interactive=${t}`], copilot: (t) => [`--interactive=${t}`], qwen: (t) => [`--prompt-interactive=${t}`] },
+  AGAIN = { claude: ['--continue'], codex: ['resume', '--last'], opencode: ['--continue'], gemini: ['--resume=latest'], qwen: ['--continue'] }; // Copilot's own can end up in another folder
+/** What you wrote, without the characters that a terminal takes as keys. */
+export const plain = (t) => String(t).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').trim();
 /** Why there can't be a terminal here, or ''. */
 export const missing = () =>
   WIN
@@ -130,18 +135,19 @@ export async function find(text, root = os.homedir()) {
   };
 }
 /** Starts a real terminal. Returns { write, size, kill }. */
-function start({ id, bin, cwd, cols, rows, data, exit }) {
-  const env = surroundings(id);
+function start({ id, bin, args = [], cwd, cols, rows, data, exit }) {
+  const env = surroundings(id),
+    line = bin && [bin, ...args.map(sh)].join(' ');
   if (pty()) {
     const p = WIN
-      ? pty().spawn(bin ? env.ComSpec || 'cmd.exe' : 'powershell.exe', bin ? ['/c', bin] : ['-NoLogo'], { name: 'xterm-256color', cols, rows, cwd, env })
-      : pty().spawn(bin ? usual() : shell(), bin ? ['-lic', `exec ${bin}`] : ['-l'], { name: 'xterm-256color', cols, rows, cwd, env });
+      ? pty().spawn(bin ? env.ComSpec || 'cmd.exe' : 'powershell.exe', bin ? ['/c', bin, ...args] : ['-NoLogo'], { name: 'xterm-256color', cols, rows, cwd, env })
+      : pty().spawn(bin ? usual() : shell(), bin ? ['-lic', `exec ${line}`] : ['-l'], { name: 'xterm-256color', cols, rows, cwd, env });
     p.onData((d) => data(Buffer.from(d, 'utf8')));
     p.onExit((e) => exit(e.exitCode));
     return { write: (d) => p.write(d), size: (c, r) => p.resize(c, r), kill: () => p.kill(), hold: (on) => (on ? p.pause() : p.resume()) };
   }
   // the first thing it says is which terminal it got and which process runs in it, needed for its size and for closing it
-  const run = bin ? `${sh(usual())} -lic ${sh(`exec ${bin}`)}` : `${sh(shell())} -l`,
+  const run = bin ? `${sh(usual())} -lic ${sh(`exec ${line}`)}` : `${sh(shell())} -l`,
     inner = `printf '\\033]777;%s;%s\\007' "$(tty)" "$$"; stty rows ${rows} cols ${cols}; exec ${run}`,
     // Node's pipes are sockets, and "script" on macOS stops at once when it reads from one. cat in between makes it a real pipe.
     // When script is over, the whole group goes, or cat would wait for one more key
@@ -234,7 +240,8 @@ export class Terminals {
   get running() {
     return [...this.all.values()].filter((t) => !t.over).length;
   }
-  open({ tool = '', cwd, cols, rows } = {}) {
+  /** task: what the tool should do first. again: go on with the last session in this folder. */
+  open({ tool = '', cwd, cols, rows, task = '', again = false } = {}) {
     if (!this.on()) return { error: 'Terminals are switched off in Settings, Set up.' };
     const no = missing();
     if (no) return { error: no };
@@ -242,12 +249,18 @@ export class Terminals {
     if (this.all.size >= LIMIT.open) return { error: `There are already ${LIMIT.open} terminals. Close one first.` };
     const dir = home(cwd);
     if (!isDir(dir)) return { error: `There’s no folder at ${dir}.` };
-    const id = crypto.randomBytes(6).toString('hex'),
-      t = { id, tool, name: tool ? TOOLS[tool].name : 'Terminal', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
+    const first = typeof task === 'string' ? plain(task) : '';
+    if (first.length > LIMIT.task) return { error: 'That is too long.' };
+    if ((first && !ASK[tool]) || (again && !AGAIN[tool])) return { error: `${tool ? TOOLS[tool].name : 'A plain terminal'} can’t start like that. Start it without, and write in the terminal.` };
+    // "cmd" on Windows would take parts of a text as commands. There it's typed when the tool is ready, see ready()
+    const args = [...(again ? AGAIN[tool] : []), ...(first && !WIN ? ASK[tool](first) : [])],
+      id = crypto.randomBytes(6).toString('hex'),
+      t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
     try {
       t.p = start({
         id,
         bin: tool && TOOLS[tool].bin,
+        args,
         cwd: dir,
         cols: num(cols, 100, 20, 500),
         rows: num(rows, 30, 5, 200),
@@ -305,6 +318,42 @@ export class Terminals {
       clearInterval(beat);
       this.pages.delete(p);
     });
+  }
+  /** The terminal that a session runs in, if it was started here as that tool. A shell isn't enough: what's typed could end up as a command. */
+  of(a, tool) {
+    const t = a?.term && !a.parent && !a.computer && this.all.get(a.term);
+    return t && !t.over && t.tool && t.tool === tool ? t : null;
+  }
+  /** Types a message for a session and sends it. free(): its turn is over and it asks nothing. Looked at twice, because Enter would answer a question. */
+  type(t, text, free) {
+    const s = plain(text);
+    if (!s) return Promise.resolve('Write something first.');
+    if (s.length > LIMIT.task) return Promise.resolve('That is too long.');
+    if (t.typing || !free()) return Promise.resolve('It can’t take a message right now. Try again when it has finished its turn.');
+    t.typing = true;
+    t.p.write(`\x1b[200~${s}\x1b[201~`);
+    return new Promise((ok) =>
+      setTimeout(() => {
+        t.typing = false;
+        if (t.over) return ok('That session has ended.');
+        if (!free()) return ok('It started something just then. Your message is in its terminal and wasn’t sent.');
+        t.p.write('\r');
+        ok(null);
+      }, 300),
+    );
+  }
+  /** On Windows: the first message, once the tool says that it's there. */
+  ready(a, tool, free) {
+    const t = this.of(a, tool);
+    if (!t?.first) return;
+    const s = t.first;
+    t.first = '';
+    setTimeout(() => !t.over && this.type(t, s, free), 1500).unref();
+  }
+  /** Stops what it's doing, like the Esc key does. OpenCode wants it twice. */
+  stop(t) {
+    t.p.write('\x1b');
+    if (t.tool === 'opencode') setTimeout(() => !t.over && t.p.write('\x1b'), 250).unref();
   }
   /** Returns { error } or something for the page. */
   do(what, j) {

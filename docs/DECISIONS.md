@@ -93,6 +93,9 @@ What was chosen, why, and what would be a reason to change it.
 | One Settings window | Set up, Picture, Yours and About were four places, and nobody knows which one has the switch |
 | Windows aren't see-through | Text over a moving room is tiring to read, and blurring it costs drawing time |
 | Terminals through `script`, and node-pty only in the Windows app | Running the office needs no `npm install`. Linux and macOS have a program that makes a terminal; Windows has none |
+| Conversations are read from the tools' own files | They're complete, need no hook to send your words anywhere, and are there for sessions that began before the office did. The formats can change; then the window says there's nothing to read |
+| Undo puts changes into git's stash | An undo that deletes is one wrong click away from lost work |
+| Codex, Gemini CLI, Copilot CLI and Qwen Code are answered in their terminal | Their questions can't be answered from outside while they show too. Pressing keys for you would mean guessing which answer is marked |
 | Terminals only with the page's key | A terminal can do everything you can. Agents can read the token's file, so the token mustn't open one |
 | A terminal goes on when the window closes | Losing a long session to a closed window would be worse than one that goes on |
 | OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |

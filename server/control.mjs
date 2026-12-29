@@ -9,6 +9,7 @@ const same = (a, b) => {
   return crypto.timingSafeEqual(x, y);
 };
 export const LIMIT = { ask: 1e6, say: 20000, asks: 200, waits: 200 };
+export const NOT_NOW = 'This session can’t take a message right now. Try again when it has finished its turn.';
 export class Control {
   /** cleared(agent): a question is gone. told(session): a message was handed to it. changed(): what the page shows is different. */
   constructor({ cleared = () => {}, told = () => {}, changed = () => {} } = {}) {
@@ -96,7 +97,7 @@ export class Control {
     const w = this.waits.get(session);
     if (typeof text !== 'string' || !text.trim()) return 'Write something first.';
     if (text.length > LIMIT.say) return 'That is too long.';
-    if (!w) return 'This session can’t take a message right now. Try again when it has finished its turn.';
+    if (!w) return NOT_NOW;
     this.waits.delete(session);
     w(text.trim());
     this.told(session);

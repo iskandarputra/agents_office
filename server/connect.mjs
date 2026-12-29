@@ -138,7 +138,7 @@ function ownFile(o) {
     );
     return JSON.stringify({ version: 1, hooks }, null, 2) + '\n';
   }
-  const x = { data: o.data, account: o.account, detail: o.detail || undefined };
+  const x = { data: o.data, account: o.account, detail: o.detail || undefined, control: o.control || undefined };
   return `// Agent office: shows your OpenCode sessions in the office on this computer. To remove it, disconnect OpenCode in the office's
 // settings, or delete this file.
 export const AgentOffice = async (input) => {
@@ -298,7 +298,9 @@ export const connected = (dir, t) => {
 };
 /** Whether this settings file lets you answer from the page. */
 export const controlled = (dir, t) =>
-  !TOOLS[t || 'claude'].own &&
+  t === 'opencode'
+    ? chosen(dir, t).control
+    : !TOOLS[t || 'claude'].own &&
   Object.values(read(file(dir, t)).hooks || {})
     .flat()
     .some((g) => g?.hooks?.some?.((h) => typeof h?.command === 'string' && h.command.includes('office-answer.mjs')));
@@ -307,7 +309,7 @@ export function chosen(dir, t = 'claude') {
   if (t === 'opencode') {
     const m = /\.plugin\(input, (\{.*\})\);/.exec(ownText(dir, t)),
       o = m ? JSON.parse(m[1]) : {};
-    return { detail: !!o.detail, account: o.account, control: false, usage: undefined };
+    return { detail: !!o.detail, account: o.account, control: !!o.control, usage: undefined };
   }
   const s = read(file(dir, t)),
     c = (JSON.stringify(TOOLS[t].group ? s[TOOLS[t].group] || '' : s.hooks || '').match(/office-hook\.mjs.*?(?=[,}])/) || [''])[0],

@@ -6,10 +6,20 @@ import { OpenCode } from '../server/sources/opencode.mjs';
 import { dataDir } from '../server/paths.mjs';
 import { projectOf } from '../server/project.mjs';
 import { folders, roleOf, NONE } from '../server/roles.mjs';
-export async function plugin(input, { data = dataDir(), account, detail = false } = {}) {
+import { answers } from './opencode-answer.mjs';
+export async function plugin(input, { data = dataDir(), account, detail = false, control = false } = {}) {
   const dir = input?.directory || process.cwd(),
     say = new OpenCode({ account, detail, project: projectOf('', dir) }),
     term = /^[0-9a-f]{12}$/.test(process.env.AGENT_OFFICE_TERMINAL || '') ? process.env.AGENT_OFFICE_TERMINAL : undefined;
+  // "opencode run" has nobody in front of it and expects an answer at once
+  const page = control && !process.argv.slice(1, 4).includes('run') ? answers({ client: input?.client, data }) : null,
+    quietly = (f) => {
+      try {
+        if (page) f();
+      } catch {
+        // OpenCode goes on without the page
+      }
+    };
   let list = [],
     timer = null,
     last = Promise.resolve();
@@ -47,12 +57,25 @@ export async function plugin(input, { data = dataDir(), account, detail = false 
     }
   };
   return {
-    event: async ({ event }) => send(() => say.event(event)),
-    'chat.message': async (i, o) => send(() => say.message(i, detail ? o?.parts?.find((p) => p.type === 'text')?.text : '')),
-    'tool.execute.before': async (i, o) => send(() => say.before(i, o?.args)),
-    'tool.execute.after': async (i) => send(() => say.after(i)),
+    event: async ({ event }) => {
+      send(() => say.event(event));
+      quietly(() => page.event(event, say.all.get(event?.properties?.sessionID)?.parent));
+    },
+    'chat.message': async (i, o) => {
+      quietly(() => page.busy(i.sessionID));
+      send(() => say.message(i, detail ? o?.parts?.find((p) => p.type === 'text')?.text : ''));
+    },
+    'tool.execute.before': async (i, o) => {
+      quietly(() => page.step(i, o?.args));
+      send(() => say.before(i, o?.args));
+    },
+    'tool.execute.after': async (i) => {
+      quietly(() => page.after(i));
+      send(() => say.after(i));
+    },
     'experimental.session.compacting': async (i) => send(() => [say.make(i.sessionID, 'notes.tidy')]),
     dispose: async () => {
+      quietly(() => page.end());
       send(() => say.end());
       clearTimeout(timer);
       await last.then(post);

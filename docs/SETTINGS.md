@@ -6,7 +6,8 @@
 |---|---|
 | none, or `app` | Opens the office in its own window, and starts it first if needed. `--port 4400`, `--no-window` (prints a link instead) |
 | `start` | `--port 4400` (remembered). Runs the office and opens nothing |
-| `connect [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code only) |
+| `stop` | `--port 4400`, if it isn't the usual one. Closes the office that went on after its window was closed |
+| `connect [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | `--dir FOLDER` (repeat it for more accounts), `--account NAME`, `--detail`, `--no-usage`, `--control` (Claude Code and OpenCode) |
 | `disconnect [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | `--dir FOLDER`. Without options it disconnects everything |
 | `phone [new\|ADDRESS\|test\|off]` | `--quiet 22-7`. A message to your phone, see below |
 | `github OWNER/NAME ...` | Repositories whose pull requests show. `github off` stops it |
