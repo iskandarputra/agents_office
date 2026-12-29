@@ -32,6 +32,9 @@ export class Session {
     this.page = page;
     $('ptalk').onclick = () => this.talk();
     $('pchg').onclick = () => this.changes();
+    const go = this.ask.bind(this);
+    // the same window for a session and for a task of the board
+    this.folderAsk = (what, body, id, where) => go(what, { ...body, ...(this.task && { task: this.task.id }) }, id, where);
     $('pstop').onclick = async () => (await this.ask('stop', {}, this.d?.id)) && page.say('Told it to stop.');
     $('talkx').onclick = () => $('talkd').close();
     $('chgx').onclick = () => $('chgd').close();
@@ -168,9 +171,11 @@ export class Session {
     if ($('talkd').open) this.state();
   }
   // what changed in its folder
-  changes() {
-    if (!this.d) return;
-    this.folder = this.d.id;
+  /** task: one from the board, instead of the chosen session. */
+  changes(task) {
+    if (!task && !this.d) return;
+    this.task = task || null;
+    this.folder = task ? task.id : this.d.id;
     this.undone = null;
     $('chgm').value = '';
     $('chgp').textContent = 'One moment.';
@@ -183,7 +188,7 @@ export class Session {
   async look() {
     const id = this.folder,
       off = new Set((this.files || []).filter((f) => !f.on).map((f) => f.path)),
-      r = await this.ask('changes', {}, id, $('chgp'));
+      r = await this.folderAsk('changes', {}, id, $('chgp'));
     if (this.folder !== id) return;
     this.sure = false;
     this.files = (r?.files || []).map((f) => ({ ...f, on: f.state !== 'conflict' && !off.has(f.path) }));
@@ -221,7 +226,7 @@ export class Session {
       name.setAttribute('aria-expanded', !view.hidden);
       if (view.hidden) return;
       view.textContent = 'One moment.';
-      const r = await this.ask('changes', { file: f.path }, this.folder, view);
+      const r = await this.folderAsk('changes', { file: f.path }, this.folder, view);
       if (!r) return;
       if (r.mark !== f.mark) return (view.textContent = 'This file has just changed. Look again.');
       view.replaceChildren(r.note ? el('p', 'soft', r.note) : el('pre', '', ...r.text.split('\n').map((l) => el('span', kind(l), l + '\n'))));
@@ -241,7 +246,7 @@ export class Session {
   async do(what, body, done) {
     for (const x of ['chgc', 'chgu', 'chgb']) $(x).disabled = true;
     $('chgsaid').textContent = 'One moment.';
-    const r = await this.ask(what, body, this.folder, $('chgsaid'));
+    const r = await this.folderAsk(what, body, this.folder, $('chgsaid'));
     $('chgb').disabled = false;
     if (r) {
       done(r);

@@ -700,8 +700,44 @@ body:not(.live) #rail .islive{display:none}
 .playing #mach{display:none}
 
 /* one session: its conversation, and what changed */
-#taskb{margin:4px 14px 10px}
-#taskb[hidden]{display:none}
+#tasks{display:flex;gap:8px;margin:4px 14px 10px}
+#tasks:not(:has(:not([hidden]):not(span))){display:none}
+#tasks button{flex:1}
+#tasks [hidden]{display:none}
+#boardc{color:var(--soft)}
+#boardl{display:grid;gap:18px}
+#boardl h3{margin:0 0 6px;font-size:14px;font-weight:600}
+#boardl ul{margin:0;padding:0;list-style:none}
+#boardl li{display:grid;gap:4px;padding:12px 14px}
+#boardl li+li{border-top:1px solid var(--line)}
+.thead{display:flex;align-items:start;gap:12px}
+.thead details{flex:1;min-width:0;overflow-wrap:anywhere}
+.thead summary{cursor:pointer;font-weight:600;line-height:1.4}
+.thead p{margin:8px 0 0;white-space:pre-wrap;font-size:14px}
+.tstate{flex:none;font-size:13px;color:var(--soft)}
+.need .tstate{padding:2px 9px;border-radius:9px;background:var(--need,#ffb04d);color:#3a2100;font-weight:600}
+#boardl small{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+#boardl .tnote{color:var(--ink)}
+.tacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tacts .btn{min-height:38px;padding:6px 13px}
+#boards{margin:14px 0 0;overflow-wrap:anywhere}
+#boards:empty{display:none}
+#nightf[hidden],#nightset[hidden]{display:none}
+#nightset{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+#nightf :is(select,input),#termmore select{min-height:40px;padding:4px 10px;border:0;border-radius:11px;background:var(--well);color:inherit;font:inherit;font-size:14px}
+#nightp{width:68px}
+#nightn:empty{display:none}
+#termask{flex:none}
+@media(min-width:821px){#term:not(.big):has(#termmore[open]):has(#termn:not([hidden])){height:min(660px,calc(100% - 112px))!important}}
+#termmore{margin:0 0 10px;font-size:14px}
+#termmore summary{min-height:32px;line-height:32px;cursor:pointer;font-weight:550}
+#termmore label{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px}
+#termmore label small{display:block;color:var(--soft);font-size:12.5px}
+#termmore input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--ink)}
+#termmore select{margin-left:auto}
+@media(min-width:821px){#termmore[open]~#termt{position:sticky;bottom:-1px;margin:0;padding:10px 0 2px;background:var(--plain);grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#termmore[open]~#termt button{min-height:44px;align-content:center;padding:8px 12px}#termmore[open]~#termt small{display:none}}
+#termthent{width:100%;margin:4px 0 6px;padding:10px 12px;border:0;border-radius:12px;background:var(--well);color:inherit;font:inherit;font-size:14px;resize:vertical}
+#termthent[hidden]{display:none}
 #pdo{margin-top:12px}
 #chga{margin-left:auto}
 #talks{color:var(--soft);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -786,7 +822,7 @@ body:not(.live) #rail .islive{display:none}
 #termsaid{margin:12px 0 0!important;font-weight:550}
 .terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - min(46%,520px) - 10px)}
 @media(max-width:480px){.live #dock #sndq,.live #dock #sndq+.cut{display:none}}
-body:not(.live) :is(#termb,#taskb),.present :is(#termb,#term,#taskb,#pdo),.playing #term{display:none!important}
+body:not(.live) :is(#termb,#tasks),.present :is(#termb,#term,#tasks,#pdo),.playing #term{display:none!important}
 @media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig{display:none}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
@@ -800,7 +836,7 @@ body:not(.live) :is(#termb,#taskb),.present :is(#termb,#term,#taskb,#pdo),.playi
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><button id="hook" class="btn main" type="button">Set up your AI tools</button><a href="?demo">See the demo</a></div>
-  <button id="taskb" class="btn main" type="button" hidden>New task</button>
+  <div id="tasks"><button id="taskb" class="btn main" type="button" hidden>New task</button><button id="boardb" class="btn" type="button" hidden>Tasks <span id="boardc"></span></button></div>
   <div id="lists"><ul id="list" aria-label="Sessions"></ul>
   <div id="offs" hidden><h3><button id="offh" type="button" aria-expanded="true" aria-controls="offlist"></button><button id="offset" type="button">Settings</button></h3><ul id="offlist"></ul></div></div>
   <p id="more" hidden></p>
@@ -881,6 +917,13 @@ body:not(.live) :is(#termb,#taskb),.present :is(#termb,#term,#taskb,#pdo),.playi
       <section aria-labelledby="termth"><h2 id="termth">2. Say what to do in <b id="termin"></b>, and choose who</h2><p id="termpath" class="soft"></p>
         <textarea id="termask" rows="3" maxlength="20000" aria-label="What should it do?" placeholder="What should it do? You can also leave this empty and write later"></textarea>
         <label id="termagl"><input type="checkbox" id="termag">Go on with the last session in this folder</label>
+        <details id="termmore"><summary>More ways to start it</summary>
+          <label><input type="checkbox" id="termlater"><span>Put it on the board for later<small>Start it there yourself, or let several run one after another</small></span></label>
+          <label><input type="checkbox" id="termcopy"><span>In a copy of its own<small>Its changes stay apart until you bring them in. It begins at the last commit, without files that git ignores</small></span></label>
+          <label>Give the same task to a second one<select id="termalso"></select></label>
+          <label>When it’s done, hand over to<select id="termthen"></select></label>
+          <textarea id="termthent" rows="2" maxlength="20000" aria-label="What the next one should do" hidden>Look over the changes in this folder that aren’t committed yet. Run the tests, and fix what is wrong.</textarea>
+        </details>
         <div id="termt"></div><p id="termsaid" role="status"></p>
         <p class="soft">It goes on when you hide this or close the window, and ends when you quit the office.</p>
       </section>
@@ -904,6 +947,11 @@ body:not(.live) :is(#termb,#taskb),.present :is(#termb,#term,#taskb,#pdo),.playi
   <header class="wh"><h2 id="chgh">Changes</h2><button id="chga" class="btn" type="button">Look again</button><button id="chgx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus><p id="chgp" class="soft"></p><ul id="chgl" class="box"></ul><p id="chgsaid" role="status"></p><button id="chgb" class="btn" type="button" hidden>Bring it back</button></div>
   <form id="chgf" class="wf"><input id="chgm" type="text" maxlength="5000" autocomplete="off" aria-label="What this change does" placeholder="What this change does"><div class="row"><button id="chgc" class="btn main" type="submit">Commit</button><button id="chgu" class="btn" type="button">Undo</button></div></form>
+</dialog>
+<dialog id="boardd" class="win" aria-labelledby="boardh">
+  <header class="wh"><h2 id="boardh">Tasks</h2><button id="boardn" class="btn" type="button">New task</button><button id="boardx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus><div id="boardl"></div><p id="boards" role="status"></p></div>
+  <form id="nightf" class="wf" hidden><div id="nightset"><select id="nightw" aria-label="When to start"><option value="now">Now</option><option value="at">Tonight at</option></select><input id="nighta" type="time" value="23:00" aria-label="Start at" hidden><label>until <input id="nightu" type="time" value="07:00"></label><label>and not above <input id="nightp" type="number" min="10" max="100" step="5" value="80"> % of a plan’s limit</label></div><span id="nightn" role="status"></span><button id="nightgo" class="btn main" type="submit">Start them one after another</button></form>
 </dialog>
 <dialog id="usage" class="win" aria-labelledby="ut">
   <header class="wh"><h2 id="ut">Usage</h2><div id="uper" class="seg" role="group" aria-label="Period"></div><button id="usex" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>

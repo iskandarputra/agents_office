@@ -12,6 +12,7 @@ import { Machine } from './machine.mjs';
 import { Control, LIMIT, NOT_NOW } from './control.mjs';
 import { talk, TOOL } from './talk.mjs';
 import * as changes from './changes.mjs';
+import { Tasks } from './tasks.mjs';
 import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
@@ -56,6 +57,7 @@ export function createOffice({
   litellm = null,
   costsFile = null,
   budgetFile = null,
+  tasksFile = null,
   computers = () => [], // others that may report here: { name, token }
   phone = () => null,
   github = {},
@@ -119,7 +121,7 @@ export function createOffice({
     state.tick();
   }
   const msg = () =>
-    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, control: control.rev, agents: state.snapshot() })}\n\n`;
+    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, control: control.rev, tasks: tasks.rev, agents: state.snapshot() })}\n\n`;
   const push = () => {
     if (timer) return;
     timer = setTimeout(() => {
@@ -304,10 +306,40 @@ export function createOffice({
   const BUSY = 'Someone is working in this folder. Wait until they’re done, so that nothing gets mixed up.';
   /** The folder a session was started in. It's looked up here when it's needed, and not sent with the events. */
   const folderOf = (a) => terminals.of(a, TOOL[a.source])?.cwd || talk(a.source, a.id)?.folder || '';
-  const near = (a, b) => !!a && !!b && [[a, b], [b, a]].some(([x, y]) => !path.relative(x, y).startsWith('..') && !path.isAbsolute(path.relative(x, y))),
+  // a copy lies inside the project and is still a place of its own
+  const which = (p) => /[\\/]\.agent-office[\\/]([^\\/]+)/.exec(p)?.[1] || '',
+    near = (a, b) => !!a && !!b && which(a) === which(b) && [[a, b], [b, a]].some(([x, y]) => !path.relative(x, y).startsWith('..') && !path.isAbsolute(path.relative(x, y))),
     busyAt = (dir) =>
     state.snapshot().some((a) => !a.parent && !a.computer && ['work', 'think', 'need'].includes(a.state) && near(folderOf(a), dir));
+  const tasks = new Tasks({
+    file: tasksFile,
+    terminals,
+    agents: () => [...state.agents.values()],
+    busy: (dir) => busyAt(dir),
+    // what a plan's limit or your budget says. A limit that nobody has told us can't hold anything back
+    hold(tool, percent) {
+      const now = Date.now();
+      for (const l of usage.limitsBy.values())
+        for (const w of Object.values(l.windows)) if (TOOL[l.source] === tool && w.used >= percent && (w.resets || 0) * 1000 > now) return `Waiting: ${Math.round(w.used)}% of a plan’s limit is used.`;
+      return costs.notices().some((n) => n.kind === 'budget' && n.level >= 100) ? 'Waiting: your budget is used up.' : '';
+    },
+    changed: () => push(),
+  });
+  const board = async (what, j) => {
+    if (what === '') return tasks.view();
+    if (what === 'add') return terminal() ? tasks.add(j) : { error: 'Terminals are switched off in Settings, Set up.' };
+    if (what === 'start') return tasks.start(j.id);
+    if (what === 'remove') return tasks.remove(j.id);
+    if (what === 'bring') return tasks.bring(j.id);
+    if (what === 'night') return tasks.night(j.off ? null : j);
+    return null;
+  };
   const withSession = async (what, j) => {
+    if (j.task) {
+      const t = tasks.all.get(j.task);
+      if (!t || !['changes', 'undo', 'back', 'commit'].includes(what)) return 'This task isn’t on the board any more.';
+      return (await WITH[what](null, j, tasks.dir(t))) || {};
+    }
     const a = state.agents.get(j.session);
     if (!a || a.parent) return 'This session has ended.';
     if (a.computer) return 'This session runs on another computer.';
@@ -354,12 +386,14 @@ export function createOffice({
 
   /** Terminals: only for the page with the key, reading too. */
   const term = (q, r, url) => {
-    const what = url.pathname.slice('/api/terminal'.length).slice(1);
+    const what = url.pathname.replace(/^\/api\/(terminal|tasks)\/?/, '');
     if (!control.ok(q.headers['x-office-key'])) {
       q.resume();
       return send(r, 401, { error: OPEN });
     }
+    const onBoard = url.pathname.startsWith('/api/tasks');
     if (q.method === 'GET') {
+      if (onBoard) return what === '' ? void board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
       if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
       if (what === 'folders') return url.searchParams.has('find') ? void find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
@@ -384,7 +418,13 @@ export function createOffice({
       } catch {
         return send(r, 400, { error: 'Not JSON' });
       }
-      const got = terminals.do(what, j && typeof j === 'object' ? j : {});
+      j = j && typeof j === 'object' ? j : {};
+      if (onBoard)
+        return void board(what || '-', j).then(
+          (x) => send(r, !x ? 404 : x.error && !x.ids ? 409 : 200, x || { error: 'Not found' }),
+          () => send(r, 500, { error: 'That didn’t work.' }),
+        );
+      const got = terminals.do(what, j);
       send(r, !got ? 404 : got.error ? 409 : 200, got || { error: 'Not found' });
     });
   };
@@ -510,7 +550,7 @@ export function createOffice({
     }
     if ((url.pathname === '/api/open' || url.pathname.startsWith('/api/setup/')) && q.method === 'POST') return ours(q, r, url.pathname.slice(5));
     if (url.pathname.startsWith('/api/costs/') && q.method === 'POST') return ours(q, r, url.pathname.slice(11));
-    if (url.pathname === '/api/terminal' || url.pathname.startsWith('/api/terminal/')) return term(q, r, url);
+    if (url.pathname === '/api/terminal' || url.pathname.startsWith('/api/terminal/') || url.pathname === '/api/tasks' || url.pathname.startsWith('/api/tasks/')) return term(q, r, url);
     if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
     if (url.pathname === '/api/state')
@@ -538,7 +578,7 @@ export function createOffice({
       const now = Date.now(),
         n = Number(url.searchParams.get('since')),
         since = Math.min(now, Math.max(now - 7 * 24 * 3600e3, n > 0 ? n : now - 24 * 3600e3));
-      return send(r, 200, brief({ work, agents: state.snapshot(), costs, github: pulls, since, now }));
+      return send(r, 200, brief({ work, agents: state.snapshot(), costs, github: pulls, tasks, since, now }));
     }
     if (url.pathname === '/api/replay')
       return send(r, 200, { now: Date.now(), hours: keepHours, frames: log ? frames(readEvents(log, Date.now() - keepHours * 3600e3), { rules }) : [] });
@@ -587,6 +627,8 @@ export function createOffice({
     pocket.look(state.snapshot());
   }, 15e3);
   tick.unref();
+  const steady = setInterval(() => tasks.look().catch(() => {}), 2000);
+  steady.unref();
   let look = null; // for costs: once a minute it sees whether it's time to ask
   return {
     server,
@@ -595,6 +637,7 @@ export function createOffice({
     work,
     control,
     terminals,
+    tasks,
     costs,
     pulls,
     phone: pocket,
@@ -617,6 +660,7 @@ export function createOffice({
     close: () =>
       new Promise((a) => {
         clearInterval(tick);
+        clearInterval(steady);
         clearInterval(look);
         clearTimeout(timer);
         work.end();

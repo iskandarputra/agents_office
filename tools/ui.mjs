@@ -1438,8 +1438,83 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
       office.terminals.tools = was;
     }
   });
+  await check('terminal: the board: put there, started in a copy, handed over, brought in and removed', async () => {
+    const was = office.terminals.tools,
+      bins = [TOOLS.qwen.bin, TOOLS.codex.bin],
+      cwd = path.join(dir, 'shop-api'),
+      git = (...a) => String(execFileSync('git', a, { cwd }));
+    TOOLS.qwen.bin = TOOLS.codex.bin = path.join(dir, 'tool');
+    office.terminals.tools = () => ['qwen', 'codex'].map((id) => ({ id, name: TOOLS[id].name, connected: true }));
+    const turn = (id, source, term, end) => office.take([{ type: end ? 'turn.end' : 'turn.start', agent: id, project: 'shop-api', source, term }]),
+      card = () => text(p, '#boardl');
+    try {
+      git('stash', '-q', '-u');
+      office.tasks.all.clear(); // the one from before
+      await p.click('#termx');
+      await p.click('#taskb');
+      await p.waitForFunction(() => document.querySelectorAll('#termt button').length === 3);
+      await p.fill('#termask', 'Write a <i>readme</i>\nand keep it short');
+      await p.click('#termmore summary');
+      await p.check('#termlater');
+      await p.check('#termcopy');
+      await p.selectOption('#termthen', 'codex');
+      await p.waitForSelector('#termthent:not([hidden])');
+      await shot(p, 'task-more');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForTimeout(300);
+      await shot(p, 'task-more-phone');
+      await p.setViewportSize({ width: 1280, height: 720 });
+      await p.click('#termt button:first-child');
+      await p.waitForSelector('#boardl li');
+      assert.match(await card(), /To do.*Write a <i>readme<\/i>/s);
+      assert.match(await card(), /Qwen Code in shop-api · in a copy of its own · then Codex/);
+      assert.equal(office.tasks.all.size, 1);
+      const t = [...office.tasks.all.values()][0];
+      assert.equal(t.state, 'todo');
+      assert.match(await text(p, '#boardb'), /Tasks 1/);
+      await p.waitForTimeout(350);
+      await shot(p, 'board');
+      await p.click('#boardl .tacts button:first-child');
+      await p.waitForFunction(() => /Working/.test(document.getElementById('boardl').textContent));
+      fs.writeFileSync(path.join(t.made.work, 'README.md'), 'short\n');
+      turn('board-1', 'qwen', t.term);
+      turn('board-1', 'qwen', t.term, true);
+      await office.tasks.look(Date.now() + 9000);
+      assert.equal(t.step, 1);
+      turn('board-2', 'codex', t.term);
+      turn('board-2', 'codex', t.term, true);
+      await office.tasks.look(Date.now() + 9000);
+      await p.waitForFunction(() => /Finished.*Done.*1 file not committed/s.test(document.getElementById('boardl').textContent));
+      await shot(p, 'board-done');
+      await p.click('#boardl button:has-text("Changes")');
+      await p.waitForSelector('#chgl li');
+      assert.match(await text(p, '#chgp'), /branch office\/write-a-i-readme/);
+      await p.fill('#chgm', 'Readme');
+      await p.click('#chgc');
+      await p.waitForFunction(() => /Committed as/.test(document.getElementById('chgsaid').textContent));
+      await p.click('#chgx');
+      await p.click('#boardb');
+      await p.click('#boardl button:has-text("Bring into main")');
+      await p.waitForFunction(() => /1 commit brought into main/.test(document.getElementById('boards').textContent));
+      assert.equal(fs.readFileSync(path.join(cwd, 'README.md'), 'utf8'), 'short\n');
+      await p.click('#boardl button:has-text("Remove")');
+      assert.equal(office.tasks.all.size, 1);
+      await p.click('#boardl button:has-text("Remove with its copy")');
+      await p.waitForFunction(() => /Nothing here yet/.test(document.getElementById('boardl').textContent));
+      assert.ok(!fs.existsSync(t.made.work));
+      await p.click('#boardx');
+      for (const x of office.terminals.list().filter((y) => y.tool)) office.terminals.do('close', { id: x.id });
+      await p.click('#termb');
+      await sees(/hello-42/);
+    } finally {
+      [TOOLS.qwen.bin, TOOLS.codex.bin] = bins;
+      office.terminals.tools = was;
+    }
+  });
   await check('terminal: it goes on while the page is away, and shows what was there', async () => {
+    await p.waitForFunction(() => document.activeElement?.closest('.tscreen'));
     await p.keyboard.type('sleep 1; echo later-$((50+5))\n');
+    await sees(/sleep 1; echo later-/); // the keys have gone out
     await p.reload();
     await ready();
     await p.waitForTimeout(1900);

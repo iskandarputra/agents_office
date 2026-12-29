@@ -125,14 +125,35 @@ export class Terminal {
     const go = (tool) => async () => {
       for (const b of $('termt').children) b.disabled = true;
       const cwd = this.cwd || '~',
-        task = tool ? $('termask').value : '',
-        r = await this.ask('/open', { tool, cwd, task, again: !!tool && $('termag').checked, ...this.space() });
+        task = tool ? $('termask').value.trim() : '',
+        again = !!tool && $('termag').checked,
+        later = $('termlater').checked,
+        more = later || $('termcopy').checked || $('termalso').value || $('termthen').value,
+        known = this.now.tools.find((t) => t.id === tool),
+        // a task with words goes over the board, which sees when it's done. A tool that nobody shows can't be seen there
+        board = tool && (more || (task && !again && known?.connected && tool !== 'agy'));
+      if (board && again) {
+        for (const b of $('termt').children) b.disabled = false;
+        return ($('termsaid').textContent = 'Going on with a session doesn’t work together with the other ways to start.');
+      }
+      const r = board
+        ? await this.page.add({ tool, dir: cwd, text: task, start: !later, copy: $('termcopy').checked, also: $('termalso').value, then: $('termthen').value ? [{ tool: $('termthen').value, text: $('termthent').value }] : [] })
+        : await this.ask('/open', { tool, cwd, task, again, ...this.space() });
+      if (r.term) r.id = r.term;
       for (const b of $('termt').children) b.disabled = false;
       $('termsaid').textContent = r.error || '';
+      if (r.ids) {
+        for (const x of ['termlater', 'termcopy']) $(x).checked = false;
+        for (const x of ['termalso', 'termthen']) $(x).value = '';
+        $('termthent').hidden = true;
+        $('termmore').open = false;
+        if (!r.id) $('termask').value = '';
+        if (later) this.hide(), this.page.board();
+      }
       if (!r.id) return;
       if (tool) $('termask').value = '';
       $('termag').checked = false;
-      if (task.trim()) this.waiting = r.id; // until its person walks in
+      if (task) this.waiting = r.id; // until its person walks in
       try {
         localStorage.setItem(KEY, JSON.stringify(recent(saved(), cwd)));
       } catch {
@@ -144,6 +165,15 @@ export class Terminal {
       ...(this.now.tools || []).map((t) => button('', go(t.id), el('b', '', t.name), el('small', '', t.connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings'))),
       button('', go(''), el('b', '', 'Just a terminal'), el('small', '', 'Your own shell')),
     );
+    const can = (this.now.tools || []).filter((t) => t.connected && t.id !== 'agy');
+    $('termmore').hidden = !can.length;
+    for (const [id, none] of [['termalso', 'Nobody'], ['termthen', 'Nobody']]) {
+      const was = $(id).value;
+      $(id).replaceChildren(new Option(none, ''), ...can.map((t) => new Option(t.name, t.id)));
+      $(id).value = can.some((t) => t.id === was) ? was : '';
+    }
+    $('termthen').onchange = () => ($('termthent').hidden = !$('termthen').value);
+    $('termalso').onchange = () => $('termalso').value && ($('termcopy').checked = true);
     if (!this.cwd) this.into(saved()[0] || '~', true);
   }
   /** What the field says: a path, or words to search for. Returns whether it's a folder that is there. */

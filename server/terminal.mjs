@@ -38,8 +38,8 @@ const shell = () => {
 const usual = () => (/^(ba|z|fi|k|da|)sh$/.test(path.basename(shell())) ? shell() : fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh');
 const has = () => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, 'script')));
 // How each tool takes a first message and stays open, and how it goes on with the last session of a folder
-const ASK = { claude: (t) => ['--', t], codex: (t) => ['--', t], opencode: (t) => [`--prompt=${t}`], gemini: (t) => [`--prompt-interactive=${t}`], copilot: (t) => [`--interactive=${t}`], qwen: (t) => [`--prompt-interactive=${t}`] },
-  AGAIN = { claude: ['--continue'], codex: ['resume', '--last'], opencode: ['--continue'], gemini: ['--resume=latest'], qwen: ['--continue'] }; // Copilot's own can end up in another folder
+export const ASK = { claude: (t) => ['--', t], codex: (t) => ['--', t], opencode: (t) => [`--prompt=${t}`], gemini: (t) => [`--prompt-interactive=${t}`], copilot: (t) => [`--interactive=${t}`], qwen: (t) => [`--prompt-interactive=${t}`] };
+const AGAIN = { claude: ['--continue'], codex: ['resume', '--last'], opencode: ['--continue'], gemini: ['--resume=latest'], qwen: ['--continue'] }; // Copilot's own can end up in another folder
 /** What you wrote, without the characters that a terminal takes as keys. */
 export const plain = (t) => String(t).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').trim();
 /** Why there can't be a terminal here, or ''. */
@@ -66,7 +66,7 @@ const isDir = (p) => {
   }
 };
 /** A path the way people write it: ~ for their own folder. */
-const short = (p) => {
+export const short = (p) => {
   const h = os.homedir();
   return p === h ? '~' : p.startsWith(h + path.sep) ? '~' + p.slice(h.length) : p;
 };
@@ -119,9 +119,10 @@ export async function find(text, root = os.homedir()) {
   const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return { list: [] };
   if (!seen.all || seen.root !== root || Date.now() - seen.at > 60e3) seen = { at: Date.now(), root, all: everything(root) };
+  const above = short(root).length; // what the folders above are called says nothing
   const score = (x) => {
     const n = x.name.toLowerCase(),
-      p = x.path.toLowerCase();
+      p = x.path.slice(above).toLowerCase();
     if (!words.every((w) => p.includes(w)) || !words.some((w) => n.includes(w))) return 0;
     return 1 + (n === words.join(' ') ? 8 : 0) + (n.startsWith(words[0]) ? 4 : 0) + (x.project ? 5 : 0) + 3 / x.path.split(/[\\/]/).length;
   };

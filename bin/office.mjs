@@ -84,6 +84,7 @@ const make = async (quit) => {
     usageFile: path.join(ensureDir(), 'usage.jsonl'),
     workFile: path.join(ensureDir(), 'work.jsonl'),
     costsFile: path.join(ensureDir(), 'costs.json'),
+    tasksFile: path.join(ensureDir(), 'tasks.json'),
     budgetFile: path.join(ensureDir(), 'budget.json'),
     computers: () => config().computers || [],
     phone: () => config().phone,

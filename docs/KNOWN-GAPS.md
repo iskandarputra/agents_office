@@ -10,6 +10,7 @@
 - **The Antigravity CLI itself.** It couldn't be downloaded where this was made. The hook follows its documentation and the changelog up to 1.6.4, and was run with messages written from them. The Antigravity desktop app wasn't tried at all.
 - **OpenCode, Gemini CLI, Copilot CLI and Qwen Code with a real login.** OpenCode 1.19.6, Gemini CLI 0.74.1, Copilot CLI 1.0.129 and Qwen Code 0.34.0 were run for real, with a stand-in model, on Linux only. Copilot asked no permission question in those runs, so its waving follows its documentation.
 - **New task on Windows.** There the text is typed once the session shows up, instead of given at the start. This was never run. It needs a connected tool.
+- **The board with real tools.** Copies and merges ran with the real git, and the sessions were made up. Starting a real tool is the same code as New task. A whole night wasn't tried.
 - **Tasks, messages and conversations** were tried with the real Claude Code, Codex, OpenCode, Gemini CLI, Copilot CLI and Qwen Code on Linux, with stand-in models. Antigravity's conversations can't be read, and it can't be given a first task.
 - **The next plugin format of OpenCode.** Its documentation describes a version 2. The plugin here is for the format that 1.19.6 uses.
 - **How Claude takes a message from the page.** Claude Code 2.1.358 was run for real, with a stand-in model: allowing, refusing with a note, answering a question and waking a session all worked. How the real Claude reacts to a message marked as a hook's notice wasn't seen.
@@ -47,6 +48,10 @@
 
 - Alerts in the browser need an open tab. Messages to your phone don't. A browser that puts unused tabs to sleep stops them, and on many phones they don't work.
 - Costs are collected only while the office program runs. LiteLLM's daily totals fill the days in between, but not the hours.
+- Tasks start only while the office program runs and the computer is awake. The office doesn't keep it awake.
+- "Done" on the board means that the tool finished its turn, not that the result is right.
+- A limit can hold back tasks only when the tool reports it. For the others, the time you set is the only end.
+- A copy begins at the last commit, without files that git ignores, such as installed packages or `.env`.
 - A replay shows at most about 120 moments, so something very short can be missing. In the demo, the replay and the brief are made up.
 - Presenting hides what comes from sessions. It can't hide an office name or pictures you added yourself.
 - Claude Code sessions started through Remote Control on this computer show up like any other, because they run the same hooks. With `connect --control` you can answer them on the page too, on Linux and macOS. On Windows the office can't tell them from a program, so it leaves them alone. Sessions that run in the cloud are not seen, since no hook runs here.

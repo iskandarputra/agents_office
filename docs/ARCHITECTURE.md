@@ -28,6 +28,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `server/sources/gemini.mjs`, `qwen.mjs`, `copilot.mjs` | The same for these. `tools.mjs` has the words for steps they share |
 | `server/sources/opencode.mjs`, `hook/office-opencode.mjs` | OpenCode has plugins instead of hooks: ours runs inside it and sends events itself |
 | `server/terminal.mjs` | The terminals in the office |
+| `server/tasks.mjs` | The task board: what is to do, runs and is done |
 | `server/update.mjs` | Looks for a newer version on GitHub, every 15 minutes |
 | `server/control.mjs` | Open questions and messages from the page, in memory only |
 | `hook/office-answer.mjs` | Waits inside Claude Code for your answer or message |
@@ -50,6 +51,12 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 **One session.** `POST /api/control/talk`, `/changes`, `/undo`, `/back`, `/commit`, `/say` and `/stop` work on `{ session }`, with `x-office-key`. `talk.mjs` finds the file or, for OpenCode, the database in which the tool keeps that session, and reads its end. The folder comes from there or from the terminal; it isn't in the events. `changes.mjs` runs git with paths taken literally and without the project's own diff programs. Each file carries a mark of its size and time, so what changed after you looked can't be undone or committed.
 
 **A new task** is `POST /api/terminal/open` with `task`, which the tool gets as its first message (`ASK` in `terminal.mjs`), or `again` to go on with the last session. On Windows it's typed once the session shows up, because `cmd` would read parts of a text as commands. `say` goes to the waiting hook if there is one, and otherwise types into the terminal as a paste, looks once more that nothing is asked, and presses Enter.
+
+**The board.** `GET /api/tasks` and `POST /add`, `/start`, `/remove`, `/bring` and `/night` need `x-office-key`. A task runs in a terminal like any other session. `Tasks.look()` runs every 2 seconds: a step is over when its session has had a turn, asks nothing, has no helper and was calm for 5 seconds. Then the next step starts, in the same folder. `night()` keeps in memory which tasks may start by themselves, and `next()` starts them one at a time. One that waits for you doesn't stop the others, but keeps its folder. The stream carries only a number that changes with the board.
+
+**Copies.** `copy()` in `changes.mjs` makes a git worktree in `.agent-office/` inside the project, on a branch `office/…`, and lists that folder in `.git/info/exclude`. `bring()` merges the branch and takes the merge back when it doesn't fit. `drop()` never forces: files that aren't committed keep the copy, and commits that aren't in the project keep the branch.
+
+**The hook** speaks to the office through `node:net`: loading `node:http` alone took longer than all of its own code.
 
 **OpenCode answers** through its plugin (`hook/opencode-answer.mjs`): it posts to `/api/control/ask` and `/wait` like Claude Code's hook, and hands your answer to OpenCode with the client that plugins get.
 

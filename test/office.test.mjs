@@ -22,6 +22,7 @@ import { missing, find, surroundings, folders as subfolders } from '../server/te
 import { recent } from '../site/js/terminal.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
 import * as changes from '../server/changes.mjs';
+import { Tasks, slug } from '../server/tasks.mjs';
 import { shape, answers } from '../hook/opencode-answer.mjs';
 import { together as grouped, blocks, kind } from '../site/js/session.js';
 import * as C from '../server/connect.mjs';
@@ -1430,6 +1431,7 @@ test('replay: the same states as then, quiet hours shortened, and only the time 
 import { cleanYours, quietNow, Mask, readChoices, RULES as ALERT } from '../site/js/yours.js';
 import { bars, topOf, compared } from '../site/js/costs.js';
 import { noticeText } from '../site/js/alerts.js';
+import { nextAt, state as boardState } from '../site/js/board.js';
 test('choices: a file from somewhere else brings in only what the office knows', () => {
   const y = cleanYours({ present: 'yes', board: 'evil', items: { a: 'duck', b: 'bomb' }, art: ['javascript:1', 'data:image/jpeg;base64,AA=='], rules: { longMin: 1, from: 99, quiet: true } });
   assert.deepEqual([y.present, y.board, y.items, y.art, y.rules.longMin, y.rules.from, y.rules.quiet], [false, 'usual', { a: 'duck' }, [null, 'data:image/jpeg;base64,AA==', null], 10, 22, true]);
@@ -1911,6 +1913,7 @@ test('terminal: a clean start for what runs in it, folders to choose, and the la
   assert.equal(subfolders('~').at, '~');
   assert.deepEqual(names(await find('shop', d)), ['shop-api', 'shop-web', 'shop-old']);
   assert.deepEqual(names(await find('deep old', d)), ['shop-old']);
+  assert.deepEqual(names(await find('office- deep', d)), [], 'the folders above don’t count');
   assert.deepEqual((await find('  ', d)).list, []);
   assert.deepEqual(recent(['~/a', '~/b'], '~/b'), ['~/b', '~/a']);
   fs.rmSync(d, { recursive: true, force: true });
@@ -2026,7 +2029,7 @@ test('conversation: read from what each tool saved, without what the tool added 
   assert.deepEqual(['+a', '-a', '@@ 1', ' a'].map(kind), ['plus', 'minus', 'at', '']);
 });
 test('changes: seen as they are, undone without losing them, and only the chosen files are committed', async () => {
-  const d = fs.realpathSync(tmp()),
+  const d = fs.realpathSync.native(tmp()),
     git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: d, encoding: 'utf8' }),
     put = (f, x) => fs.writeFileSync(path.join(d, f), x),
     get = (f) => fs.readFileSync(path.join(d, f), 'utf8'),
@@ -2044,15 +2047,15 @@ test('changes: seen as they are, undone without losing them, and only the chosen
     put('a.txt', 'one\n2\n');
     put('b.txt', 'mine\n');
     git('add', 'b.txt'); // prepared by the user
-    put('*.txt', 'a name that looks like a pattern\n');
+    put('[ab].txt', 'a name that looks like a pattern\n');
     fs.rmSync(path.join(d, 'gone.txt'));
     git('rm', '-q', 'gone2.txt');
     const l = await changes.look(d);
     assert.equal(l.branch, 'main');
-    assert.deepEqual(l.files.map((f) => `${f.path} ${f.state}`).sort(), ['*.txt new', 'a.txt changed', 'b.txt changed', 'gone.txt deleted', 'gone2.txt deleted']);
+    assert.deepEqual(l.files.map((f) => `${f.path} ${f.state}`).sort(), ['[ab].txt new', 'a.txt changed', 'b.txt changed', 'gone.txt deleted', 'gone2.txt deleted']);
     assert.deepEqual([l.files.find((f) => f.path === 'a.txt').plus, l.files.find((f) => f.path === 'a.txt').minus], [1, 1]);
     assert.match((await changes.diff(d, 'a.txt')).text, /^@@[^]*\n-two\n\+2\n/);
-    assert.equal((await changes.diff(d, '*.txt')).text, '+a name that looks like a pattern');
+    assert.equal((await changes.diff(d, '[ab].txt')).text, '+a name that looks like a pattern');
     for (const f of ['../x', '/etc/passwd', '.git/config', 'c.txt']) assert.ok((await changes.diff(d, f)).error, f);
     // it changed after you looked
     const old = await pick('a.txt');
@@ -2060,7 +2063,7 @@ test('changes: seen as they are, undone without losing them, and only the chosen
     assert.match((await changes.undo(d, old)).error, /has changed since/);
     assert.match((await changes.commit(d, old, 'x')).error, /has changed since/);
     // undo takes only what was chosen, and all of it comes back
-    const r = await changes.undo(d, await pick('a.txt', '*.txt', 'gone.txt', 'gone2.txt'));
+    const r = await changes.undo(d, await pick('a.txt', '[ab].txt', 'gone.txt', 'gone2.txt'));
     assert.equal(r.error, undefined);
     assert.equal(get('a.txt'), 'one\ntwo\n');
     assert.equal(get('gone2.txt'), 'one\ntwo\n');
@@ -2069,14 +2072,14 @@ test('changes: seen as they are, undone without losing them, and only the chosen
     assert.deepEqual(await changes.back(d, r.undone), {});
     assert.equal(get('a.txt'), 'one\nsomething else\n');
     assert.equal(get('b.txt'), 'mine\n');
-    assert.equal(get('*.txt'), 'a name that looks like a pattern\n');
+    assert.equal(get('[ab].txt'), 'a name that looks like a pattern\n');
     assert.ok(!fs.existsSync(path.join(d, 'gone.txt')) && !fs.existsSync(path.join(d, 'gone2.txt')));
     assert.match((await changes.back(d, r.undone)).error, /already/);
     // a commit has the chosen files and nothing else, even when another one is prepared
     assert.match((await changes.commit(d, await pick('a.txt'), ' ')).error, /Write what/);
-    assert.ok((await changes.commit(d, await pick('a.txt', '*.txt', 'gone.txt'), '--amend')).commit);
+    assert.ok((await changes.commit(d, await pick('a.txt', '[ab].txt', 'gone.txt'), '--amend')).commit);
     assert.equal(git('log', '-1', '--format=%s').trim(), '--amend');
-    assert.deepEqual(git('show', '--name-only', '--format=').trim().split('\n').sort(), ['*.txt', 'a.txt', 'gone.txt']);
+    assert.deepEqual(git('show', '--name-only', '--format=').trim().split('\n').sort(), ['[ab].txt', 'a.txt', 'gone.txt']);
     assert.equal(git('rev-list', '--count', 'HEAD').trim(), '2');
     assert.deepEqual((await changes.look(d)).files.map((f) => f.path).sort(), ['b.txt', 'gone2.txt']);
   } finally {
@@ -2201,6 +2204,170 @@ test('a new task: its words reach the tool unchanged, and a message is typed onl
   } finally {
     C.TOOLS.qwen.bin = bin;
     await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('the board: only with the key of the page, and its times and words', async () => {
+  const d = tmp(),
+    file = path.join(d, 'tasks.json'),
+    o = createOffice({ token: 't', tasksFile: file, terminal: () => false }),
+    url = `http://127.0.0.1:${await o.listen(0)}/api/tasks`,
+    call = async (p, body, headers) => {
+      const r = await fetch(url + p, { method: body ? 'POST' : 'GET', headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+      return [r.status, await r.json()];
+    },
+    key = { 'x-office-key': o.control.key };
+  try {
+    for (const h of [{}, { authorization: 'Bearer t' }, { 'x-office-key': 't' }])
+      for (const [p, body] of [[''], ['/add', { text: 'x', tool: 'claude', dir: d, start: true }], ['/start', { id: 'x' }], ['/night', { at: 0 }]]) assert.equal((await call(p, body, h))[0], 401);
+    assert.deepEqual(await call('', null, key), [200, { list: [], shift: null }]);
+    assert.match((await call('/add', { text: 'x', tool: 'claude', dir: d }, key))[1].error, /switched off/);
+    assert.equal((await call('/other', {}, key))[0], 404);
+    assert.ok(!fs.existsSync(file));
+  } finally {
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+  const at = (h, m = 0, day = 5) => +new Date(2026, 4, day, h, m);
+  assert.deepEqual([nextAt('23:00', at(22)), nextAt('07:00', at(23)), nextAt('22:00', at(22)), nextAt('', at(1))], [at(23), at(7, 0, 6), at(22, 0, 6), 0]);
+  const then = [{ name: 'Codex' }];
+  assert.deepEqual(
+    [{ state: 'todo' }, { state: 'run', step: 0 }, { state: 'run', step: 1 }, { state: 'run', step: 1, need: true }, { state: 'run', late: true }, { state: 'done' }, { state: 'failed' }].map((x) => boardState({ then, ...x })),
+    ['', 'Working', 'Now with Codex', 'Needs you', 'Look at its terminal', 'Done', 'Didn’t work'],
+  );
+});
+test('the board: own copies, hand-over, one after another, and nothing starts by itself after a restart', async () => {
+  const d = fs.realpathSync.native(tmp()),
+    file = path.join(d, 'tasks.json'),
+    repo = path.join(d, 'shop'),
+    git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }),
+    people = [],
+    opened = [],
+    terms = new Map(),
+    terminals = {
+      all: terms,
+      tools: () => ['claude', 'codex'].map((id) => ({ id, connected: true })).concat({ id: 'qwen', connected: false }),
+      list: () => [...terms.values()],
+      open(o) {
+        const id = String(opened.push(o)).padStart(12, '0');
+        terms.set(id, { id });
+        return { id };
+      },
+      do: (what, j) => terms.delete(j.id),
+    };
+  let held = '',
+    now = Date.now();
+  const make = () => new Tasks({ file, terminals, agents: () => people, hold: () => held });
+  let b = make();
+  // a person for the newest terminal, and how it goes
+  const comes = (x = {}) => people.push({ id: `s${opened.length}`, term: String(opened.length).padStart(12, '0'), parent: null, turns: 1, state: 'work', since: now, need: null, ...x }) && people.at(-1),
+    ends = async (a, x = {}) => {
+      Object.assign(a, { state: 'idle', since: now }, x);
+      now += 6000;
+      await b.look(now);
+    },
+    of = (id) => b.all.get(id);
+  try {
+    fs.mkdirSync(repo);
+    git('init', '-q', '-b', 'main');
+    for (const [k, v] of [['user.name', 't'], ['user.email', 't@t'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git('config', k, v);
+    const base = { text: 'Fix: the "login"!', tool: 'claude', dir: repo };
+    assert.match((await b.add({ ...base, copy: true })).error, /one commit/);
+    fs.mkdirSync(path.join(repo, 'web'));
+    fs.writeFileSync(path.join(repo, 'web', 'a.txt'), 'one\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'first');
+    for (const [x, re] of [[{ text: ' ' }, /Write what/], [{ tool: 'agy' }, /can’t be given/], [{ tool: 'qwen' }, /Connect Qwen/], [{ dir: path.join(d, 'no') }, /no folder/], [{ also: 'claude' }, /another tool/], [{ then: [{ tool: 'rm', text: 'x' }] }, /can’t be given/]]) assert.match((await b.add({ ...base, ...x })).error, re);
+    assert.equal(b.all.size, 0);
+    // a copy, then handed over to another tool, once the first is really done
+    const { ids: [one] } = await b.add({ ...base, dir: path.join(repo, 'web'), copy: true, then: [{ tool: 'codex', text: 'Review it' }], start: true }),
+      m = of(one).made;
+    assert.equal(m.branch, `office/fix-the-login-${one.slice(0, 4)}`);
+    assert.equal(opened[0].cwd, path.join(repo, '.agent-office', m.branch.slice(7), 'web'));
+    assert.equal(git('status', '--porcelain'), '', 'the copy doesn’t show in the project');
+    const a = comes();
+    await b.look(now);
+    await ends(a, { need: { text: 'x' }, state: 'need' });
+    await ends(a, { need: null, state: 'work' });
+    assert.equal(opened.length, 1);
+    a.state = 'idle';
+    a.since = now;
+    await b.look(now + 1000);
+    assert.equal(opened.length, 1, 'not before it has been calm');
+    await ends(a);
+    assert.deepEqual([opened.length, opened[1].tool, opened[1].task, opened[1].cwd], [2, 'codex', 'Review it', opened[0].cwd]);
+    await ends(comes());
+    assert.equal(of(one).state, 'done');
+    // nothing is lost: not committed, not brought in, a conflict
+    fs.writeFileSync(path.join(opened[0].cwd, 'a.txt'), 'theirs\n');
+    assert.match((await b.bring(one)).error, /aren’t committed/);
+    assert.match((await b.remove(one)).error, /1 file that isn’t committed/);
+    assert.ok(of(one) && fs.existsSync(m.work));
+    const l = await changes.look(opened[0].cwd);
+    assert.ok((await changes.commit(opened[0].cwd, l.files, 'theirs')).commit);
+    fs.writeFileSync(path.join(repo, 'web', 'a.txt'), 'mine\n');
+    git('commit', '-q', '-am', 'mine');
+    assert.match((await b.bring(one)).error, /same lines as main in web\/a\.txt/);
+    assert.equal(git('status', '--porcelain'), '');
+    assert.equal(fs.readFileSync(path.join(repo, 'web', 'a.txt'), 'utf8'), 'mine\n');
+    git('revert', '--no-edit', 'HEAD');
+    assert.deepEqual(await b.bring(one), { into: 'main', commits: 1 });
+    assert.equal(fs.readFileSync(path.join(repo, 'web', 'a.txt'), 'utf8'), 'theirs\n');
+    assert.deepEqual(await b.remove(one), { kept: '' });
+    assert.ok(!fs.existsSync(m.work) && !git('branch').includes('office/'));
+    // the same for two, each in a copy. A branch that isn't in the project stays
+    const two = (await b.add({ ...base, also: 'codex' })).ids;
+    assert.equal(two.length, 2);
+    await b.start(two[0]);
+    await ends(comes(), { failed: true, state: 'failed' });
+    assert.equal(of(two[0]).state, 'failed');
+    fs.writeFileSync(path.join(of(two[0]).made.work, 'b.txt'), 'x\n');
+    await changes.commit(of(two[0]).made.work, (await changes.look(of(two[0]).made.work)).files, 'b');
+    assert.match((await b.remove(two[0])).kept, /^office\/fix/);
+    // after a restart: the board is there, nothing runs, and what was switched on is off
+    await b.start(two[1]);
+    assert.deepEqual(b.night({ until: now + 3600e3 }), { error: 'There’s nothing to do on the board.' });
+    const [q1, q2] = [(await b.add({ ...base, text: 'first' })).ids[0], (await b.add({ ...base, text: 'second' })).ids[0]];
+    assert.deepEqual(b.night({ at: now + 1000, until: now + 3600e3 }), {});
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /shift|until|"term"|"session"/);
+    onlyMine(file);
+    b = make();
+    assert.equal(b.shift, null);
+    assert.deepEqual([of(two[1]).state, of(q1).state], ['stopped', 'todo']);
+    const n = opened.length;
+    now += 5000;
+    await b.look(now);
+    assert.equal(opened.length, n);
+    // one after another, held back by a limit, and never two in the same folder
+    now = Date.now();
+    assert.deepEqual(b.night({ until: now + 3600e3 }), {});
+    const later = (await b.add({ ...base, text: 'added later' })).ids[0];
+    held = 'Waiting';
+    await b.look(now + 10);
+    assert.deepEqual([opened.length, b.shift.held], [n, 'Waiting']);
+    held = '';
+    await b.look(now + 20);
+    assert.deepEqual([opened.length, opened.at(-1).task], [n + 1, 'first']);
+    const w = comes();
+    await b.look(now + 30);
+    assert.equal(opened.length, n + 1);
+    Object.assign(w, { need: { text: 'x' }, state: 'need' });
+    await b.look(now + 40);
+    assert.equal(opened.length, n + 1, 'its folder is still in use');
+    await ends(w, { need: null });
+    await b.look(now);
+    assert.equal(opened.at(-1).task, 'second');
+    await ends(comes());
+    await b.look(now);
+    assert.deepEqual([b.shift, of(q2).state, of(later).state], [null, 'done', 'todo'], 'only what was there when it was switched on');
+    assert.deepEqual(b.since(0), { done: 2, failed: 0 });
+    // a file that somebody else wrote can't point anywhere
+    fs.writeFileSync(file, JSON.stringify([{ id: q1, text: 'x', tool: 'claude', dir: repo, made: { root: repo, work: d, branch: 'office/x', base: 'a'.repeat(40), sub: '' }, state: 'done' }, { id: '../x', text: 'x', tool: 'claude', dir: repo }]));
+    b = make();
+    assert.deepEqual([b.all.size, of(q1).made], [1, null]);
+    assert.equal(slug('Ünïcode / ../.. $(x)', 'abcdef'), 'u-ni-code-x-abcd');
+  } finally {
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
