@@ -43,7 +43,7 @@ export class Opening {
     const c = navigator.connection,
       wait = matchMedia('(pointer: coarse)').matches || c?.saveData || (c?.effectiveType && c.effectiveType !== '4g');
     $('loadnow').textContent = 'A sample office. Everyone in it is invented.';
-    $('loadsize').textContent = 'About 50 MB to load, once.';
+    $('loadsize').textContent = 'About 30 MB to load, once.';
     $('loadsize').hidden = false;
     if (!wait) return;
     clearTimeout(this.late);

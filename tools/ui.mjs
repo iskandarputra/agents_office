@@ -3014,7 +3014,7 @@ if (!only || only === 'preview') {
     const m = await visit({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await check('preview: a phone says how much there is, and waits', async () => {
       await m.p.waitForSelector('#loadgo', { state: 'visible' });
-      assert.match(await text(m.p, '#loadsize'), /50 MB/);
+      assert.match(await text(m.p, '#loadsize'), /30 MB/);
       await m.p.waitForTimeout(1200);
       assert.ok(bytes < 8e6, `${bytes} before the click`);
       await shot(m.p, 'preview-phone-asks');
@@ -3024,6 +3024,34 @@ if (!only || only === 'preview') {
       await m.p.waitForTimeout(1500);
       await shot(m.p, 'preview-phone');
       assert.deepEqual(m.wrong, []);
+    });
+    await m.p.context().close();
+    makePreview(dir, '00000000-0000-4000-8000-000000000000');
+    await check('preview: with a counter it says so, tells of the visit once, and goes on when that is blocked', async () => {
+      // stands in for Umami: nothing of this check goes there
+      for (const [how, no] of [['answers'], ['blocked'], ['answers', true]]) {
+        const c = await b.newContext({ viewport: { width: 1280, height: 720 } }),
+          sent = [],
+          bad = [];
+        if (no) await c.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { get: () => '1' }));
+        await c.route(/umami/, (r) => {
+          if (r.request().method() === 'POST') sent.push([r.request().url(), r.request().postDataJSON()]);
+          return how === 'blocked' ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: {} });
+        });
+        const p = await c.newPage();
+        p.on('pageerror', (e) => bad.push(e.message));
+        p.on('console', (l) => l.type() === 'error' && !/ERR_FAILED/.test(l.text()) && bad.push(l.text()));
+        await p.goto(`${web.url}?demo=work`, { referer: 'https://news.example/a/private/page?x=1' });
+        await ready(p);
+        await p.waitForSelector('#hello[open]');
+        assert.match(await p.innerText('#hello'), /Visits are counted with Umami/);
+        assert.doesNotMatch(await p.innerText('#hello'), /Nothing leaves/);
+        await shot(p, 'preview-counted');
+        const visit = { website: '00000000-0000-4000-8000-000000000000', hostname: '127.0.0.1', url: '/agents_office/', referrer: 'https://news.example', title: 'Preview' };
+        assert.deepEqual(sent, no ? [] : [['https://gateway.umami.is/api/send', { type: 'event', payload: visit }]]);
+        assert.deepEqual(bad, []);
+        await c.close();
+      }
     });
   } finally {
     await b.close();

@@ -262,7 +262,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #loadsize{margin:6px 0 0}
 #loadgo{margin-top:16px;min-height:46px;padding-inline:22px;background:#fff;color:#14181a}
 #loadgo:not([hidden])~#tip,.asking :is(#track,#msg){visibility:hidden}
-.live .isdemo,body:not(.live) .islive,html:not([data-preview]) .ispreview,[data-preview] :is(.nopreview,.mic){display:none!important}
+.live .isdemo,body:not(.live) .islive,html:not([data-preview]) .ispreview,html:not([data-counted]) .iscounted,[data-preview] :is(.nopreview,.mic){display:none!important}
 
 /* Scrollable agent & off-duty roster */
 #lists{overflow:auto;min-height:76px;flex:1 1 auto;scrollbar-width:thin;scrollbar-color:var(--press) transparent;-webkit-mask:linear-gradient(#000 calc(100% - 18px),transparent);mask:linear-gradient(#000 calc(100% - 18px),transparent)}
@@ -1847,10 +1847,10 @@ body{--th:min(46vh,520px)}
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11v8M19 11v8M8 11V5h8v6"/></svg><div><b>Everyone is at a desk</b>They work. You can do something else.</div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><div><b>Work, on the left</b>Hours and requests for each project, ready to copy into an invoice or a message to a client.</div></li>
   </ul>
-  <p class="soft">It helps most with two or more sessions, or work for clients. Nothing leaves this computer.</p>
+  <p class="soft">It helps most with two or more sessions, or work for clients.<span class="nopreview"> Nothing leaves this computer.</span></p>
   <p class="soft islive">It watches and changes nothing, unless you want more: under <b>Settings</b> you can choose to answer questions and write to Claude Code sessions right here.</p>
   <p class="soft isdemo nopreview">This is the demo, with invented people. To see your own sessions, <a href="https://github.com/iskandarputra/agents_office">get the office</a> for your computer.</p>
-  <p class="soft ispreview">This is a preview with invented people. It runs in your browser and connects to nothing. To see your own sessions, get the office for your computer.</p>
+  <p class="soft ispreview">This is a preview with invented people. It runs in your browser. <span class="iscounted">Visits are counted with Umami, without cookies. </span>To see your own sessions, get the office for your computer.</p>
   </div>
   <footer class="wf"><a class="btn ispreview" href="https://github.com/iskandarputra/agents_office/releases/latest" target="_blank" rel="noopener">Get the office</a><button id="hellox" class="btn main" type="button">Look around</button><button id="helloa" class="btn" type="button">Alert me when one needs me</button></footer>
 </dialog>

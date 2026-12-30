@@ -144,7 +144,8 @@ What was chosen, why, and what would be a reason to change it.
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
 | Quality starts with Light, and the light follows your clock | It runs well on any computer. Full is one click away in Settings, Picture |
 | The preview is the same page with one sign in it, not a build of its own | `site/` already works from any file server. A second version would fall behind, as an earlier demo did |
-| The preview asks before it loads on a phone | 50 MB can cost money there |
+| The preview asks before it loads on a phone | 30 MB can cost money there |
+| The website counts visits with a few lines of its own (`tools/counter.js`), not with Umami's script | The page runs only its own scripts, and this sends less: the page and the website that led there. The app never has it |
 | Quick replies add to what you were writing instead of replacing it | A click must not lose or send your own words |
 
 ## Tried and dropped
