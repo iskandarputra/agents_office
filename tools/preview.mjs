@@ -1,12 +1,16 @@
 // Makes the preview: the page of the office as plain files, for a website where people can look around without installing anything.
 // It always shows the demo and never asks for an office program (PREVIEW in site/js/office.js). Any file server will do, in a subfolder too.
 //   node tools/preview.mjs [folder]     default: tools/out/preview. The folder must be empty, or an earlier preview
+//   npm run preview                     makes it and opens it in your browser (--open)
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { policyOf } from '../server/server.mjs';
+import { openWeb } from '../server/window.mjs';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)),
-  MARK = '.agent-office-preview';
+  MARK = '.agent-office-preview',
+  TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp' };
 /** The page with its sign that it's the preview, and the same limits the office program would send with it. */
 export function previewPage(html) {
   if (!html.includes('<html lang="en">') || !html.includes('<head>')) throw new Error('site/index.html begins differently now: change tools/preview.mjs too.');
@@ -24,12 +28,37 @@ export function makePreview(to) {
   fs.writeFileSync(path.join(to, MARK), '');
   fs.writeFileSync(path.join(to, '.nojekyll'), ''); // GitHub Pages leaves files alone then
 }
+/** Hands out the folder as a website would, only on this computer. under: a subfolder, as GitHub Pages has one. seen(what was asked, size) is for the checks. */
+export async function servePreview(dir, { port = 0, under = '/', seen = () => {} } = {}) {
+  const web = http.createServer((q, r) => {
+    let f = '';
+    const u = q.url.split('?')[0];
+    try {
+      if (u.startsWith(under)) f = path.join(dir, decodeURIComponent(u.slice(under.length)) || 'index.html');
+    } catch {
+      // not an address
+    }
+    const file = f.startsWith(dir + path.sep) && q.method === 'GET' && !f.includes('\0') && fs.statSync(f, { throwIfNoEntry: false });
+    seen(`${q.method} ${u}`, file ? file.size : 0);
+    if (!file || !file.isFile()) return r.writeHead(404).end();
+    r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'content-length': file.size, 'cache-control': 'no-cache' });
+    fs.createReadStream(f).on('error', () => r.destroy()).pipe(r);
+  });
+  await new Promise((ok, no) => web.once('error', no).listen(port, '127.0.0.1', ok));
+  return { url: `http://127.0.0.1:${web.address().port}${under}`, close: () => (web.close(), web.closeAllConnections()) };
+}
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const to = path.resolve(process.argv[2] || fileURLToPath(new URL('./out/preview', import.meta.url)));
+  const args = process.argv.slice(2),
+    to = path.resolve(args.find((x) => !x.startsWith('--')) || fileURLToPath(new URL('./out/preview', import.meta.url)));
   try {
     makePreview(to);
     const size = fs.readdirSync(to, { recursive: true, withFileTypes: true }).reduce((n, f) => n + (f.isFile() ? fs.statSync(path.join(f.parentPath, f.name)).size : 0), 0);
     console.log(`The preview is in ${to}, ${Math.round(size / 1e6)} MB.`);
+    if (args.includes('--open')) {
+      const { url } = await servePreview(to, { port: 4320 }).catch(() => servePreview(to)); // 4320 can be taken
+      console.log(`\nLook at it here: ${url}\nCtrl+C ends it.`);
+      openWeb(url);
+    }
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;

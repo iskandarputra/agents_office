@@ -7,8 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { TOOLS } from '../server/connect.mjs';
 import { open, step, start, OUT } from './browser.mjs';
-import http from 'node:http';
-import { makePreview } from './preview.mjs';
+import { makePreview, servePreview } from './preview.mjs';
 import { crowd, gone, spend } from './crowd.mjs';
 const test = { q: 1, manual: 1, dpr: 1, samples: 0, cube: 64 },
   text = (p, s) => p.textContent(s),
@@ -2966,21 +2965,11 @@ await part('powerups', { day: 'off', test }, async (p) => {
 // the preview: only files, in a subfolder of a website, and nothing that answers
 if (!only || only === 'preview') {
   const dir = path.join(OUT, 'preview'),
-    TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp' };
-  makePreview(dir);
+    asked = [];
   let bytes = 0;
-  const asked = [],
-    web = http.createServer((q, r) => {
-      const u = decodeURIComponent(q.url.split('?')[0]),
-        f = path.join(dir, u.replace('/agents_office/', '/').replace(/\/$/, '/index.html'));
-      asked.push(`${q.method} ${u}`);
-      if (!u.startsWith('/agents_office/') || !f.startsWith(dir) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return r.writeHead(404).end();
-      bytes += fs.statSync(f).size;
-      r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' });
-      fs.createReadStream(f).pipe(r);
-    });
-  await new Promise((go) => web.listen(0, '127.0.0.1', go));
-  const at = `http://127.0.0.1:${web.address().port}`,
+  makePreview(dir);
+  const web = await servePreview(dir, { under: '/agents_office/', seen: (what, size) => (asked.push(what), (bytes += size)) }),
+    at = new URL(web.url).origin,
     b = await start(false),
     visit = async (o) => {
       const p = await (await b.newContext(o)).newPage(),
@@ -2988,7 +2977,7 @@ if (!only || only === 'preview') {
       p.on('pageerror', (e) => wrong.push(e.message));
       p.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
       p.on('request', (q) => /^https?:/.test(q.url()) && !q.url().startsWith(at) && wrong.push(`went to ${q.url()}`));
-      await p.goto(`${at}/agents_office/`);
+      await p.goto(web.url);
       return { p, wrong };
     },
     ready = (p) => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 });

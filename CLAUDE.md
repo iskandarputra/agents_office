@@ -15,7 +15,7 @@ node tools/soak.mjs --live            # ten simulated minutes; also run it with 
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/memory.mjs                 # how much memory the page takes, and for what
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
-npm run preview                       # the demo as plain files for a website, in tools/out/preview
+npm run preview                       # the demo as a website: makes it in tools/out/preview and opens it
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
 ```
 
