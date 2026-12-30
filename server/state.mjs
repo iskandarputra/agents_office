@@ -64,6 +64,7 @@ export class State {
       fails: null, // { text, n }: a step that keeps failing
       tasks: 0,
       done: 0,
+      helped: 0, // helpers that finished since you last gave it something to do
       log: [],
     };
     if (e.parent) a.turn = true;
@@ -81,6 +82,9 @@ export class State {
       if (this.gone.size > 500) this.gone.delete(this.gone.keys().next().value);
       if (!a) return false;
       if (e.ts < a.first) return false;
+      if (e.term && a.term && e.term !== a.term) return this.gone.delete(e.agent), false; // it goes on in another terminal
+      const boss = this.agents.get(a.parent);
+      if (boss) boss.helped++;
       this.drop(a);
       return true;
     }
@@ -97,7 +101,11 @@ export class State {
     }
     if (e.model) a.model = e.model;
     if (e.provider) a.provider = e.provider;
-    if (e.term) a.term = e.term;
+    const starts = e.type === 'agent.arrive' || e.type === 'turn.start';
+    if (e.type === 'agent.arrive' && !(e.ts <= dead)) this.gone.delete(e.agent);
+    // one session can be open in two places. It belongs to where it was started last, or a message would be typed into the wrong one
+    if (e.type === 'agent.arrive' && !a.parent && e.ts >= a.ts) a.term = e.term || '';
+    else if (e.term && (fresh || starts || a.parent)) a.term = e.term;
     if (e.job) a.job = e.job === 'none' ? '' : e.job;
     if (e.project && !a.parent && !a.project) a.project = e.project;
     if (['turn.start', 'turn.end', 'turn.stopped', 'turn.failed'].includes(e.type)) a.fails = null;
@@ -114,6 +122,7 @@ export class State {
         if (!fresh && !a.parent && !before) {
           a.turn = false;
           a.run.clear();
+          a.tidy = false;
           clear();
         }
         this.note(a, e, a.parent ? 'Joined to help' : 'Came in');
@@ -121,10 +130,13 @@ export class State {
       case 'turn.start':
         a.turn = true;
         a.turns++;
-        a.failed = a.stopped = false;
+        a.failed = a.stopped = a.tidy = false;
         a.run.clear();
         clear();
-        if (e.role !== 'auto') a.ask = e.text || '';
+        if (e.role !== 'auto') {
+          a.ask = e.text || '';
+          a.helped = 0;
+        }
         this.note(
           a,
           e,
@@ -145,6 +157,7 @@ export class State {
         a.turn = false;
         a.over = e.ts;
         a.stopped = true;
+        a.tidy = false;
         a.run.clear();
         clear();
         this.note(a, e, 'You stopped it');
@@ -153,6 +166,7 @@ export class State {
         a.turn = false;
         a.over = e.ts;
         a.failed = true;
+        a.tidy = false;
         a.run.clear();
         clear();
         a.errors++;

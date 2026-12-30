@@ -64,6 +64,7 @@ export function createOffice({
   costsFile = null,
   budgetFile = null,
   tasksFile = null,
+  openFile = null, // which terminals were open, see kept.mjs
   computers = () => [], // others that may report here: { name, token }
   phone = () => null,
   remote: remoteSet = {}, // for tests: { find }
@@ -152,11 +153,26 @@ export function createOffice({
     if (!log) return;
     const l = JSON.stringify(e) + '\n';
     size += l.length;
-    fs.appendFile(log, l, { mode: 0o600 }, () => {});
-    if (size > 8e6) {
+    lines += l;
+    write();
+  };
+  // one write after the other, or the order in the file isn't the order it happened in
+  let lines = '',
+    writing = false;
+  const write = () => {
+    if (writing || !lines) return;
+    writing = true;
+    const l = lines;
+    lines = '';
+    fs.appendFile(log, l, { mode: 0o600 }, () => {
+      const on = () => ((writing = false), write());
+      if (size <= 8e6) return on();
       size = 0;
-      fs.rename(log, log + '.1', () => {});
-    }
+      fs.rename(log, log + '.1', on);
+    });
+  };
+  const written = async () => {
+    for (let i = 0; i < 100 && (writing || lines); i++) await new Promise((ok) => setTimeout(ok, 10));
   };
   // answering from the page, for sessions connected with --control. See control.mjs
   const tell = (agent, type, x) => {
@@ -179,6 +195,7 @@ export function createOffice({
   const conf = new TermConf(termconf);
   const terminals = new Terminals({
     on: terminal,
+    file: openFile,
     // a session can't say goodbye when its terminal is closed
     ended: (id) => {
       for (const a of state.snapshot()) if (a.term === id && !a.parent) tell(a.id, 'agent.leave');
@@ -239,7 +256,9 @@ export function createOffice({
       count_(e);
       if (state.feed(e)) push();
       work.feed(e, state);
-      if (e.type === 'agent.leave' && !e.parent) control.end(e.agent);
+      if (!from) terminals.heard(e);
+      if (/^(tool\.(end|error)|turn\.|agent\.leave)/.test(e.type) && !state.agents.get(e.agent)?.need) control.over(e.agent);
+      if (e.type === 'agent.leave' && !e.parent && !state.agents.has(e.agent)) control.end(e.agent);
       if (e.type === 'agent.arrive' && e.term) terminals.ready(state.agents.get(e.agent), TOOL[e.source], () => free(e.agent));
     }
     return { accepted: n, rejected: bad };
@@ -433,7 +452,7 @@ export function createOffice({
       }
       // stays open until you answer, or until the hook goes away
       const at = Date.now(),
-        reply = (x) => send(r, 200, what === '/ask' ? { decision: x } : x === null ? { done: true } : { text: x }),
+        reply = (x) => send(r, 200, x === null ? { done: true } : what === '/ask' ? { decision: x } : { text: x }),
         left = what === '/ask' ? control.ask(j, reply) : control.wait(j.session, reply);
       if (!left) return send(r, 400, { error: 'Not a question I know' });
       r.on('close', () => left(Date.now() - at > 3580e3));
@@ -450,7 +469,8 @@ export function createOffice({
     const onBoard = url.pathname.startsWith('/api/tasks');
     if (q.method === 'GET') {
       if (onBoard) return what === '' ? board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
-      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list(), conf: conf.view() });
+      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.shown(), conf: conf.view() });
+      if (what === 'stopped') return send(r, 200, { n: terminals.stopped().length });
       if (what === 'settings') return send(r, 200, conf.view());
       if (what === 'folders') return url.searchParams.has('find') ? find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
@@ -479,6 +499,11 @@ export function createOffice({
       if (onBoard)
         return void board(what || '-', j).then(
           (x) => send(r, !x ? 404 : x.error && !x.ids ? 409 : 200, x || { error: 'Not found' }),
+          () => send(r, 500, { error: 'That didn’t work.' }),
+        );
+      if (what === 'carry')
+        return void terminals.carry(j).then(
+          (x) => send(r, x.error ? 409 : 200, x),
           () => send(r, 500, { error: 'That didn’t work.' }),
         );
       const got = what === 'ghostty' ? conf.ghostty() : what === 'settings' ? conf.make(j.look) : terminals.do(what, j);
@@ -797,6 +822,8 @@ export function createOffice({
         server.once('error', b);
         server.listen(port, '127.0.0.1', () => {
           server.off('error', b);
+          // what ran in the office's terminals ended with it, and couldn't say so
+          for (const a of state.snapshot()) if (a.term && !a.parent && !terminals.all.has(a.term)) tell(a.id, 'agent.leave');
           pocket.look(state.snapshot()); // what already waits isn't news, everything after this is
           fresh.start();
           showTray();
@@ -808,8 +835,7 @@ export function createOffice({
           a(server.address().port);
         });
       }),
-    close: () =>
-      new Promise((a) => {
+    close: async () => {
         clearInterval(tick);
         clearInterval(steady);
         clearInterval(look);
@@ -817,12 +843,15 @@ export function createOffice({
         work.end();
         fresh.end();
         radio.off();
-        terminals.end();
         remote.off();
         tray?.stop();
+        await terminals.end();
+        await written();
         for (const c of clients) c.end();
-        server.close(a);
-        server.closeAllConnections?.();
-      }),
+        await new Promise((a) => {
+          server.close(a);
+          server.closeAllConnections?.();
+        });
+      },
   };
 }

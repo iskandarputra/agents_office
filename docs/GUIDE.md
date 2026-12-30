@@ -20,6 +20,9 @@ Everything the office can do, one part at a time. New here? Start with the [READ
 | A dark tag that says it's finished, and the person relaxes with the others | The session is open and waiting for your next message |
 | A light tag with a first name | Off duty. Not a session |
 | A second person near a desk | A helper (subagent) of that session. It hands over its result, then leaves |
+| Dots between people | Click a session or a helper: they lead from one to the other |
+| A sign over a desk | A session with more than 6 helpers. Six have a person, the sign and the list at the left show all of them |
+| **20 helpers** in the list | More than 4 helpers are one row. Click it to see each. One that needs you always shows |
 
 Desk monitors display live project status and activity telemetry, the wall Operations Board tracks active sessions with a live event ticker, and the dry-erase whiteboard updates dynamically as work progresses.
 
@@ -43,12 +46,13 @@ Click a person for:
 - **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
 - **Stop:** for a session that runs in the office's terminal
 
-**More ways to start it** in the same form:
+**Choose how it starts** with the buttons under the task. The line below them says what will happen:
 
-- **Put it on the board for later.** **Tasks** at the left shows what's to do, what runs and what's done. Start one there, or let them all run **one after another**, now or tonight, until a time you choose. It starts nothing new when a plan's limit gets close or your budget is used up. What ran is in the brief in the morning
-- **In a copy of its own.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
-- **Give the same task to a second one,** each in its own copy, and keep the better result
-- **Hand over when it's done,** for example to another tool that looks it over
+- **Continue last** goes on with the last session in that folder
+- **For later** puts it on the board. **Tasks** at the left shows what's to do, what runs and what's done. Start one there, or let them all run **one after another**, now or tonight, until a time you choose. It starts nothing new when a plan's limit gets close or your budget is used up. What ran is in the brief in the morning
+- **Own copy.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
+- **Second one** gets the same task, each in its own copy, and keep the better result
+- **Hand over** when it's done, for example to another tool that looks it over
 
 A task gets no more rights than you gave the tool. When it asks something, it waits for you, at night too. Nothing starts by itself after you restart the office.
 
@@ -60,13 +64,15 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 
 - **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
-- **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
-- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
+- **Links** open with a click, in your usual browser. When other words stand over an address, you see first where they lead, and can open or copy it. Ctrl+click (Cmd on a Mac) opens those at once.
+- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with the mouse wheel, or with + and -, changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
 - **Larger:** the button with two arrows. While the terminal is large, **Saver** is on: the office behind it isn't drawn at all, which leaves the computer more power for your work. The list at the left goes on as always. Click **Saver** to see the office behind it again; the office remembers what you chose.
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
-- Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
+- Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it.
+- **After a restart** of the office or the computer, the tabs are still there. Click one, then **Carry on**: Claude Code opens with the same conversation. Other tools, and a plain terminal, start anew in the same folder. What was on the screen, and commands that ran, don't come back. Nothing starts before you click. **Remove** forgets the tab, never the conversation.
+- **Ctrl+Enter** in a new task gives it to the same tool as last time.
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.
 
@@ -117,10 +123,10 @@ Use the office's own window, or open that private link. When somebody waves, cli
 
 ## From your phone
 
-**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn.
+**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn. Each session shows how it's doing and for how long.
 
 - Off until you switch it on, and off again when you quit the office, or after 12 hours. The code works for one phone, once, for 5 minutes.
-- Your phone has to be in the same network as the computer. Its browser warns once about the certificate, because the office makes it itself.
+- Your phone has to be in the same network as the computer. If the computer is in several, choose the right one under the code. Its browser warns once about the certificate, because the office makes it itself.
 - **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
 - If your phone can't reach the computer, its firewall may block port 4318.
 
@@ -128,7 +134,7 @@ Use the office's own window, or open that private link. When somebody waves, cli
 
 For when you walk away and the office stays open. It's off until you set a password in **Settings**, **Lock**.
 
-- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. It also locks with the window closed, and after the computer has slept.
+- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. Moving the mouse, clicking or typing in the office starts that time again, and 30 seconds before the end it says so. Work in other programs doesn't count. It also locks with the window closed, and after the computer has slept.
 - **Locked**, the page shows the time and how many sessions need you, never which. Every open window of the office is locked, and one password opens them all. Alerts say only "A session needs you".
 - **Everything goes on:** sessions, tasks and what runs in terminals. After you unlock, your terminal is back where it was.
 - **Five wrong passwords** cost half a minute, five more a minute, and so on up to five minutes.
@@ -166,7 +172,7 @@ You can also click a person, the table, the arcade machine, the record player or
 
 ## Walk around
 
-Click **Walk** and you're in the office yourself. Click the floor or use W A S D (Shift is faster), and click people, chairs and things, or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
+Click **Walk** and you're in the office yourself. Move the mouse to look around, as in a game, and walk with W A S D (Shift is faster). The dot in the middle shows what a click uses: people, chairs, things and the floor. Or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Esc gives the mouse back, for example to use the sidebar, and a click on the room takes it again. If you'd rather drag, press M or switch off **Mouse look**. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
 
 ## People
 
@@ -259,7 +265,7 @@ With `--control`, open questions and your messages also pass through the office 
 
 The office looks for a new version every 15 minutes and tells you at the left. **Settings**, **About** has the file for your computer and what to do with it. You can switch the look off there.
 
-After installing it, the office has to start again. If something still runs in one of its terminals, it stays open, also when you close its window, and so the old version goes on. The office then says **Restart for version …** at the left. That ends what runs in its terminals, and asks first.
+After installing it, the office has to start again. If something still runs in one of its terminals, it stays open, also when you close its window, and so the old version goes on. The office then says **Restart for version …** at the left. That stops what runs in its terminals, and asks first. You can carry on afterwards.
 
 With git, run `git pull`, start the office again and reload the page.
 

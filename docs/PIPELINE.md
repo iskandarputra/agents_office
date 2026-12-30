@@ -28,7 +28,7 @@ The coffee robot comes from the public description of Apptronik's Apollo, about 
 ```bash
 sh robot/fetch.sh                      # at a fixed version
 (cd robot && npm install)
-node robot/robot.mjs                   # writes site/robot.json, about a minute
+node robot/robot.mjs                   # writes site/robot.bin, about a minute
 ```
 
 It simplifies each part twice, once for close up and once for shadows, reflections and far away. It leaves out nothing that moves, and adds simple hands with fingers.
@@ -47,9 +47,9 @@ Run one step or several: `python make.py model bake split light denoise room`.
 | `split` | `split.py` | Finds parts narrower than 5 pixels in the light map and gives them light per vertex |
 | `light` | `lightmaps.py`, `light.py` | Six light maps: sky (S), sun after its first bounce (U) and lamps (L), for the shell (A) and the furniture (B) |
 | `denoise` | `denoise.py` | Fills the gaps, removes noise, adds S and U, and saves `site/tex/lm_*.jpg` |
-| `room` | `export.py`, `pack.py` | `site/room.json` and the textures as WebP |
-| `chair` | `chair.py` | `site/chair.json`. Chairs move, so they aren't in the light maps |
-| `people` | `people/*.mjs`, `people/textures.py` | one `.glb` and the pictures for each person in `site/people/`, `clips.json`, `play.json` (movements for off duty) |
+| `room` | `export.py`, `pack.py` | `site/room.bin` and the textures as WebP |
+| `chair` | `chair.py` | `site/chair.bin`. Chairs move, so they aren't in the light maps |
+| `people` | `people/*.mjs`, `people/textures.py` | one `.glb` and the pictures for each person in `site/people/`, `clips.bin`, `play.bin` (movements for off duty) |
 
 Which steps you need:
 
@@ -63,16 +63,16 @@ Which steps you need:
 
 ## Light
 
-- Lengths are metres. The light is in real proportions, not real units: only the balance between sky, sun and lamps matters. `RD` and `RL` in `site/js/core.js` give the brightest value a light map can hold, and must match `R` in `denoise.py`. `RV` in `export.py` does the same for light per vertex and is saved in `room.json`.
+- Lengths are metres. The light is in real proportions, not real units: only the balance between sky, sun and lamps matters. `RD` and `RL` in `site/js/core.js` give the brightest value a light map can hold, and must match `R` in `denoise.py`. `RV` in `export.py` does the same for light per vertex and is saved in `room.bin`.
 - Light maps are 3072 × 3072 with 16 samples per pixel, then cleaned with Blender's noise removal. For more samples: `python lightmaps.py 3072 64`, then `make.py denoise`.
 - Direct sun is left out, because the page draws it live. `SUN` in `site/js/room.js` and in `light.py` must stay the same direction.
-- The page checks nothing: if light maps and `room.json` come from different runs of `bake`, the light lands in the wrong places. Always run `room` after `bake`.
+- The page checks nothing: if light maps and `room.bin` come from different runs of `bake`, the light lands in the wrong places. Always run `room` after `bake`.
 
 ## Packed files
 
-`room.json` and `chair.json` hold a list of meshes and one block of numbers. `pack.py` writes them and `geom()` in `core.js` reads them. Positions are stored as whole numbers within each mesh's own box. Mesh names are `kind__group__surface`: kind `l` has a light map, `v` has light per vertex.
+All five have the same form: the length of a JSON text, that text, then the numbers (`pack.mjs`, `pack.py`, read by `getPack()` in `core.js`). `room.bin` and `chair.bin` hold a list of meshes and one block of numbers. `pack.py` writes them and `geom()` in `core.js` reads them. Positions are stored as whole numbers within each mesh's own box. Mesh names are `kind__group__surface`: kind `l` has a light map, `v` has light per vertex.
 
-`clips.json` holds the movements for men and women separately, 15 or 30 frames a second. Bones that don't move in a clip are stored once.
+`clips.bin` holds the movements for men and women separately, 15 or 30 frames a second. Bones that don't move in a clip are stored once.
 
 ## Fragile spots
 

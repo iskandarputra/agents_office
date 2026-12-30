@@ -93,6 +93,7 @@ const make = async (quit, restart = null) => {
     usageFile: path.join(ensureDir(), 'usage.jsonl'),
     workFile: path.join(ensureDir(), 'work.jsonl'),
     costsFile: path.join(ensureDir(), 'costs.json'),
+    openFile: path.join(ensureDir(), 'terminals.json'),
     tasksFile: path.join(ensureDir(), 'tasks.json'),
     budgetFile: path.join(ensureDir(), 'budget.json'),
     computers: () => config().computers || [],
@@ -130,6 +131,7 @@ const stopWith = (o) => {
   };
   process.on('SIGINT', end);
   process.on('SIGTERM', end);
+  process.on('SIGHUP', end); // the terminal it was started in was closed
   /** Closes this office and starts the one that is installed now. Only after closing: the new one would leave to an office that is still there. */
   end.again = () => {
     after = () => spawn(process.execPath, [process.argv[1], 'app', ...rest.filter((x) => x !== '--background')], { detached: true, stdio: 'ignore' }).unref();
@@ -180,6 +182,11 @@ async function app() {
       break;
     } catch (e) {
       if (e.code !== 'EADDRINUSE' || i > 20) throw e;
+      // started twice at the same moment, and the other one was faster. Two would write the same files
+      if ((await there(port)) === 'office') {
+        if (!has('--background')) await show();
+        process.exit(0);
+      }
       port++; // something else has it
     }
   if (c.port !== port || place || packed()) {
@@ -203,6 +210,9 @@ try {
     const want = one('--port'),
       port = want === undefined ? config().port : Number(want);
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail('The port must be a number from 1 to 65535.');
+    // the one that runs already uses the same files
+    if (port !== config().port && (await there(config().port)) === 'office')
+      fail(`The office is already running at http://127.0.0.1:${config().port}. To close it, run: node bin/office.mjs stop\nFor a second one with files of its own, set AGENT_OFFICE_DIR to another folder.`);
     let o;
     stopWith(() => o);
     o = await make(null);

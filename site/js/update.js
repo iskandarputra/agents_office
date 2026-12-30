@@ -3,7 +3,7 @@ import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.later';
 /** The version of this page. After an update the page is new already, while the program that runs can still be the old one. */
-export const VERSION = '1.17.0';
+export const VERSION = '1.18.0';
 const newer = (a, b) => !!a && !!b && a.localeCompare(b, 'en', { numeric: true }) > 0;
 /** The version that is installed but doesn't run yet, or ''. */
 export const waiting = (now) => (now?.installed ? now.installed : newer(VERSION, now?.version) ? VERSION : '');
@@ -11,7 +11,7 @@ export const waiting = (now) => (now?.installed ? now.installed : newer(VERSION,
 export function wait(now) {
   const v = waiting(now),
     n = now.running;
-  return `Version ${v} is installed, but ${now.version} still runs.${n ? ` ${n === 1 ? 'A terminal is' : `${n} terminals are`} open in it, and restarting ends ${n === 1 ? 'it' : 'them'}.` : ''}${
+  return `Version ${v} is installed, but ${now.version} still runs.${n ? ` ${n === 1 ? 'A terminal is' : `${n} terminals are`} open in it. Restarting stops ${n === 1 ? 'it' : 'them'}, and you can open ${n === 1 ? 'it' : 'them'} again afterwards.` : ''}${
     now.restart ? '' : now.kind ? ' Choose Settings, Set up, Quit the office. Then open Agent Office again.' : ' Close the office where you started it, and start it again.'
   }`;
 }
@@ -116,7 +116,7 @@ export function startUpdates(page) {
     await load(true);
     if (now.running && Date.now() - sure > 6000) {
       sure = Date.now();
-      return page.say('What runs in the office’s terminals would end. Click again to restart.');
+      return page.say('What runs in the office’s terminals will stop. You can open it again afterwards. Click again to restart.');
     }
     if (!(await send('restart', {}, false))) return;
     page.say('The office starts again in a new window. You can close this one.', 60e3);

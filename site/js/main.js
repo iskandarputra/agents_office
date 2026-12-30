@@ -24,6 +24,8 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
+import { kinds, rows, sum } from './team.js';
+import { Teams } from './teamsign.js';
 import { TermSettings } from './termset.js';
 import { Lock } from './lock.js';
 import { Session } from './session.js';
@@ -43,12 +45,13 @@ import { Yours, ITEMS } from './yours.js';
 import { Alerts } from './alerts.js';
 import { Control } from './control.js';
 import { You } from './you.js';
+import { pace, HALF } from './pace.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
 import { FunUI } from './fun/ui.js';
 import { Sound } from './fun/sound.js';
-import { getJSON } from './core.js';
+import { getPack, again } from './core.js';
 import { Body } from './robot/body.js';
 import { Gear } from './robot/gear.js';
 import { Coffee } from './robot/coffee.js';
@@ -282,6 +285,8 @@ const keys = {},
   ptr = new Map();
 let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => {
+  if (you.aiming) return ui.thing(null);
+  drag.took = you.on && e.pointerType === 'mouse' && e.button === 0 && !you.busy() && you.grab(); // this click only gives the room the mouse
   canvas.setPointerCapture(e.pointerId);
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   drag.on = 1;
@@ -294,6 +299,12 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.focus({ preventScroll: true });
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (you.aiming) {
+    for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) you.aim(x.movementX, x.movementY);
+    hover.x = innerWidth / 2;
+    hover.y = innerHeight / 2;
+    return;
+  }
   hover.x = e.clientX;
   hover.y = e.clientY;
   if (!ptr.has(e.pointerId)) return;
@@ -321,11 +332,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag.moved > 6) mark('');
 });
 const up = (e) => {
+  if (you.aiming && !ptr.has(e.pointerId)) return void (e.type === 'pointerup' && e.button === 0 && pickAt(innerWidth / 2, innerHeight / 2));
   ptr.delete(e.pointerId);
   if (ptr.size < 2) pinch = 0;
   if (!ptr.size) {
     drag.on = 0;
-    if (drag.moved < 7 && e.type === 'pointerup') pickAt(e.clientX, e.clientY);
+    if (drag.moved < 7 && e.type === 'pointerup' && !drag.took) pickAt(e.clientX, e.clientY);
   }
 };
 canvas.addEventListener('pointerup', up);
@@ -378,6 +390,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
+  if (you.on && !e.repeat && /^m$/i.test(e.key)) you.steerBy(!you.set.mouse);
   if (you.on && !e.repeat && /^[ev]$/i.test(e.key)) e.key.toLowerCase() === 'e' ? you.use() : you.see(!you.first);
   if (!e.repeat && e.key.toLowerCase() === 'h') {
     LOOK.tags = !LOOK.tags;
@@ -385,6 +398,7 @@ addEventListener('keydown', (e) => {
     ui.say(LOOK.tags ? 'Floating names on' : 'Floating names hidden');
   }
   if (e.key === 'Escape') {
+    if (performance.now() - (you.freed || -1e3) < 300) return; // this Esc gave the mouse back
     if (you.on && !sel && $('thing').hidden && $('fun').hidden) return you.leave();
     if (!$('fun').hidden) ui.open(false);
     if (brief.open) brief.close();
@@ -617,6 +631,7 @@ let room,
   cubeCam,
   tod = 1,
   envDirty = 0;
+let teams;
 const ring = new THREE.Mesh(
   new THREE.RingGeometry(0.36, 0.395, 64).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0x35c7a5, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -898,11 +913,6 @@ function offPanel(a) {
 }
 function roster() {
   header();
-  const W = sim.waiting || [];
-  $('more').hidden = !W.length;
-  if (W.length)
-    $('more').textContent =
-      `${W.length} more ${W.length > 1 ? 'are' : 'is'} working, but the room is full: ${W.map((x) => `${x.name} (${x.text})`).join(', ')}`;
   const offs = sim.agents.filter((a) => a.off);
   $('offs').hidden = !offs.length;
   $('offh').textContent = `Off duty (${offs.length})`;
@@ -914,22 +924,101 @@ function roster() {
   $('rosterb').classList.toggle('on', !!need);
   const short = need ? (need > 1 ? `${need} need you` : '1 needs you') : 'Agents';
   if ($('rosterb').lastChild.textContent !== short) $('rosterb').lastChild.textContent = short;
-  // who needs you first, then in the order they came, helpers right under their session
-  const place = (a) => (a.off ? a.i : (a.order ?? a.i)),
-    boss = (a) => sim.ids?.get(a.d?.parent) || a,
-    by = (a, b) =>
-      (asks(b) ? 1 : 0) - (asks(a) ? 1 : 0) ||
-      place(boss(a)) - place(boss(b)) ||
-      (boss(a) !== a) - (boss(b) !== b) ||
-      place(a) - place(b);
-  people($('list'), sim.agents.filter((a) => !a.off).sort(by));
-  people($('offlist'), offs.sort(by));
+  team();
+  people($('offlist'), offs.sort((a, b) => a.i - b.i));
+}
+const unfolded = new Set(), // sessions whose helpers all show
+  extra = new Map(); // rows that stand for nobody in the room: a team, or somebody without a seat
+/** The list: who needs you first, then in the order they came, helpers right under their session. A big team is folded into one row. */
+function team() {
+  const seen = new Set(),
+    own = (key, d) => {
+      seen.add(key);
+      if (extra.has(key)) return extra.get(key);
+      const li = el('li'),
+        b = el('button');
+      b.type = 'button';
+      b.append(el('i'), el('b'), el('span'));
+      b.children[0].setAttribute('aria-hidden', true);
+      if (key.startsWith('team ')) {
+        b.className = 'team';
+        b.onclick = () => {
+          unfolded.delete(d.id) || unfolded.add(d.id);
+          team();
+        };
+      } else {
+        b.className = 'away';
+        b.onclick = () => {
+          const boss = sim.ids.get(d.parent);
+          if (boss) select(boss);
+          else ui.say('There’s no free seat for this one. It works all the same.');
+        };
+      }
+      li.append(b);
+      extra.set(key, li);
+      return li;
+    };
+  const order = [],
+    shows = new Set();
+  for (const r of rows(sim.stats.agents, unfolded, sel?.d?.id)) {
+    if (r.fold) {
+      const li = own(`team ${r.fold.id}`, r.fold),
+        b = li.firstChild,
+        [i, t, s] = b.children,
+        n = String(r.kids.length);
+      b.setAttribute('aria-expanded', r.open);
+      if (i.textContent !== n) i.textContent = n;
+      if (t.textContent !== `${n} helpers`) t.textContent = `${n} helpers`;
+      const x = sum(r.fold, r.kids);
+      if (s.textContent !== x) s.textContent = x;
+      b.classList.toggle('need', r.kids.some((k) => k.state === 'need'));
+      order.push(li);
+      continue;
+    }
+    const a = sim.ids.get(r.d.id);
+    if (a) {
+      shows.add(a);
+      order.push(a.btn.parentNode);
+      people(null, [a]);
+      continue;
+    }
+    const li = own(r.d.id, r.d),
+      b = li.firstChild,
+      need = r.d.state === 'need',
+      text = need ? 'Needs you' : r.d.text || 'Working';
+    if (b.children[1].textContent !== r.d.name) {
+      b.children[1].textContent = r.d.name;
+      b.children[0].textContent = r.d.name[0]?.toUpperCase() || '';
+    }
+    if (b.children[2].textContent !== text) b.children[2].textContent = text;
+    b.classList.toggle('sub', !!r.sub);
+    b.classList.toggle('need', need);
+    b.children[0].style.setProperty('--c', STATE[need ? 'need' : r.d.state === 'think' ? 'think' : ['idle', 'failed'].includes(r.d.state) ? (r.d.state === 'idle' ? 'rest' : 'failed') : 'work'][1]);
+    order.push(li);
+  }
+  for (const [k, li] of extra)
+    if (!seen.has(k)) {
+      li.remove();
+      extra.delete(k);
+    }
+  // somebody who is just leaving has no session any more. In a folded team nobody sees them go
+  for (const a of sim.agents)
+    if (!a.off && !shows.has(a)) {
+      const folded = sim.stats.agents.some((d) => d.id === a.d?.id) || extra.has(`team ${a.d?.parent}`);
+      a.btn.parentNode.hidden = folded;
+      order.push(a.btn.parentNode);
+      people(null, [a]);
+    } else if (!a.off) a.btn.parentNode.hidden = false;
+  order.forEach((li, i) => $('list').children[i] !== li && $('list').insertBefore(li, $('list').children[i] || null));
+  const all = (sim.waiting || []).length;
+  $('more').hidden = !all;
+  if (all) $('more').textContent = `${all} ${all > 1 ? 'work' : 'works'} without a seat in the room.`;
 }
 function people(L, order) {
   order.forEach((a, i) => {
     const b = a.btn,
       s = STATE[a.state];
-    if (L.children[i] !== b.parentNode) L.insertBefore(b.parentNode, L.children[i]);
+    if (L && L.children[i] !== b.parentNode) L.insertBefore(b.parentNode, L.children[i]);
     if (b._s !== a.state + a.doing + a.name + a.says) {
       b._s = a.state + a.doing + a.name + a.says;
       b.children[1].textContent = a.name;
@@ -1043,8 +1132,8 @@ async function start() {
     startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
   });
   const all = firstLooks(now || demo.list);
-  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getJSON('robot.json', progress)]);
-  await addClips(l, 'play.json', progress);
+  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getPack('robot.bin', progress)]);
+  await addClips(l, 'play.bin', progress);
   // pictures of somebody who comes in later go to the graphics card one at a time, so that nothing stutters
   l.warm = async (L) => {
     for (const t of L) {
@@ -1191,6 +1280,7 @@ async function start() {
     who,
     alerts,
     control,
+    lock,
     yours,
     brief,
     setup,
@@ -1279,6 +1369,7 @@ function firstLooks(agents) {
 function open() {
   staff ||= new Staff(lib, room, scene, () => sim.looks());
   sim = new Live(lib, room, scene);
+  teams = new Teams(scene);
   sim.onJoin = join;
   sim.onLeave = gone;
   sim.onEvent = () => {};
@@ -1422,7 +1513,8 @@ function livePanel(a) {
   $('pstate').textContent = `${st[0]} for ${lasted(now - d.since)}`;
   $('pstate').style.setProperty('--c', st[1]);
   $('pth').textContent = 'Now';
-  $('ptask').textContent = d.text;
+  const asker = (!d.need && (sim.waiting || []).find((k) => k.parent === d.id && k.state === 'need')) || d; // a helper without a seat
+  $('ptask').textContent = asker === d ? d.text : `${asker.name}: ${asker.text}`;
   $('pdoing').textContent = d.ask ? `You asked: ${d.ask}` : '';
   $('prog').hidden = !d.tasks;
   if (d.tasks) {
@@ -1431,7 +1523,7 @@ function livePanel(a) {
     $('ppc').textContent = `${d.done} of ${d.tasks}`;
   }
   const mine = !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
-  control.show(mine ? d : null);
+  control.show(mine ? asker : null);
   session.card(mine ? d : null);
   if (!mine) $('ask').hidden = true;
   const f = [
@@ -1444,7 +1536,7 @@ function livePanel(a) {
     ['Tokens', used && `${short(used.in + used.write)} in, ${short(used.out)} out`],
     ['Steps taken', d.tools],
     ['Failed steps', d.errors],
-    ['Helpers', kids.map((k) => k.name).join(', ')],
+    ['Helpers', kinds(kids)],
   ].filter((x) => x[1]);
   $('facts').hidden = false;
   $('facts').replaceChildren(...f.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
@@ -1488,19 +1580,27 @@ function aside() {
   roster();
   panel();
 }
+// The graphics card can forget everything, for example after the computer slept. three.js sends it all again, but tex() let go of the pictures
+let lost = false;
+$('view').addEventListener('webglcontextlost', () => (lost = true));
+$('view').addEventListener('webglcontextrestored', async () => {
+  await again();
+  lost = renderer.getContext().isContextLost();
+  envDirty = 1;
+  if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+});
 function loop(now) {
   if (resting) return;
   raf = requestAnimationFrame(loop);
-  if (document.hidden) {
+  if (document.hidden || lost) {
     prev = now;
     return;
   }
   const raw = now - (prev || now - 16),
-    away = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
-  // you work in another window: half as many pictures are enough, and your computer keeps its power for your work
-  if (away && raw < 30) return;
+    least = T.slow || window.__test ? 0 : pace({ idle: now - touched, focus: document.hasFocus(), active: !!(you.on || sim.fun?.my || drag.on) });
+  if (raw < least) return;
   prev = now;
-  if (!away) tune(raw);
+  if (least < HALF) tune(raw);
   let r = Math.min(raw, 500);
   while (r > 60) {
     frame(50, false, true);
@@ -1613,6 +1713,7 @@ function frame(ms, first, dry) {
   }
   scr.theme = LOOK.theme || 'hq';
   scr.update(first ? 1 : dt, sim);
+  teams.update(sim, sel, first ? 1 : dt);
   const hi = !cam.out && !indoors(camera.position);
   if (hi !== ceilHidden) showCeil(!hi);
   beyond(hi);
@@ -1662,6 +1763,7 @@ function frame(ms, first, dry) {
         o = you.on && !hover.a && !hover.thing && !sim.fun?.my ? you.hover(ray.ray) : null;
       if (you.on && !hover.a && !hover.thing) canvas.style.cursor = o ? 'pointer' : 'default';
       h.hidden = (!hover.thing && !o?.name) || !$('thing').hidden;
+      $('aim').classList.toggle('on', !!(hover.a || hover.thing || o?.name));
       if (!h.hidden) {
         h.textContent = hover.thing ? ui.label(hover.thing) : o.name;
         h.style.transform = `translate(${hover.x + 14}px,${hover.y + 16}px)`;
@@ -1746,7 +1848,8 @@ $('follow').onclick = () => {
   followed();
 };
 $('need').onclick = () => {
-  const a = sim.agents.filter(asks),
+  // a helper without a seat is answered at its session's desk
+  const a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent))])].filter(Boolean),
     b = a[(a.indexOf(sel) + 1) % a.length];
   if (b) select(b);
 };
@@ -1758,7 +1861,16 @@ $('tod').oninput = (e) => {
   }
   light(+e.target.value / 100);
 };
-$('about').onclick = () => $('info').showModal();
+$('about').onclick = () => {
+  $('info').showModal();
+  contributors();
+};
+/** Everybody in contributors.json, which tools/contributors.mjs writes. Names only: a picture would have to come from GitHub. */
+async function contributors() {
+  if ($('infoc').children.length) return;
+  const l = await fetch('contributors.json').then((r) => r.json()).catch(() => []);
+  $('infoc').replaceChildren(...l.map((n) => Object.assign(el('a', '', n), { href: `https://github.com/${encodeURIComponent(n)}`, target: '_blank', rel: 'noopener' })));
+}
 $('pic').onclick = () => {
   picture(); // Automatic may have stepped down since
   $('picd').showModal();
@@ -1866,14 +1978,16 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]');
   if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
 });
-const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, lost: () => control.load(), opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
 new TermSettings(terminal);
 const lock = new Lock({
   key: () => control.key,
   say: (t) => ui.say(t),
   shut() {
     rest(true, 'lock');
+    you.release();
     terminal.last = terminal.at;
+    terminal.clear();
     alerts.hush(true);
   },
   need: () => alerts.nameless(),
@@ -1916,6 +2030,7 @@ const yours = new Yours({
     if (!sim || !scr) return;
     if (what === 'art') scr.hang(yours.set.art);
     if (what === 'present') {
+      setTimeout(() => terminal.save()); // a hidden terminal covers nothing
       if (brief.open) brief.close();
       select(null);
       if (newest) {

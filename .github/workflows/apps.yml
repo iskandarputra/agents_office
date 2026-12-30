@@ -29,6 +29,12 @@ jobs:
         with: { node-version: 24 }
       - name: Unit tests
         run: npm test
+      # a release never misses somebody, also when the list on main isn't new yet. Without GitHub it builds with the list that is there
+      - name: Contributors
+        shell: bash
+        run: node tools/contributors.mjs || true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Build for Linux
         if: runner.os == 'Linux'
         run: |

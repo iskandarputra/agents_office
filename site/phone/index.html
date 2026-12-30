@@ -2,29 +2,81 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eceeed" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#101416" media="(prefers-color-scheme:dark)">
 <title>Agent office</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Ctitle%3EAgent%20office%3C%2Ftitle%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23262c30%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230e1113%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22e%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.3%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.1%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22m%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22512%22%20height%3D%22512%22%3E%3Cpath%20d%3D%22M0%200h512v512H0z%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22339%22%20cy%3D%22256%22%20r%3D%22104%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M154%2024h204c91%200%20130%2039%20130%20130v204c0%2091-39%20130-130%20130H154c-91%200-130-39-130-130V154C24%2063%2063%2024%20154%2024z%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M154%2026h204c90%200%20128%2038%20128%20128v204c0%2090-38%20128-128%20128H154c-90%200-128-38-128-128V154C26%2064%2064%2026%20154%2026z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23e%29%22%20stroke-width%3D%224%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke-width%3D%2246%22%20transform%3D%22translate%2812.800%2012.800%29%20scale%28.95%29%22%3E%3Cg%20stroke%3D%22%23f4f6f6%22%20mask%3D%22url%28%23m%29%22%3E%3Ccircle%20cx%3D%22173%22%20cy%3D%22256%22%20r%3D%2270%22%2F%3E%3Cpath%20d%3D%22M243%20163v186%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22339%22%20cy%3D%22256%22%20r%3D%2270%22%20stroke%3D%22%23f5a03a%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E%0A">
 <style>
-:root{color-scheme:light dark;--bg:#f3f4f3;--card:#fff;--ink:#181c1e;--soft:#565f63;--line:#d9dddc;--well:#e6e9e8;--need:#a84d00;--on:#f3f4f3}
-@media(prefers-color-scheme:dark){:root{--bg:#14181a;--card:#1f2527;--ink:#eef1f1;--soft:#a7b1b4;--line:#353d40;--well:#2a3134;--need:#ffb45c;--on:#14181a}}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:640px;padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-h1{margin:0 0 4px;font-size:24px}h2{margin:26px 0 8px;font-size:17px}
+@font-face{font-family:"Instrument Sans";src:url(font.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#eceeed,#101416);--card:light-dark(#fff,#1b2124);--ink:light-dark(#121619,#f3f5f5);--soft:light-dark(#515a5f,#aab4b8);--line:light-dark(#dfe3e2,#2c3437);--well:light-dark(#eef1f0,#262e31);--on:light-dark(#fff,#121619);--amber:#f5a03a;--need:light-dark(#9a4700,#ffb863);--warm:light-dark(#fff3e2,#2d2418)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:640px;min-height:100dvh;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.45 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;font-weight:600}
+header svg{width:32px;height:32px}
+#live{display:inline-flex;align-items:center;gap:7px;margin-left:auto;padding:5px 12px;border-radius:14px;background:var(--card);color:var(--soft);font-size:13px;font-weight:500}
+#live::before{content:"";width:8px;height:8px;border-radius:50%;background:#8d979b}
+.on #live::before{background:#22a06b;animation:live 2.4s infinite}
+@keyframes live{50%{box-shadow:0 0 0 5px rgb(34 160 107/.18)}}
+h1{margin:30px 0 22px;font-size:30px;line-height:1.14;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+h2{margin:26px 4px 8px;color:var(--soft);font-size:14px;font-weight:600}
 p{margin:0 0 10px}small,.soft{color:var(--soft);font-size:14px}
-.card{margin:0 0 12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
-.card>b{display:block;font-size:17px}.card.need>b{color:var(--need)}
-pre{max-height:45vh;margin:4px 0 12px;padding:12px;overflow:auto;border-radius:12px;background:var(--well);font:14px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-textarea,input[type=text]{width:100%;margin:6px 0 10px;padding:12px;border:0;border-radius:12px;background:var(--well);color:inherit;font:inherit}
-fieldset{margin:0 0 12px;padding:0;border:0}legend{margin-bottom:6px;padding:0;font-weight:600}
-label{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:8px 0}label input{flex:none;width:20px;height:20px;margin:2px 0}label small{display:block}
-.row{display:flex;gap:10px}.row button{flex:1}
-button{min-height:50px;padding:10px 16px;border:0;border-radius:14px;background:var(--well);color:inherit;font:600 16px/1.2 inherit;font-family:inherit}
-button.main{background:var(--ink);color:var(--on)}button:disabled{opacity:.45}
-summary{min-height:44px;line-height:44px;cursor:pointer}
+.card{position:relative;margin:0;padding:15px 16px 15px 42px;background:var(--card);animation:in .35s cubic-bezier(.2,.8,.3,1) both}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.card>b{display:flex;gap:10px;align-items:baseline;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.card time{flex:none;margin-left:auto;color:var(--soft);font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+.card>small{display:block;overflow-wrap:anywhere}
+/* the sessions: rows of one box, with a dot that says how each is doing */
+#list .card+.card::before{content:"";position:absolute;left:42px;right:0;top:0;height:1px;background:var(--line)}
+#list .card:first-child{border-radius:22px 22px 0 0}#list .card:last-child{border-radius:0 0 22px 22px}#list .card:only-child{border-radius:22px}
+#list .card::after{content:"";position:absolute;left:18px;top:22px;width:10px;height:10px;border-radius:50%;background:#8d979b}
+#list .work::after{background:#22a06b}#list .think::after{background:#3f7fe0}#list .need::after{background:var(--amber)}#list .failed::after{background:#d8483b}
+#list :is(.work,.think)::after{animation:busy 1.6s infinite}
+@keyframes busy{50%{opacity:.4}}
+#list:empty+*{display:none}
+/* a question */
+#asks .card{margin:0 0 14px;padding:18px 18px 0;border-radius:26px;box-shadow:0 0 0 1.5px var(--amber),0 16px 36px -20px rgb(245 160 58/.6)}
+#asks .card>b{color:var(--need)}
+#asks .card>p{margin:4px 0 12px;font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+#asks .card>small{margin:0 2px 2px}
+pre{max-height:42vh;margin:4px 0 12px;padding:13px 14px;overflow:auto;border-radius:16px;background:var(--well);font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea,input[type=text]{width:100%;margin:6px 0 10px;padding:13px 15px;border:0;border-radius:16px;background:var(--well);color:inherit;font:inherit}
+::placeholder{color:var(--soft);opacity:1}
+fieldset{margin:6px 0 12px;padding:0;border:0}legend{margin-bottom:10px;padding:0;font-size:19px;font-weight:600;line-height:1.3}
+label{display:flex;gap:12px;align-items:flex-start;min-height:52px;margin:0 0 8px;padding:13px 15px;border-radius:16px;background:var(--well);transition:background .15s,box-shadow .15s}
+label:has(:checked){background:var(--warm);box-shadow:inset 0 0 0 1.5px var(--amber)}
+label input{flex:none;width:20px;height:20px;margin:2px 0;accent-color:light-dark(#121619,#f5a03a)}label small{display:block}
+/* what you answer with stays where your thumb is, however long the question is */
+#asks .row{position:sticky;bottom:0;display:flex;gap:10px;margin:0 -18px;padding:12px 18px max(16px,env(safe-area-inset-bottom));border-radius:0 0 26px 26px;background:linear-gradient(transparent,var(--card) 14px)}
+#asks .row button{flex:1}
+#asks .row+small{display:block;padding:0 0 14px;color:var(--need)}#asks .row+small:empty{display:none}
+button{position:relative;min-height:54px;padding:10px 16px;overflow:hidden;border:0;border-radius:18px;background:var(--well);color:inherit;font:600 16px/1.2 "Instrument Sans",system-ui,sans-serif;transition:transform .12s,opacity .2s;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button.main{background:var(--ink);color:var(--on)}button:disabled{opacity:.5}
+button.wait::after{content:"";position:absolute;inset:0;background:currentColor;opacity:.22;transform-origin:left;animation:fill .9s linear both}
+@keyframes fill{from{transform:scaleX(0)}}
+details{margin-top:8px}
+summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;background:var(--well);font-size:14.5px;font-weight:600;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+details textarea{display:block;margin-top:10px}details button{min-width:110px;margin-right:12px}
+#how{display:none;margin:0;padding:6px 20px;border-radius:24px;background:var(--card);list-style:none;counter-reset:n}
+.new #how{display:block}.new :is(#live,h2){display:none}
+#how li{display:flex;gap:14px;padding:16px 0;counter-increment:n}#how li+li{border-top:1px solid var(--line)}
+#how li::before{content:counter(n);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--on);font-size:14px;font-weight:600}
+#done{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:9px;padding:14px 22px;border-radius:28px;background:var(--ink);color:var(--on);font-weight:600;white-space:nowrap;opacity:0;transform:translateY(24px);transition:.28s cubic-bezier(.2,1.2,.4,1);pointer-events:none}
+#done.show{opacity:1;transform:none}
+#done svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:3px solid #2b7de0;outline-offset:2px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 </style>
-<h1>Agent office</h1>
-<p id="said" class="soft" role="status">One moment.</p>
-<div id="asks"></div>
-<div id="list"></div>
+<body>
+<header><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#262c30"/><stop offset="1" stop-color="#0e1113"/></linearGradient><linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><path d="M0 0h512v512H0z" fill="#fff"/><circle cx="339" cy="256" r="104"/></mask></defs><path d="M154 24h204c91 0 130 39 130 130v204c0 91-39 130-130 130H154c-91 0-130-39-130-130V154C24 63 63 24 154 24z" fill="url(#g)"/><path d="M154 26h204c90 0 128 38 128 128v204c0 90-38 128-128 128H154c-90 0-128-38-128-128V154C26 64 64 26 154 26z" fill="none" stroke="url(#e)" stroke-width="4"/><g fill="none" stroke-width="46" transform="translate(12.800 12.800) scale(.95)"><g stroke="#f4f6f6" mask="url(#m)"><circle cx="173" cy="256" r="70"/><path d="M243 163v186"/></g><circle cx="339" cy="256" r="70" stroke="#f5a03a"/></g></svg>
+Agent office<span id="live">Connecting</span></header>
+<h1 id="said" role="status">One moment.</h1>
+<ol id="how"><li><span>On your computer, open <b>Settings</b>, <b>Set up</b>.</span></li><li><span>Switch on <b>Answer from my phone</b>.</span></li><li><span>Scan the code with this phone’s camera.</span></li></ol>
+<main><div id="asks"></div>
+<h2 id="listh" hidden>Sessions</h2>
+<div id="list"></div></main>
+<div id="done" role="status"></div>
 <script type="module" src="phone.js"></script>
 </html>

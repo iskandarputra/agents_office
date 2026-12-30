@@ -162,4 +162,4 @@ for o in J:
         dict(uv=np.round(uv[li], 4).astype(np.float32) + 0.0, ao=(c[vi[li]] * 255).astype(np.uint8)),
         kind="d",
     )
-P.save(SITE + "chair.json")
+P.save(SITE + "chair.bin")

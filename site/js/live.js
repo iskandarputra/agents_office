@@ -4,6 +4,7 @@ import { Office, Agent, PLACES, yawOf, IN, OUT, HALL } from './sim.js';
 import { GROUND } from './street.js';
 import { damp, wrap } from './people.js';
 import { cast, keyOf } from './cast.js';
+import { SEATED } from './team.js';
 
 const R = Math.random,
   U = (a, b) => a + R() * (b - a),
@@ -126,6 +127,8 @@ export class Live extends Office {
   }
   freeSeat(d) {
     if (this.real.length >= ROOM_FOR) return null;
+    // one session's helpers don't take every seat from the others. The rest of a big team is on its sign, see team.js
+    if (d.parent && this.real.filter((a) => a.d.parent === d.parent && !a.leaving).length >= SEATED) return null;
     const taken = new Set(this.real.map((a) => a.home)),
       // somebody off duty in a chair doesn't keep it: that person takes the session, see call()
       free = this.seats.filter((s) => s.id !== 13 && !taken.has(s) && (!s.who || (s.who.off && !s.who.going))),

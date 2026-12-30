@@ -54,7 +54,8 @@ export class You {
     this.first = false;
     this.yaw = this.pitch = 0;
     this.eye = new V();
-    this.set = { look: null, first: false };
+    this.set = { look: null, first: false, mouse: true };
+    this.wants = false; // the mouse belongs to the room as soon as nothing else needs it
     try {
       Object.assign(this.set, JSON.parse(localStorage.getItem(KEY)));
     } catch {
@@ -81,12 +82,86 @@ export class You {
   wire() {
     $('youb').onclick = () => (this.on ? this.leave() : this.enter());
     $('youx').onclick = () => this.leave();
+    $('youmouse').onclick = () => this.steerBy(!this.set.mouse);
+    document.addEventListener('pointerlockchange', () => this.held_());
     $('youview').onclick = () => this.see(!this.first);
     $('youlook').onclick = () => this.a && this.page.who.open(this.a);
     $('youuse').onclick = () => this.use();
     for (const b of document.querySelectorAll('#youbar [data-y]')) b.onclick = () => this.run(this.gesture(b.dataset.y));
     // the keys go on working after a click on the bar
     $('youbar').addEventListener('click', () => !document.querySelector('dialog[open]') && $('view').focus({ preventScroll: true }));
+  }
+  // ---- the mouse, as in a game: it turns you directly, and the middle of the picture is what you point at
+  get aiming() {
+    return !!document.pointerLockElement;
+  }
+  /** Something on the page needs the mouse: a panel, a window, a game, the terminal. */
+  busy() {
+    return !!(document.querySelector('dialog[open]') || !$('panel').hidden || !$('thing').hidden || !$('fun').hidden || !$('term').hidden || document.body.classList.contains('locked') || this.sim?.fun?.my);
+  }
+  /** Returns whether the room may have the mouse now; it gets it a moment later. */
+  grab() {
+    if (!this.on || !this.set.mouse || this.page.coarse || this.no > 1 || this.aiming || this.busy()) return false;
+    this.wants = true;
+    if (this.asking) return true;
+    this.asking = true;
+    const no = () => {
+      this.wants = false; // a click asks again. After two in a row, dragging has to do
+      this.no = (this.no || 0) + 1;
+    };
+    try {
+      Promise.resolve($('view').requestPointerLock()).catch(no).finally(() => (this.asking = false));
+    } catch {
+      no();
+      this.asking = false;
+    }
+    return true;
+  }
+  /** Gives the mouse back. for a while: it comes back by itself. */
+  release(back = false) {
+    this.wants = back;
+    if (this.aiming) {
+      this.ours = true;
+      document.exitPointerLock();
+    }
+  }
+  held_() {
+    const on = this.aiming;
+    document.body.classList.toggle('aiming', on);
+    if (on) {
+      this.no = 0;
+      if (!this.on || this.busy()) this.release(this.on);
+      return;
+    }
+    this.freed = performance.now();
+    if (!this.ours) {
+      this.wants = false; // Esc, or another window
+      if (this.on) this.page.ui.say('Click the room to look around again. Esc once more ends Walk.', 3500);
+    }
+    this.ours = false;
+  }
+  steerBy(mouse) {
+    this.set.mouse = mouse;
+    this.save();
+    this.no = 0;
+    $('youmouse').setAttribute('aria-pressed', mouse);
+    if (mouse) this.grab();
+    else this.release();
+  }
+  /** The mouse moved while the room has it. */
+  aim(mx, my) {
+    if (Math.abs(mx) > 400 || Math.abs(my) > 400) return; // some systems report a jump when they take the mouse
+    const s = 0.0023,
+      { cam, goal } = this.page;
+    if (this.first) {
+      this.yaw = wrap(this.yaw - mx * s);
+      this.pitch = THREE.MathUtils.clamp(this.pitch - my * s, -1.25, 1.1);
+      this.held = 1.2;
+    } else {
+      goal.az -= mx * s;
+      goal.po = THREE.MathUtils.clamp(goal.po - my * s, 0.18, 1.72);
+      cam.k = 20;
+    }
   }
   // ---- coming and going
   async enter() {
@@ -122,21 +197,28 @@ export class You {
     document.body.classList.add('me');
     $('youbar').hidden = false;
     $('youb').setAttribute('aria-pressed', true);
+    $('youmouse').setAttribute('aria-pressed', this.set.mouse);
+    $('youmouse').hidden = this.page.coarse;
+    this.no = 0;
     Object.assign(this.page.goal, { d: innerWidth < 760 ? 4.2 : 3.6, po: 1.28 });
     cam.k = 3;
     this.see(this.set.first, true);
     this.page.ui.say(
       this.page.coarse
         ? 'Tap the floor to walk, and tap people or things to do something. Drag to look around.'
-        : 'Click the floor or use W A S D to walk. Click people or things, or press E next to them. V changes the view.',
+        : this.set.mouse
+          ? 'Move the mouse to look, and walk with W A S D. Click what the dot is on, or press E next to it. V changes the view, Esc gives the mouse back.'
+          : 'Click the floor or use W A S D to walk. Click people or things, or press E next to them. V changes the view.',
       7000,
     );
     $('view').focus({ preventScroll: true });
+    this.grab();
   }
   leave() {
     const a = this.a,
       S = this.sim;
     if (!a) return;
+    this.release();
     if (this.first) this.see(false, true);
     this.tidy();
     a.run?.return?.();
@@ -207,7 +289,9 @@ export class You {
       p = a.p,
       h = p.B.Head.getWorldPosition(new V());
     if (!this.first) {
-      goal.t.set(p.pos.x, h.y - (a.seat ? 0.2 : 0.42), p.pos.z);
+      // with the mouse, the view goes over your right shoulder: otherwise you'd stand in front of what you point at
+      const k = (this.side = damp(this.side || 0, this.aiming ? 1 : 0, 6, dt)) * 0.62;
+      goal.t.set(p.pos.x + Math.cos(cam.az) * k, h.y - (a.seat ? 0.2 : 0.42) + k * 0.45, p.pos.z - Math.sin(cam.az) * k);
       cam.k = Math.max(cam.k, 5);
       return false;
     }
@@ -614,6 +698,8 @@ export class You {
     if (!a) return;
     const S = this.sim,
       k = this.page.keys;
+    if (this.aiming && this.busy()) this.release(true);
+    else if (this.wants && !this.aiming) this.grab();
     if (this.first) {
       const r = (k.arrowright ? 1 : 0) - (k.arrowleft ? 1 : 0);
       if (r) this.turn((-r * dt * 1.9) / 0.0042, 0);

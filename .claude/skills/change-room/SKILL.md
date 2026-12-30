@@ -39,7 +39,7 @@ Read `docs/PIPELINE.md` for setup and for which steps a change needs.
 
 | You see | Cause |
 |---|---|
-| Light in entirely wrong places | `room.json` and the light maps are from different runs. Run `split light denoise room` |
+| Light in entirely wrong places | `room.bin` and the light maps are from different runs. Run `split light denoise room` |
 | Dashes along edges | The margin. Look at `grow()` in `denoise.py` |
 | Dark or bright lines on thin parts | They're wider than the limit in `split.py`. Raise `PX` |
 | Blotches on large walls | Too few samples. `python lightmaps.py 3072 64`, then `make.py denoise` |

@@ -10,9 +10,10 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal, saver, lock, lockdemo (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
+node tools/memory.mjs                 # how much memory the page takes, and for what
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
 ```
@@ -27,7 +28,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
-- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `site/js/termlook.js` their looks, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `server/kept.mjs` which ones were open when the office closed, `site/js/termlook.js` their looks, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
 - `server/lock.mjs` and `site/js/lock.js` have the screen lock.
@@ -37,6 +38,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
+- `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
 - `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).
@@ -45,8 +47,9 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/robot/` has the coffee robot, the tray robot, the fleet screen and what the electronics lab shows. `server/roles.mjs` and `site/js/roles.js` have the roles. See `docs/ROBOTS.md`.
 - `site/js/main.js` has the renderer, camera and panels. `fx.js` has light shafts, reflections on tables and motion blur, `air.js` steam, smoke, water and dust. `cast.js` has the list of characters and what the user chose, `who.js` the window for choosing. `room.js`, `people.js`, `core.js`, `screens.js`, `entrance.js` and `nav.js` have the rest. All styles are in `site/index.html`.
 - `site/js/town.js` has the city outside, `outside.js` the building seen from there, `ground.js` the ground floor and its staff, `street.js` where things are. All of it is made by code: no pictures, no models. The staff are never agents and not in `sim.all`. The city and the terrace exist only with Surroundings on (`LOOK.outside`), and `beyond()` in `main.js` draws them only where they can be seen.
-- `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. `tools/faces.mjs` takes the small pictures of people, `*_face.webp`. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
+- `pipeline/` makes `site/room.bin`, `chair.bin`, `clips.bin`, `play.bin`, `robot.bin`, `tex/` and `people/`. Never edit those by hand. `tools/faces.mjs` takes the small pictures of people, `*_face.webp`. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `site/icon.svg` is the logo: the letters a and o overlapping, the o in orange. `node tools/icon.mjs` makes `pack/icon*.png` from it, `server/tray-linux.js` draws a plain version for the icon near the clock.
+- `site/contributors.json` and the pictures in `README.md` are written by `tools/contributors.mjs`, after every merge by the workflow `contributors`. Never edit them by hand.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
 
@@ -58,6 +61,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - A conversation and a folder's changes are read only when the user opens them, only for the page's key, and never kept, logged or put into `/api/state`. Undo goes into git's stash, never away. Undo and commit take only files that are still as the user saw them, and not while somebody works in that folder.
 - A message is typed into a terminal only when that tool was started there by the office, its turn is over and nothing is asked, checked again right before Enter: Enter would say yes to a question.
+- `terminals.json` says which terminals were open: the tool, the account's folder, the folder, the session's id and times, never what was typed or shown. Nothing in it starts without a click, and a click opens only that tool in that folder with that session.
 - `terminal.conf` holds only looks. Never let it start a program, type a text or set a key: agents can write files. A new line in it goes into `KNOWN` and `LINES` in `termlook.js`, and is checked there.
 - The board's words are in `tasks.json`, because the user put them there. What may start by itself is only in memory, and only what was on the board when the user switched it on. A task never answers a question, and a copy or a branch with work that isn't in the project is never deleted.
 - A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
@@ -94,6 +98,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Materials of the room write how smooth they are into the picture's alpha, for the reflections in `fx.js`. A new opaque material without `patch()` leaves 1, which means none.
 - Copilot CLI refuses a step when a hook before it fails, so its command ends with `|| true`. Its `permissionRequest` also comes for steps it allows itself: only the notification counts as a question.
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
+- The checks draw on the graphics card with the installed Chrome. `SOFT=1` draws on the processor instead, which takes about 4 cores.
+- `tex()` in `core.js` closes a picture once it's on the graphics card: `t.image` is null then. Whatever needs its pixels must take them before.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.
 - With Saver (`rest()` in `main.js`) `frame()` doesn't run. Whatever the list at the left needs must come from the feed or from `aside()`, not from a frame.

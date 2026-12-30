@@ -4,7 +4,7 @@ Two robots work in the office: the humanoid coffee robot and the small tray robo
 
 | File in `site/js/robot/` | Job |
 |---|---|
-| `body.js` | `Body`: builds the robot from `site/robot.json`, turns its joints, and solves an arm or leg to reach a place (`reach()`) |
+| `body.js` | `Body`: builds the robot from `site/robot.bin`, turns its joints, and solves an arm or leg to reach a place (`reach()`) |
 | `gait.js` | `Gait`: walking, standing, bending, the working hand and the head. Nothing is recorded |
 | `coffee.js` | `Coffee`: orders, trips, cups, battery, giving way |
 | `tray.js` | `Tray`: the tray robot's rounds and its charger |
@@ -114,4 +114,4 @@ To add a role: `ROLES` in `site/js/roles.js`. For things on the desk add it to `
 
 ## The model
 
-The body and joints are those of Apollo by Apptronik, from its public description (Apache 2.0). `pipeline/robot/robot.mjs` simplifies it, adds hands with moving fingers, and writes `site/robot.json`. See `docs/PIPELINE.md`.
+The body and joints are those of Apollo by Apptronik, from its public description (Apache 2.0). `pipeline/robot/robot.mjs` simplifies it, adds hands with moving fingers, and writes `site/robot.bin`. See `docs/PIPELINE.md`.

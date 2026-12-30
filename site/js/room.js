@@ -4,7 +4,7 @@ import { RAIN } from './rain.js';
 import { town, HOLE } from './town.js';
 import { outside } from './outside.js';
 import { entrance } from './entrance.js';
-import { U, getJSON, unb64, tex, geom, patch, Probes, cube6 } from './core.js';
+import { U, getPack, tex, geom, patch, Probes, cube6 } from './core.js';
 
 export const SUN = new THREE.Vector3(-0.42, -0.52, -0.78).normalize(); // direction sunlight travels
 
@@ -80,8 +80,8 @@ export async function loadRoom(scene, onBytes, base = '', full = false) {
   const T = {},
     lm = {};
   const [json, chairJ] = await Promise.all([
-    getJSON(base + 'room.json', onBytes),
-    getJSON(base + 'chair.json', onBytes),
+    getPack(base + 'room.bin', onBytes),
+    getPack(base + 'chair.bin', onBytes),
     ...names.map((n) =>
       tex(base + `tex/${n}.webp`, { srgb: n.endsWith('_c') }).then((t) => {
         T[n] = t;
@@ -97,8 +97,7 @@ export async function loadRoom(scene, onBytes, base = '', full = false) {
       }),
     ),
   ]);
-  const buf = unb64(json.data),
-    probes = new Probes(json.probes, json.layout.probes),
+  const probes = new Probes(json.probes, json.layout.probes),
     M = json.mats;
   const glow = [],
     ceil = [],
@@ -141,7 +140,7 @@ export async function loadRoom(scene, onBytes, base = '', full = false) {
   };
   for (const e of json.meshes) {
     if (e.mat === 'sheen__label') continue;
-    const m = new THREE.Mesh(geom(e, buf), make(e));
+    const m = new THREE.Mesh(geom(e, json.buf, json.at), make(e));
     m.name = e.name;
     m.matrixAutoUpdate = false;
     if (e.grp === 'arch' && e.mat === 'felt') m.material.color.multiplyScalar(0.3);
@@ -152,8 +151,7 @@ export async function loadRoom(scene, onBytes, base = '', full = false) {
     room.add(m);
   }
   // task chair, one light set per chair because chairs move
-  const cb = unb64(chairJ.data),
-    cg = chairJ.meshes.map((e) => [e.mat, geom(e, cb)]);
+  const cg = chairJ.meshes.map((e) => [e.mat, geom(e, chairJ.buf, chairJ.at)]);
   const chairMat = (k, ac, tint) => {
     const d = M[k],
       m = new THREE.MeshStandardMaterial({ roughness: d.rough ?? 0.5, metalness: d.metal || 0 });

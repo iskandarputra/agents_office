@@ -41,36 +41,50 @@ export function moodAt(x, z, out) {
   return out.set(f(1.45, 0.22, 1.55), f(0.34, 0.72, 0.82), f(1.0, 1.6, 0.24));
 }
 
-export async function getJSON(url, onBytes) {
+/** A packed file (pipeline/pack.mjs): what is in it, `buf` with the whole file, and `at`, where its numbers start. It's read
+    straight into its place, so the page never holds it twice. */
+export async function getPack(url, onBytes) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url + ' ' + r.status);
-  if (!r.body) return r.json();
-  const rd = r.body.getReader(),
-    parts = [];
-  for (;;) {
-    const { done, value } = await rd.read();
-    if (done) break;
-    parts.push(value);
-    onBytes?.(value.length);
-  }
-  return JSON.parse(await new Blob(parts).text());
+  const n = +r.headers.get('content-length');
+  let buf;
+  if (n && r.body && !r.headers.get('content-encoding')) {
+    const u = new Uint8Array(n),
+      rd = r.body.getReader();
+    let k = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      u.set(value, k);
+      k += value.length;
+      onBytes?.(value.length);
+    }
+    if (k !== n) throw new Error(url + ' is cut off');
+    buf = u.buffer;
+  } else onBytes?.((buf = await r.arrayBuffer()).byteLength);
+  const j = new DataView(buf).getUint32(0, true);
+  return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, j))), buf, at: 4 + j };
 }
-export function unb64(s) {
-  const b = atob(s),
-    a = new Uint8Array(b.length);
-  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
-  return a.buffer;
-}
-const tl = new THREE.TextureLoader();
-/** A picture for the graphics card. The browser unpacks it in the background, so the page doesn't stand still while many come in. */
+const tl = new THREE.TextureLoader(),
+  bare = new Map(); // pictures that only the graphics card has: how to get each one again
+const unpack = async (url, flipY) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url);
+  return createImageBitmap(await r.blob(), { imageOrientation: flipY ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+};
+/** A picture for the graphics card. The browser unpacks it in the background, so the page doesn't stand still while many come in.
+    Unpacked it takes 4 to 36 MB, so the page lets go of it as soon as the card has its own. */
 export async function tex(url, { srgb = false, repeat = true, aniso = 8, flipY = true } = {}) {
   let t;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(url);
-    const b = await createImageBitmap(await r.blob(), { imageOrientation: flipY ? 'flipY' : 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    t = new THREE.Texture(b);
+    t = new THREE.Texture(await unpack(url, flipY));
     t.flipY = false; // it already is
+    t.onUpdate = () => {
+      t.source.data?.close();
+      t.source.data = null;
+      bare.set(t, () => unpack(url, flipY));
+    };
+    t.addEventListener('dispose', () => bare.delete(t));
   } catch {
     // a browser that can't do that
     t = await new Promise((ok, no) => tl.load(url, ok, undefined, () => no(new Error(url))));
@@ -82,25 +96,36 @@ export async function tex(url, { srgb = false, repeat = true, aniso = 8, flipY =
   t.needsUpdate = true;
   return t;
 }
-// packed mesh -> BufferGeometry (positions are 16-bit within the mesh bounds, normals 8-bit)
-export function geom(e, buf) {
+/** The graphics card has forgotten everything, for example after the computer slept: get the pictures again. */
+export async function again() {
+  await Promise.allSettled(
+    [...bare].map(async ([t, get]) => {
+      const b = await get();
+      if (!bare.delete(t)) return b.close(); // thrown out meanwhile
+      t.source.data = b;
+      t.needsUpdate = true;
+    }),
+  );
+}
+// packed mesh -> BufferGeometry (positions are 16-bit within the mesh bounds, normals 8-bit). at: where the numbers start in buf
+export function geom(e, buf, at) {
   const g = new THREE.BufferGeometry(),
     n = e.n,
-    q = new Uint16Array(buf, e.pos, n * 4),
+    q = new Uint16Array(buf, at + e.pos, n * 4),
     p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = e.lo[k] + (e.sp[k] * q[i * 4 + k]) / 65535;
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, e.nrm, n * 4), 4, true));
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, e.uv, n * 2), 2));
-  if (e.lm !== undefined) g.setAttribute('aLM', new THREE.BufferAttribute(new Uint16Array(buf, e.lm, n * 2), 2, true));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, at + e.nrm, n * 4), 4, true));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, at + e.uv, n * 2), 2));
+  if (e.lm !== undefined) g.setAttribute('aLM', new THREE.BufferAttribute(new Uint16Array(buf, at + e.lm, n * 2), 2, true));
   for (const [k, a] of [
     ['ld', 'aLD'],
     ['ll', 'aLL'],
     ['ao', 'aAO'],
     ['col', 'aCol'],
   ])
-    if (e[k] !== undefined) g.setAttribute(a, new THREE.BufferAttribute(new Uint8Array(buf, e[k], n * 4), 4, true));
-  g.setIndex(new THREE.BufferAttribute(e.i32 ? new Uint32Array(buf, e.idx, e.ic) : new Uint16Array(buf, e.idx, e.ic), 1));
+    if (e[k] !== undefined) g.setAttribute(a, new THREE.BufferAttribute(new Uint8Array(buf, at + e[k], n * 4), 4, true));
+  g.setIndex(new THREE.BufferAttribute(e.i32 ? new Uint32Array(buf, at + e.idx, e.ic) : new Uint16Array(buf, at + e.idx, e.ic), 1));
   return g;
 }
 

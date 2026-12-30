@@ -1,7 +1,7 @@
 // The body of the humanoid robot: Apptronik Apollo's parts and real joints (Apache 2.0, see LICENSES.md).
 // Hands and feet are given a place in the room, and the joints are solved to reach it, each within its limits.
 import * as THREE from 'three';
-import { unb64, patch, cube6 } from '../core.js';
+import { patch, cube6 } from '../core.js';
 const V = THREE.Vector3,
   Q = THREE.Quaternion,
   clamp = THREE.MathUtils.clamp,
@@ -15,7 +15,7 @@ const V = THREE.Vector3,
   ERR = new Float64Array(6);
 
 /** All parts that share a material, joined into one skinned mesh: each point follows the one link it belongs to. */
-function merge(parts, buf, bone) {
+function merge(parts, { buf, at }, bone) {
   const n = parts.reduce((a, e) => a + e.n, 0),
     p = new Float32Array(n * 3),
     nor = new Int8Array(n * 4),
@@ -26,8 +26,8 @@ function merge(parts, buf, bone) {
     far = [];
   let o = 0;
   for (const e of parts) {
-    const q = new Uint16Array(buf, e.pos, e.n * 4),
-      s = new Int8Array(buf, e.nrm, e.n * 4),
+    const q = new Uint16Array(buf, at + e.pos, e.n * 4),
+      s = new Int8Array(buf, at + e.nrm, e.n * 4),
       b = bone.get(e.link);
     for (let i = 0; i < e.n; i++) {
       const j = o + i;
@@ -39,8 +39,8 @@ function merge(parts, buf, bone) {
       si[j * 4] = b;
       sw[j * 4] = 255;
     }
-    for (const i of new Uint16Array(buf, e.idx, e.ic)) near.push(i + o);
-    for (const i of new Uint16Array(buf, e.far, e.fc)) far.push(i + o);
+    for (const i of new Uint16Array(buf, at + e.idx, e.ic)) near.push(i + o);
+    for (const i of new Uint16Array(buf, at + e.far, e.fc)) far.push(i + o);
     o += e.n;
   }
   const g = new THREE.BufferGeometry();
@@ -88,8 +88,7 @@ export class Body {
       metal: M('m', { color: 0x8a8f92, roughness: 0.36, metalness: 0.85 }),
       visor: M('v', { color: 0x050607, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }),
     };
-    const buf = unb64(json.data),
-      bones = json.links.map((l) => this.L[l.name]),
+    const bones = json.links.map((l) => this.L[l.name]),
       bone = new Map(json.links.map((l, i) => [l.name, i])),
       skel = new THREE.Skeleton(
         bones,
@@ -98,7 +97,7 @@ export class Body {
     this.meshes = Object.entries(this.mats).map(([k, mat]) => {
       const g = merge(
           json.meshes.filter((e) => e.mat === k),
-          buf,
+          json,
           bone,
         ),
         m = new THREE.SkinnedMesh(g, mat),
@@ -122,12 +121,12 @@ export class Body {
       this.leg[s] = { j: LEG.map((n) => this.J[`${s}_${n}`]), end: this.L[s + '_foot_link'] };
     }
     scene.add(this.root);
-    this.eyes(json, buf);
+    this.eyes(json);
     for (let i = 0; i < 8; i++) this.col.push(new Float32Array(6));
     for (let i = 0; i < 8; i++) this.eq.push(new Float64Array(9));
   }
   /** Two soft lights behind the face plate. */
-  eyes(json, buf) {
+  eyes(json) {
     const h = new THREE.Group(),
       face = this.L.neck_pitch_link,
       m = (this.eye = new THREE.MeshStandardMaterial({ color: 0x020303, emissive: 0x9fe8ff, emissiveIntensity: 2.2, roughness: 0.3 }));
@@ -135,7 +134,7 @@ export class Body {
     face.add(h);
     this.root.updateMatrixWorld(true);
     const e = json.meshes.find((x) => x.mat === 'visor'),
-      glass = new THREE.Mesh(merge([e], buf, new Map([[e.link, 0]])), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      glass = new THREE.Mesh(merge([e], json, new Map([[e.link, 0]])), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
     glass.geometry.boundingSphere = glass.geometry.boundingBox = null;
     this.L[e.link].add(glass);
     glass.updateMatrixWorld(true);

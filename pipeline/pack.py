@@ -1,8 +1,8 @@
 """Writes meshes as compact numbers that site/js/core.js can read."""
 
 import numpy as np
-import base64
 import json
+import struct
 
 
 class Pack:
@@ -57,7 +57,11 @@ class Pack:
         return e
 
     def save(s, p, **x):
-        json.dump(dict(meshes=s.m, **x, data=base64.b64encode(b"".join(s.b)).decode()), open(p, "w"), separators=(",", ":"))
+        # the same as pack.mjs: length of the JSON, JSON filled up with spaces to a multiple of 8, numbers
+        j = json.dumps(dict(meshes=s.m, **x), separators=(",", ":"), ensure_ascii=False).encode()
+        j += b" " * (-(len(j) + 4) % 8)
+        with open(p, "wb") as f:
+            f.write(struct.pack("<I", len(j)) + j + b"".join(s.b))
         print(
             p,
             len(s.m),

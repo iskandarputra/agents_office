@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { getJSON, unb64, tex, patch, cube6, U } from './core.js';
+import { getPack, tex, patch, cube6, U } from './core.js';
 
 const V = THREE.Vector3,
   Q = THREE.Quaternion;
@@ -22,14 +22,14 @@ export const wrap = (a) => {
   return a;
 };
 
-function buildClips(g) {
-  const buf = unb64(g.data),
-    out = {};
+/** g: men or women. buf: the packed file, at: where their numbers start in it. Everything is copied, so the file can go. */
+function buildClips(g, buf, at) {
+  const out = {};
   for (const [name, c] of Object.entries(g.clips)) {
     const n = c.n,
       times = new Float32Array(n),
       k = c.keep.length,
-      raw = new Int16Array(buf, c.q, n * k * 4),
+      raw = new Int16Array(buf, at + c.q, n * k * 4),
       tracks = [];
     for (let i = 0; i < n; i++) times[i] = (i * c.dur) / (n - 1);
     c.keep.forEach((b, j) => {
@@ -45,9 +45,9 @@ function buildClips(g) {
           q.map((x) => x / 32767),
         ),
       );
-    tracks.push(new THREE.VectorKeyframeTrack('Bip01.position', times, new Float32Array(buf.slice(c.p, c.p + n * 12))));
+    tracks.push(new THREE.VectorKeyframeTrack('Bip01.position', times, new Float32Array(buf.slice(at + c.p, at + c.p + n * 12))));
     const clip = new THREE.AnimationClip(name, c.dur, tracks);
-    out[name] = { clip, ...c, root: c.r !== undefined ? new Float32Array(buf.slice(c.r, c.r + n * 12)) : null };
+    out[name] = { clip, ...c, root: c.r !== undefined ? new Float32Array(buf.slice(at + c.r, at + c.r + n * 12)) : null };
   }
   return out;
 }
@@ -147,17 +147,18 @@ class People {
   }
 }
 export async function loadPeople(ids, onBytes, base = '') {
-  const clipsJ = await getJSON(base + 'clips.json', onBytes),
-    lib = new People({ m: buildClips(clipsJ.m), f: buildClips(clipsJ.f) }, base),
+  const c = await getPack(base + 'clips.bin', onBytes),
+    of = (g) => buildClips(c[g], c.buf, c.at + c[g].data),
+    lib = new People({ m: of('m'), f: of('f') }, base),
     ok = await Promise.all(ids.map((id) => lib.load(id, onBytes)));
   if (!ok.some(Boolean)) throw new Error('No people');
   return lib;
 }
 
 /** Movements that only the off-duty office needs; kept in a file of their own. */
-export async function addClips(lib, url = 'play.json', onBytes) {
-  const j = await getJSON(url, onBytes);
-  for (const g of ['m', 'f']) Object.assign(lib.clips[g], buildClips(j[g]));
+export async function addClips(lib, url = 'play.bin', onBytes) {
+  const j = await getPack(url, onBytes);
+  for (const g of ['m', 'f']) Object.assign(lib.clips[g], buildClips(j[g], j.buf, j.at + j[g].data));
 }
 
 const EYE = ['LEyeBlinkTop', 'REyeBlinkTop'];

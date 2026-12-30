@@ -106,7 +106,7 @@ for o in bpy.data.objects:
         atlas=("A" if grp in ("arch", "ceil") else "B") if k == "l" else "",
     )
 lay = json.load(open(B + "layout.json"))
-P.save(O + "room.json", layout=lay, probes=pr, mats=json.load(open(BUILD + "mats.json")), range=RV)
+P.save(O + "room.bin", layout=lay, probes=pr, mats=json.load(open(BUILD + "mats.json")), range=RV)
 # textures of the imported sample models
 W = O + "tex/"
 os.makedirs(W, exist_ok=True)

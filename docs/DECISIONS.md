@@ -66,7 +66,8 @@ What was chosen, why, and what would be a reason to change it.
 - **Work counts the agents' time and says so.** No hourly rate and no invoice total: agents' hours aren't the user's hours, and a ready-made amount would invite billing them as such. Where time is uncertain it's left out, so the number is rather too low than too high.
 - **Uniforms only come when you choose them.** A pilot at a desk is fun if you wanted one, and puzzling if you didn't.
 - **Ten people in total off duty and working, thirteen at most when all have work.** A fuller room costs frames. The 65 characters take turns: each day starts with others, and now and then one goes home and another comes in.
-- **Thirteen places.** That's eight desks and five meeting chairs. More agents are listed by name as waiting for a place. A second floor would be the way to grow.
+- **Thirteen places.** That's eight desks and five meeting chairs. More agents are in the list without a person. A second floor would be the way to grow.
+- **At most six helpers of one session get a person.** Otherwise one session with twenty helpers takes every seat, and a full room costs frames. A sign over its desk lists all of them, so nobody is left out.
 
 ## Live feed
 
@@ -103,6 +104,7 @@ What was chosen, why, and what would be a reason to change it.
 | Undo puts changes into git's stash | An undo that deletes is one wrong click away from lost work |
 | Codex, Gemini CLI, Copilot CLI and Qwen Code are answered in their terminal | Their questions can't be answered from outside while they show too. Pressing keys for you would mean guessing which answer is marked |
 | Terminals only with the page's key | A terminal can do everything you can. Agents can read the token's file, so the token mustn't open one |
+| After a restart the tabs are there, and a click carries on | Starting them by themselves would let a file that agents can write start programs. A program that keeps terminals alive wouldn't survive a restart of the computer either |
 | A terminal goes on when the window closes | Losing a long session to a closed window would be worse than one that goes on |
 | OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |
 | The page chooses folders itself, not the system's window | The browser gives a page a folder's name, never its path, and a terminal needs the path |
@@ -110,7 +112,7 @@ What was chosen, why, and what would be a reason to change it.
 | The window belongs to the Chrome that is there | A browser of its own would add 100 MB or more, and its own updates. It has a browser profile of its own, so your tabs, accounts and extensions stay out, and links go to your usual browser. The office tells Linux which window is its own, so the dock shows its icon |
 | Not Tauri | Measured on an AMD laptop with the engine that it uses on Linux: 31 to 50 frames a second at Balanced and Full, where Chrome has 57 to 59, and three times as long to open. It needs half the memory. Electron would be as fast as Chrome, but brings 100 MB and browser updates that we'd have to release |
 | Other accounts are shown, not connected | Connecting changes a tool's settings, and an account can belong to an employer. That takes a click for each |
-| Links in a terminal open only with Ctrl, and show their address first | An agent can print any text over any address. A plain click there is usually meant for the terminal |
+| A click in a terminal opens an address that is written there, but words over an address show it first | An agent can print any text over any address. Opening links only with Ctrl was safe too, but looked broken |
 | A line in the terminal is a little lower than its letters | Shells draw pictures and labels from block letters, which must touch from line to line. More space between the lines, as before, left gaps in them |
 | `terminal.conf` holds only looks | Agents can write files. A command, a text or a key in it could make you run something that you never chose |
 | The office program holds the lock, not the page | A cover on the page alone is gone after one line in the browser's tools |
@@ -124,6 +126,7 @@ What was chosen, why, and what would be a reason to change it.
 | Malaysian stations are links, not players | No Malaysian station was found that allows playing in other programs or has an open licence, and the terms of the large ones couldn't be read. A link to their own page is always fine. TheRadio.CC plays only Creative Commons music and may be played in any player |
 | The radio's sound goes through the office program | The page may load only from the office itself, and that rule is worth more than a radio |
 | The page knows its own version | After an update the files are new while the old program still runs, for example because of an open terminal. The page can then say so, also to a program that is too old to know |
+| The page lets go of a picture once the graphics card has it | Measured: unpacked they took over half of the page's 900 MB. If the card forgets them, for example after sleep, `again()` in `core.js` gets them back |
 | No Rust | Measured: the server uses under a second of processor time an hour, and the page's code 1 ms of a frame. The time goes into the graphics card, which draws the same picture whatever language asks for it |
 | No Bun | Measured: of the 48 ms that a hook took, 17 were Node starting and 12 loading `node:http`. The second is gone now, which saves about a third in a direct comparison. Bun would also have to be installed, and it can't draw faster: that's the browser and the graphics card |
 | Only what you switched on in this run starts by itself | The board is in a file, and agents can write files. A task that somebody else put there waits for your click, and you see its words first |

@@ -27,7 +27,7 @@ The city is cut into pieces of 45 metres (`pieces()` in `town.js`). From inside,
 
 They are drawn in this order: room, contact shadows, light shafts and reflections, motion blur, bloom, color grade with noise.
 
-Automatic starts at Full and steps down when frames are slow: first a picture of 85% size, then no shafts, table reflections and motion blur, then a lower level, which also ends the contact shadows, then fewer people off duty. While you work in another window it draws half as often.
+Automatic starts at Full and steps down when frames are slow: first a picture of 85% size, then no shafts, table reflections and motion blur, then a lower level, which also ends the contact shadows, then fewer people off duty. It draws every picture while you use the office, at most 60 to 90 a second after two seconds without you, and about 30 when you work in another window or haven't touched it for a minute (`pace.js`). `node tools/memory.mjs` shows how much memory the page takes.
 
 Sunbeams are calculated at a third of the size and the floor's mirror picture is at most 640 pixels wide, because both are blurred afterwards.
 

@@ -1,9 +1,10 @@
-// Makes site/robot.json from the Apptronik Apollo description (Apache 2.0, see LICENSES.md): the robot's parts, much
+// Makes site/robot.bin from the Apptronik Apollo description (Apache 2.0, see LICENSES.md): the robot's parts, much
 // lighter than the originals, and its real joints with their limits. Get the originals with fetch.sh first.
 //   node robot.mjs [--info]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { save } from '../pack.mjs';
 import * as THREE from 'three';
 import { MeshoptSimplifier as S } from 'meshoptimizer';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -284,8 +285,8 @@ for (const { link, mat, out } of bins.values()) {
   meshes.push({ fc: far.length, far: put(new Uint16Array(far)), link, mat, n, lo: lo.map((x) => +x.toFixed(5)), sp: sp.map((x) => +x.toFixed(5)), pos: put(P), nrm: put(N), ic: I.length, idx: put(new Uint16Array(I)) });
   if (n > 65535) throw new Error('too many points in ' + link);
 }
-fs.writeFileSync(path.join(OUT, 'robot.json'), JSON.stringify({ links: used, meshes, data: Buffer.concat(chunks).toString('base64') }));
-console.log(`${tris} triangles (${coarse} from far away), ${meshes.length} parts, ${used.length} links, ${(fs.statSync(path.join(OUT, 'robot.json')).size / 1e6).toFixed(2)} MB`);
+save(path.join(OUT, 'robot.bin'), { links: used, meshes }, Buffer.concat(chunks));
+console.log(`${tris} triangles (${coarse} from far away), ${meshes.length} parts, ${used.length} links, ${(fs.statSync(path.join(OUT, 'robot.bin')).size / 1e6).toFixed(2)} MB`);
 const per = {};
 for (const m of meshes) per[m.link] = (per[m.link] || 0) + m.ic / 3;
 console.log(per);
