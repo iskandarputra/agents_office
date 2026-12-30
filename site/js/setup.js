@@ -115,11 +115,12 @@ export class Setup {
     $('setupok').hidden = !!no;
     $('setupq').hidden = !!no;
     if (!no) this.draw();
+    if (!no && this.now.lost) this.said(`The office couldn’t read its settings, so it began with new ones. The old ones are kept as ${this.now.lost}. Connect your tools again.`);
     if (!$('setup').open) $('setup').showModal();
   }
   /** Opens by itself while nothing is connected. */
   async first() {
-    if (!(await this.load()) && !this.now.tools.some((t) => t.connected) && !document.querySelector('dialog[open]')) this.show();
+    if (!(await this.load()) && (this.now.lost || !this.now.tools.some((t) => t.connected)) && !document.querySelector('dialog[open]')) this.show();
   }
   /** Returns what the server had to say, or null when it didn't work. */
   async send(path, body, done = '') {

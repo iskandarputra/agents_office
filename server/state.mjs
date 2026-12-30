@@ -51,6 +51,7 @@ export class State {
       kind: null,
       need: null,
       turn: false,
+      over: 0, // when its last turn ended
       tidy: false,
       run: new Map(),
       first: e.ts,
@@ -83,8 +84,10 @@ export class State {
       this.drop(a);
       return true;
     }
-    if (e.parent && !this.agents.has(e.parent))
-      this.add({ ...e, agent: e.parent, parent: undefined, name: undefined }).turn = true;
+    if (e.parent && !this.agents.has(e.parent)) {
+      const boss = this.add({ ...e, agent: e.parent, parent: undefined, name: undefined });
+      if (boss) boss.turn = true; // none when the office is full
+    }
     let a = this.agents.get(e.agent),
       fresh = false;
     if (!a) {
@@ -100,7 +103,8 @@ export class State {
     if (['turn.start', 'turn.end', 'turn.stopped', 'turn.failed'].includes(e.type)) a.fails = null;
     if (e.name && !a.parent && e.type === 'agent.arrive' && !a.name.startsWith(e.name)) a.name = this.name(e);
     const late = e.ts < a.ts - 250,
-      before = e.ts < a.ts;
+      before = e.ts < a.ts,
+      past = !a.turn && e.ts < a.over; // from a turn that is over: it's written down, but nobody works or waits because of it
     a.ts = Math.max(a.ts, e.ts);
     const clear = () => {
       a.need = null;
@@ -130,6 +134,7 @@ export class State {
       case 'turn.end':
         if (late) break;
         a.turn = false;
+        a.over = e.ts;
         a.run.clear();
         clear();
         a.tidy = false;
@@ -138,6 +143,7 @@ export class State {
       case 'turn.stopped':
         if (late) break;
         a.turn = false;
+        a.over = e.ts;
         a.stopped = true;
         a.run.clear();
         clear();
@@ -145,6 +151,7 @@ export class State {
         break;
       case 'turn.failed':
         a.turn = false;
+        a.over = e.ts;
         a.failed = true;
         a.run.clear();
         clear();
@@ -152,6 +159,12 @@ export class State {
         this.note(a, e, e.text || 'Stopped by an error');
         break;
       case 'tool.start':
+        if (past) {
+          a.tools++;
+          a.ended?.delete(e.call);
+          this.note(a, e, e.text || 'Used a tool');
+          break;
+        }
         a.turn = true;
         // Qwen Code says nothing when it turns a change down itself. It never changes a file next to another step, so that one is over.
         if (a.source === 'qwen') for (const [k, s] of a.run) if (s.kind === 'edit') a.run.delete(k);
@@ -159,30 +172,31 @@ export class State {
         a.tools++;
         if (a.ended?.has(e.call)) {
           a.ended.delete(e.call);
-        } else a.run.set(e.call || e.tool || 'tool', { text: e.text || 'Using a tool', kind: e.kind || 'other', ts: e.ts });
+        } else a.run.set(e.call || e.tool || 'tool', { text: e.text || 'Using a tool', kind: e.kind || 'other', tool: e.tool, ts: e.ts });
         if (a.need && !a.need.tool) clear();
         this.note(a, e, e.text || 'Used a tool');
         break;
       case 'tool.end':
       case 'tool.error': {
         const k = e.call || e.tool || 'tool',
-          step = a.run.get(k)?.text;
+          was = a.run.get(k),
+          step = was?.text;
         if (step && e.type === 'tool.error') a.fails = { text: step, n: a.fails?.text === step ? a.fails.n + 1 : 1 };
         else if (step && a.fails?.text === step) a.fails = null;
         if (!a.run.delete(k) && e.call) {
           (a.ended ??= new Set()).add(k);
           if (a.ended.size > 40) a.ended.clear();
         }
-        if (a.need && (!a.need.tool || a.need.tool === e.tool)) clear();
+        if (a.need && (!a.need.tool || (a.need.tool === e.tool && !this.asks(a, was)))) clear();
         if (e.type === 'tool.error') {
           a.errors++;
           this.note(a, e, 'That step failed');
         }
-        a.turn ||= !late;
+        a.turn ||= !late && !past;
         break;
       }
       case 'input.needed':
-        if (a.need && !e.tool) break;
+        if (past || (a.need && !e.tool)) break;
         a.turn = true;
         a.need = { text: e.text || 'Is waiting for you', tool: e.tool || null, ts: e.ts };
         this.note(a, e, a.need.text);
@@ -208,6 +222,17 @@ export class State {
     }
     this.settle(a, e.ts);
     return true;
+  }
+  /**
+   * A step with the tool that was asked about is over. Is the question still open for another one that runs beside it?
+   * A question doesn't say which step it belongs to, only its tool and words like the step's. In doubt it stays: waving too long is better than not at all.
+   */
+  asks(a, over) {
+    const { text, tool, ts } = a.need;
+    if (over?.ts > ts + 1000) return false; // it began well after the question, so that was answered
+    const own = (s) => text.toLowerCase().endsWith(s.text.toLowerCase()),
+      left = [...a.run.values()].filter((s) => s.tool === tool);
+    return over && own(over) ? left.some(own) : left.length > 0;
   }
   note(a, e, text) {
     a.log.unshift({ ts: e.ts, type: e.type, text });
@@ -308,7 +333,7 @@ export class State {
     return { ...this.view0(a), helpers };
   }
   view0(a) {
-    const { run, ended, need, failed, stopped, tidy, quiet, turn, ask, fails, ...v } = a;
+    const { run, ended, over, need, failed, stopped, tidy, quiet, turn, ask, fails, ...v } = a;
     return { ...v, stuck: a.quiet ? 'quiet' : fails?.n >= this.r.stuck && !need ? 'failing' : '', need: need ? need.text : null, running: run.size, ask: ask || '' };
   }
   snapshot() {

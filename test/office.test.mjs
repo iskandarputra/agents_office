@@ -172,6 +172,47 @@ test('state: a permission question stays until that tool goes on', () => {
   s.feed(E('tool.end', { ts: 7, call: '2', tool: 'Bash' }));
   assert.equal(one(s).state, 'think');
 });
+test('state: a question stays while another step with the same tool ends beside it', () => {
+  const bash = (command, id, name = 'PreToolUse') => ({ session_id: 's', cwd: '/x/shop', hook_event_name: name, tool_name: 'Bash', tool_input: { command }, tool_use_id: id }),
+    run = (...l) => {
+      const s = new State();
+      l.forEach((h, i) => fromHook(h, { now: 1000 + i * 10 }).forEach((e) => s.feed(clean(e, 1e6))));
+      return one(s);
+    },
+    ask = (c) => bash(c, undefined, 'PermissionRequest'),
+    end = (c, id) => bash(c, id, 'PostToolUse');
+  for (const a of ['npm test', 'git log']) {
+    const l = [bash(a, '1'), bash('git push', '2'), ask('git push'), end(a, '1')];
+    assert.equal(run(...l).state, 'need', a);
+    assert.equal(run(...l, end('git push', '2')).state, 'think', a);
+  }
+  // the one that was asked about ends first: the other one doesn't keep you waving
+  assert.equal(run(bash('npm test', '1'), bash('git push', '2'), ask('git push'), end('git push', '2')).state, 'work');
+  // you said no and it went on: a step that began later shows that the question is over
+  const s = play([E('turn.start', { ts: 1 }), E('tool.start', { ts: 2, call: '1', tool: 'Bash', text: 'Running git' }), E('input.needed', { ts: 3, tool: 'Bash', text: 'Needs permission: running git' })]);
+  s.feed(E('tool.start', { ts: 9000, call: '2', tool: 'Bash', text: 'Running git' }));
+  s.feed(E('tool.end', { ts: 9500, call: '2', tool: 'Bash' }));
+  assert.notEqual(one(s).state, 'need');
+});
+test('state: what arrives after the end of its turn starts nothing again', () => {
+  for (const end of ['turn.end', 'turn.stopped', 'turn.failed'])
+    for (const [type, x] of [['input.needed', { tool: 'Bash' }], ['input.needed', {}], ['tool.start', { call: '1', text: 'x' }], ['tool.end', { call: '1' }]])
+      for (const early of [1, 100, 3000]) {
+        const s = play([E('turn.start', { ts: 1000 }), E(end, { ts: 9000 })]),
+          was = one(s).state;
+        s.feed(E(type, { ts: 9000 - early, ...x }));
+        assert.deepEqual([one(s).state, one(s).running], [was, 0], `${end}, ${type}, ${early}`);
+        s.feed(E('turn.start', { ts: 9500 }));
+        s.feed(E('input.needed', { ts: 9600, tool: 'Bash' }));
+        assert.equal(one(s).state, 'need');
+      }
+});
+test('state: a full office takes nobody else, and stays open', () => {
+  const s = new State({ max: 2 });
+  for (const a of ['a', 'b']) s.feed(E('agent.arrive', { agent: a }));
+  s.feed(E('agent.arrive', { agent: 'c/x', parent: 'c' }));
+  assert.equal(s.snapshot().length, 2);
+});
 test('state: two sessions in one folder get different names, helpers leave with their session', () => {
   const s = play([
     E('agent.arrive', { agent: 'a', ts: 1 }),
@@ -247,6 +288,60 @@ test('server: only this computer, only with the token, only its own pages', asyn
   const again = createOffice({ token: 'tok', log: path.join(d, 'l.jsonl') });
   assert.equal(again.state.snapshot()[0].name, 'A');
   onlyMine(path.join(d, 'l.jsonl'));
+});
+test('server: a strange address or message gets an answer and never closes the office', async () => {
+  const o = createOffice({ token: 'tok', usageToken: 'use', computers: () => { throw new TypeError('SECRET'); } }),
+    p = await o.listen(0),
+    said = [],
+    was = console.error;
+  console.error = (...x) => said.push(x.join(' '));
+  try {
+    for (const x of ['//', '/%00', '/js/%00.js', '/%'])
+      for (const h of [{}, { 'sec-fetch-site': 'cross-site' }]) assert.equal((await get(p, x, h)).code, 400, x);
+    const tell = (body) => get(p, '/api/usage/telemetry', { authorization: 'Bearer use' }, { method: 'POST', body });
+    for (const x of ['5', '{"resourceLogs":5}', '{"resourceLogs":[null,{"scopeLogs":{}}]}', '{"resourceLogs":[{"scopeLogs":[{"logRecords":[null,{"attributes":7},{"attributes":[null]}]}]}]}'])
+      assert.equal((await tell(x)).code, 200, x);
+    // whatever else goes wrong inside: this request fails, the next one doesn't, and what was sent isn't printed
+    assert.equal((await get(p, '/api/events', { authorization: 'Bearer other' }, { method: 'POST', body: '[]' })).code, 500);
+    assert.equal(said.length, 1);
+    assert.ok(!said[0].includes('SECRET'));
+    // the same for what fails after the whole message is here
+    o.state.feed = () => { throw new TypeError('SECRET'); };
+    assert.equal((await get(p, '/api/events', { authorization: 'Bearer tok' }, { method: 'POST', body: '{"type":"turn.end","agent":"a"}' })).code, 500);
+    assert.equal((await get(p, '/api/state')).code, 200);
+  } finally {
+    console.error = was;
+    await o.close();
+  }
+});
+test('settings: a file with a typo is kept, a running office goes on with what it knew, and Set up says so', async () => {
+  const d = tmp(),
+    f = path.join(d, 'config.json'),
+    bin = path.join(here, '..', 'bin', 'office.mjs'),
+    env = { ...process.env, AGENT_OFFICE_DIR: d },
+    kept = () => fs.readdirSync(d).filter((x) => x.startsWith('config-broken-')),
+    node = (code) => spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...env, P: new URL('../server/paths.mjs', import.meta.url).href, S: new URL('../server/setup.mjs', import.meta.url).href, F: f }, encoding: 'utf8' }),
+    typo = '{ "token": "mine", "github": ["a/b"], }';
+  fs.writeFileSync(f, typo);
+  const r = spawnSync(process.execPath, [bin, 'github'], { env, encoding: 'utf8' });
+  assert.equal(kept().length, 1);
+  assert.equal(fs.readFileSync(path.join(d, kept()[0]), 'utf8'), typo);
+  onlyMine(path.join(d, kept()[0]));
+  assert.ok(r.stderr.includes(kept()[0]) && !r.stderr.includes('mine'));
+  assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).lost, kept()[0]);
+  const v = node('const S = await import(process.env.S); const a = (await S.view()).lost; await S.change("updates", { on: false }); console.log(JSON.stringify([a, (await S.view()).lost]))');
+  assert.deepEqual(JSON.parse(v.stdout), [kept()[0], ''], v.stderr);
+  // while it runs: reading changes nothing, writing keeps both
+  fs.writeFileSync(f, '{"port":4400,"token":"t","usageToken":"u"}');
+  const w = node(`import fs from 'node:fs';
+    const { config } = await import(process.env.P), f = process.env.F, out = [];
+    config();
+    fs.writeFileSync(f, '{ oops');
+    out.push(config().port, fs.readFileSync(f, 'utf8'));
+    config({ github: ['a/b'] });
+    console.log(JSON.stringify([...out, JSON.parse(fs.readFileSync(f, 'utf8'))]));`);
+  assert.deepEqual(JSON.parse(w.stdout), [4400, '{ oops', { port: 4400, token: 't', usageToken: 'u', github: ['a/b'] }], w.stderr);
+  assert.equal(kept().length, 2);
 });
 test('connect and disconnect leave other settings as they were', () => {
   const d = tmp(),

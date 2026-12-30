@@ -284,6 +284,20 @@ export function createOffice({
     r.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
     r.end(typeof body === 'string' ? body : JSON.stringify(body));
   };
+  /** One request that goes wrong gets an answer that says so. Without this it would close the office, and everything in its terminals. */
+  const guard = (r, f) => {
+    const oops = (e) => {
+      console.error(`A request failed: ${e?.name || 'Error'} ${String(e?.stack || '').match(/^\s+at .*$/m)?.[0].trim() || ''}`); // where, never what: a message can hold what was sent
+      if (!r.headersSent) send(r, 500, { error: 'That didn’t work.' });
+      else r.destroy();
+    };
+    try {
+      const x = f();
+      if (typeof x?.then === 'function') x.then(null, oops);
+    } catch (e) {
+      oops(e);
+    }
+  };
 
   /** The turn of a session is over, and neither it nor a helper asks something. */
   const free = (id) => {
@@ -386,7 +400,7 @@ export function createOffice({
       n += d.length;
       if (n <= LIMIT.ask) parts.push(d);
     });
-    q.on('end', () => {
+    q.on('end', () => guard(r, () => {
       if (n > LIMIT.ask) return send(r, 413, { error: 'Too large' });
       let j;
       try {
@@ -406,7 +420,7 @@ export function createOffice({
         left = what === '/ask' ? control.ask(j, reply) : control.wait(j.session, reply);
       if (!left) return send(r, 400, { error: 'Not a question I know' });
       r.on('close', () => left(Date.now() - at > 3580e3));
-    });
+    }));
   };
 
   /** Terminals: only for the page with the key, reading too. */
@@ -418,9 +432,9 @@ export function createOffice({
     }
     const onBoard = url.pathname.startsWith('/api/tasks');
     if (q.method === 'GET') {
-      if (onBoard) return what === '' ? void board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
+      if (onBoard) return what === '' ? board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
       if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
-      if (what === 'folders') return url.searchParams.has('find') ? void find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
+      if (what === 'folders') return url.searchParams.has('find') ? find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
         const key = control.key;
         return terminals.watch(r, () => control.key === key);
@@ -436,7 +450,7 @@ export function createOffice({
     q.on('data', (d) => {
       if (b.length <= 2e6) b += d;
     });
-    q.on('end', () => {
+    q.on('end', () => guard(r, () => {
       let j;
       try {
         j = JSON.parse(b);
@@ -451,7 +465,7 @@ export function createOffice({
         );
       const got = terminals.do(what, j);
       send(r, !got ? 404 : got.error ? 409 : 200, got || { error: 'Not found' });
-    });
+    }));
   };
   /** Budgets and "Refresh now": only from the office's own page, never from another site or a plain form. */
   const OPEN = quit
@@ -468,7 +482,7 @@ export function createOffice({
     q.on('data', (d) => {
       if (b.length <= 65536) b += d;
     });
-    q.on('end', async () => {
+    q.on('end', () => guard(r, async () => {
       if (b.length > 65536) return send(r, 413, { error: 'Too large' });
       let j;
       try {
@@ -519,10 +533,10 @@ export function createOffice({
         if (Date.now() - costs.tried > 15e3) await costs.check();
       } else return send(r, 404, { error: 'Not found' });
       send(r, 200, costs.report());
-    });
+    }));
   };
 
-  const server = http.createServer((q, r) => {
+  const handle = (q, r) => {
     r.setHeader('x-content-type-options', 'nosniff');
     r.setHeader('referrer-policy', 'no-referrer');
     r.setHeader('cross-origin-resource-policy', 'same-origin');
@@ -531,7 +545,12 @@ export function createOffice({
     const h = String(q.headers.host || '').replace(/:\d+$/, '');
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(h)) return send(r, 403, { error: 'Open the office at http://127.0.0.1' });
     const sf = q.headers['sec-fetch-site'];
-    const url = new URL(q.url, 'http://x');
+    let url;
+    try {
+      url = new URL(q.url, 'http://x');
+    } catch {
+      return send(r, 400, 'Bad address', 'text/plain');
+    }
     if (sf && sf !== 'same-origin' && sf !== 'none' && url.pathname.startsWith('/api/'))
       return send(r, 403, { error: 'Not allowed from another site' });
     const known = (a) => computers().find((c) => c?.token && c.name && ok(a, c.token))?.name || '';
@@ -556,7 +575,7 @@ export function createOffice({
           b = '';
         } else b += d;
       });
-      q.on('end', () => {
+      q.on('end', () => guard(r, () => {
         if (big) return send(r, 413, { error: 'Too large' });
         let j;
         try {
@@ -577,7 +596,7 @@ export function createOffice({
         if (l.length > 500) return send(r, 413, { error: 'At most 500 events at once' });
         const o = take(l, from);
         send(r, o.accepted || !o.rejected ? 200 : 400, o);
-      });
+      }));
       return;
     }
     if (url.pathname === '/api/quit' && q.method === 'POST') {
@@ -653,9 +672,10 @@ export function createOffice({
     } catch {
       return send(r, 400, 'Bad address', 'text/plain');
     }
+    if (p.includes('\0')) return send(r, 400, 'Bad address', 'text/plain');
     if (p !== site && !p.startsWith(site + path.sep)) return send(r, 403, 'Not allowed', 'text/plain');
     if (url.pathname.endsWith('/')) p = path.join(p, 'index.html');
-    fs.stat(p, (e, s) => {
+    fs.stat(p, (e, s) => guard(r, () => {
       if (e || !s.isFile()) return send(r, 404, 'Not found', 'text/plain');
       const tag = `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`;
       if (q.headers['if-none-match'] === tag) {
@@ -673,8 +693,9 @@ export function createOffice({
       fs.createReadStream(p)
         .on('error', () => r.destroy())
         .pipe(r);
-    });
-  });
+    }));
+  };
+  const server = http.createServer((q, r) => guard(r, () => handle(q, r)));
   const tick = setInterval(() => {
     if (state.tick()) push();
     pocket.look(state.snapshot());

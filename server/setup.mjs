@@ -152,6 +152,7 @@ export async function view() {
         ...Object.fromEntries(['control', 'detail', 'usage'].map((k) => [k, on.length > 0 && on.every((d) => now({ tool: id, ...l.find((x) => x.dir === d), dir: d })[k])])),
       };
     }),
+    lost: c.lost || '', // the name under which settings that couldn't be read were kept
     terminal: c.terminal !== false,
     updates: c.updates !== false,
     autostart: autostart(),
@@ -164,6 +165,11 @@ export async function view() {
 const words = (x) => (Array.isArray(x) ? x.filter((y) => typeof y === 'string') : []);
 /** What the page may ask for. Returns something to show, or nothing. */
 export async function change(what, j) {
+  const got = await make(what, j);
+  if (config().lost) config({ lost: undefined }); // seen, and set up again
+  return got;
+}
+async function make(what, j) {
   const tool = Object.hasOwn(C.TOOLS, j.tool || '') ? j.tool : null,
     all = tool && j.dir ? accounts(tool) : [],
     one = all.find((x) => x.dir === C.folder(String(j.dir)));
