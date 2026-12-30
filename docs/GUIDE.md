@@ -82,25 +82,27 @@ Time is counted while the office program runs, and kept for 100 days on this com
 
 ## Usage
 
-The bars in the corner show your 5-hour and weekly limits side by side for **Claude Code** and **Antigravity (`agy`)**. Click them for tokens by model and by session, for 5 hours, today or 7 days. Subscription work and API work are listed apart.
+The bars in the corner show the plan limits reported by **Claude Code**, **Codex** and **Antigravity (`agy`)**. Click them to open Usage. Where a tool reports individual token counts, the view shows them by model and session for 5 hours, today or 7 days. Subscription work and API work are listed apart.
 
-Claude Code limits appear after the first answer in a session on a Claude subscription, and Antigravity limits are polled automatically via `agy usage --json` when `agy` is installed. Tokens are counted from the moment you connect. If you run [LiteLLM](https://docs.litellm.ai) for your API work, the office can show its numbers too. See [docs/USAGE.md](USAGE.md).
+Claude Code limits appear after the first answer in a session on a Claude subscription, and its token counts start when you connect. After `connect codex`, the office asks `codex app-server` for the limits of a signed-in ChatGPT plan. When Codex reports token totals, they are shown for today and 7 days, not per session or for 5 hours. Antigravity limits are polled automatically via `agy usage --json` when `agy` is installed. If you run [LiteLLM](https://docs.litellm.ai) for your API work, the office can show its numbers too. See [docs/USAGE.md](USAGE.md).
 
 ## Answer from the page
 
-Off until you switch it on, and for Claude Code and OpenCode. The others are answered in their terminal:
+Off until you switch it on, and for Claude Code and interactive OpenCode sessions on this computer. Choose the tool you use:
 
 ```bash
-node bin/office.mjs connect --control   # once, then restart the office and your open sessions
-node bin/office.mjs start               # prints a second link, ending in #key=…
+node bin/office.mjs connect claude --control   # Claude Code
+node bin/office.mjs connect opencode --control # OpenCode
 ```
 
-Open that link. When somebody waves, click them: you see the whole command, file change, plan or question, and answer it there. Under it you can write to a session that has finished its turn. The question in the terminal stays open as well, and the first answer counts.
+Restart the office and any sessions that were already open. If starting with Node.js, `node bin/office.mjs start` prints a second link, ending in `#key=…`. Other tools need to be answered in their terminal; `opencode run` does not take answers from the page.
+
+Use the office's own window, or open that private link. When somebody waves, click them: you see the whole command, file change, plan or question, and answer it there. Under it you can write to a session that has finished its turn. The question in the terminal stays open as well, and the first answer counts.
 
 - **Whoever has the link can let your agents run commands.** Don't share it. It changes at every start.
 - A message from the page reaches Claude marked as a notice from a hook, not as something you typed. Claude can act on it, but may not take it as your permission. Type important yeses in the terminal.
 - It can't type into a session while it works, or allow something for good. Only a session that runs in the office's terminal can be stopped from here.
-- Run `connect` without `--control` to take it back.
+- Run `connect` for the same tool (and account folder, if you specified one) without `--control`, then restart that tool's sessions to take it back.
 
 ## From your phone
 
