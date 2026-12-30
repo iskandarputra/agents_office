@@ -85,9 +85,11 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 npm run preview                    # makes it and opens it in your browser. Ctrl+C ends it
 node tools/preview.mjs             # only makes tools/out/preview, about 100 MB of plain files
 node tools/preview.mjs some/folder # an empty folder, or an earlier preview
+python pipeline/light.py           # once before, for smaller pictures. Needs Pillow
 ```
 
-The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 30 MB where the host compresses files, as GitHub does, and about 50 MB elsewhere. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
+Without the smaller pictures the preview works too, but it loads about 15 MB more and can take too much memory for a phone. The workflow for GitHub Pages makes them by itself. The app always has the big ones.
+The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 20 MB where the host compresses files, as GitHub does, and about 35 MB elsewhere. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
 
 `.github/workflows/preview.yml` puts it on GitHub Pages when a new version comes to `main`. It does nothing until you switch Pages on: the repository's **Settings**, **Pages**, **Source: GitHub Actions**.
 

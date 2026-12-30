@@ -43,9 +43,27 @@ export class Opening {
     const c = navigator.connection,
       wait = matchMedia('(pointer: coarse)').matches || c?.saveData || (c?.effectiveType && c.effectiveType !== '4g');
     $('loadnow').textContent = 'A sample office. Everyone in it is invented.';
-    $('loadsize').textContent = 'About 30 MB to load, once.';
+    $('loadsize').textContent = 'About 20 MB to load, once.';
     $('loadsize').hidden = false;
-    if (!wait) return;
+    // a phone that runs out of memory closes the page without a word, and often opens it again
+    const mark = 'agent-office.loading';
+    let cut = false;
+    try {
+      cut = !!sessionStorage.getItem(mark);
+      sessionStorage.removeItem(mark);
+    } catch {
+      // private windows may refuse storage
+    }
+    if (cut) $('loadsize').textContent = 'Loading stopped last time. Close other tabs and apps and try again, or open this page on a computer.';
+    this.loading = (on) => {
+      try {
+        on ? sessionStorage.setItem(mark, '1') : sessionStorage.removeItem(mark);
+      } catch {
+        // as above
+      }
+    };
+    addEventListener('pagehide', () => this.loading(false)); // left on purpose
+    if (!wait && !cut) return this.loading(true);
     clearTimeout(this.late);
     document.body.classList.add('asking');
     $('loadgo').textContent = 'Load the office';
@@ -53,6 +71,7 @@ export class Opening {
     await new Promise((ok) => ($('loadgo').onclick = ok));
     $('loadgo').hidden = true;
     document.body.classList.remove('asking');
+    this.loading(true);
     began = performance.now();
     this.late = setTimeout(() => ($('msg').textContent = 'This takes longer than usual. It’s still working.'), 40e3);
   }
@@ -79,6 +98,7 @@ export class Opening {
     return breath();
   }
   async done() {
+    setTimeout(() => this.loading?.(false), 8000); // the first seconds need the most memory
     clearInterval(this.timer);
     clearTimeout(this.first);
     clearTimeout(this.late);

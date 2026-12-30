@@ -3014,7 +3014,7 @@ if (!only || only === 'preview') {
     const m = await visit({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await check('preview: a phone says how much there is, and waits', async () => {
       await m.p.waitForSelector('#loadgo', { state: 'visible' });
-      assert.match(await text(m.p, '#loadsize'), /30 MB/);
+      assert.match(await text(m.p, '#loadsize'), /20 MB/);
       await m.p.waitForTimeout(1200);
       assert.ok(bytes < 8e6, `${bytes} before the click`);
       await shot(m.p, 'preview-phone-asks');
@@ -3024,6 +3024,17 @@ if (!only || only === 'preview') {
       await m.p.waitForTimeout(1500);
       await shot(m.p, 'preview-phone');
       assert.deepEqual(m.wrong, []);
+    });
+    await check('preview: says so when a phone closed the page while it loaded, and not when you left', async () => {
+      const says = async () => (await m.p.waitForSelector('#loadgo', { state: 'visible' }), text(m.p, '#loadsize'));
+      await m.p.reload();
+      assert.match(await says(), /20 MB/);
+      await m.p.evaluate(() => sessionStorage.setItem('agent-office.loading', '1'));
+      await m.p.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('agent-office.loading', '1'))); // as if it never ran
+      await m.p.reload();
+      assert.match(await says(), /^Loading stopped last time/);
+      await m.p.reload();
+      assert.match(await says(), /20 MB/);
     });
     await m.p.context().close();
     makePreview(dir, '00000000-0000-4000-8000-000000000000');

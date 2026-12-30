@@ -4,12 +4,14 @@
 //   npm run preview                     makes it and opens it in your browser (--open)
 // PREVIEW_COUNTER, Umami's tracking code or the website's id in it, makes the page count its visits, see counter.js.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { policyOf } from '../server/server.mjs';
 import { openWeb } from '../server/window.mjs';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)),
+  LIGHT = fileURLToPath(new URL('./light/', import.meta.url)), // smaller pictures, made by pipeline/light.py
   MARK = '.agent-office-preview',
   COUNTS = 'https://gateway.umami.is', // where cloud.umami.is/script.js sends to
 
@@ -32,7 +34,21 @@ export function previewPage(html, counter = null) {
   const count = counter ? `\n<script src="counter.js" data-site="${counter}" data-to="${COUNTS}/api/send" async></script>` : '';
   return html.replace('<html lang="en">', `<html lang="en" data-preview${counter ? ' data-counted' : ''}>`).replace('<head>', () => `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<meta name="referrer" content="no-referrer">${count}`);
 }
-export function makePreview(to, counter = null) {
+/** Puts the smaller pictures in place of the big ones. Returns how many. One whose big picture has changed since is left out. */
+function lighten(to, from) {
+  const list = path.join(from, 'made-from.json');
+  if (!fs.existsSync(list)) return 0;
+  let n = 0;
+  for (const [f, mark] of Object.entries(JSON.parse(fs.readFileSync(list, 'utf8')))) {
+    const big = path.join(to, f);
+    if (!fs.existsSync(big) || crypto.createHash('sha256').update(fs.readFileSync(big)).digest('hex').slice(0, 16) !== mark) continue;
+    fs.copyFileSync(path.join(from, f), big);
+    n++;
+  }
+  return n;
+}
+/** Returns how many pictures are smaller ones. */
+export function makePreview(to, counter = null, light = LIGHT) {
   if (fs.existsSync(to) && fs.readdirSync(to).length && !fs.existsSync(path.join(to, MARK))) throw new Error(`${to} has other files in it. Choose an empty folder.`);
   fs.rmSync(to, { recursive: true, force: true });
   fs.mkdirSync(to, { recursive: true });
@@ -42,6 +58,7 @@ export function makePreview(to, counter = null) {
   if (counter) fs.copyFileSync(new URL('./counter.js', import.meta.url), path.join(to, 'counter.js'));
   fs.writeFileSync(path.join(to, MARK), '');
   fs.writeFileSync(path.join(to, '.nojekyll'), ''); // GitHub Pages leaves files alone then
+  return lighten(to, light);
 }
 /** Hands out the folder as a website would, only on this computer. under: a subfolder, as GitHub Pages has one. seen(what was asked, size) is for the checks. */
 export async function servePreview(dir, { port = 0, under = '/', seen = () => {} } = {}) {
@@ -67,9 +84,10 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     to = path.resolve(args.find((x) => !x.startsWith('--')) || fileURLToPath(new URL('./out/preview', import.meta.url)));
   try {
     const counter = counterOf(process.env.PREVIEW_COUNTER);
-    makePreview(to, counter);
+    const light = makePreview(to, counter);
     const size = fs.readdirSync(to, { recursive: true, withFileTypes: true }).reduce((n, f) => n + (f.isFile() ? fs.statSync(path.join(f.parentPath, f.name)).size : 0), 0);
     console.log(`The preview is in ${to}, ${Math.round(size / 1e6)} MB. ${counter ? 'It counts visits.' : 'It counts no visits.'}`);
+    console.log(light ? `${light} pictures are the smaller ones.` : 'All pictures are the big ones, which can be too much for a phone. For smaller ones run first: python pipeline/light.py');
     if (args.includes('--open')) {
       const { url } = await servePreview(to, { port: 4320 }).catch(() => servePreview(to)); // 4320 can be taken
       console.log(`\nLook at it here: ${url}\nCtrl+C ends it.`);

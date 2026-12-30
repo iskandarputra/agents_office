@@ -5,6 +5,7 @@ import { town, HOLE } from './town.js';
 import { outside } from './outside.js';
 import { entrance } from './entrance.js';
 import { U, getPack, tex, geom, patch, Probes, cube6 } from './core.js';
+import { PREVIEW } from './office.js';
 
 export const SUN = new THREE.Vector3(-0.42, -0.52, -0.78).normalize(); // direction sunlight travels
 
@@ -300,7 +301,7 @@ export async function loadRoom(scene, onBytes, base = '', full = false) {
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.89, 0.74), 8.5);
   scene.add(sun, sun.target);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.setScalar(PREVIEW ? 2048 : 4096); // 134 MB on the graphics card, or 34: phones close a page that takes too much
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.012;
   sun.shadow.radius = 2.2;

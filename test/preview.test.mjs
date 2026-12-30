@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,6 +35,25 @@ test('the preview never replaces a folder with other files in it', () => {
     fs.writeFileSync(path.join(d, 'mine.txt'), 'x');
     assert.throws(() => makePreview(d), /other files/);
     assert.equal(fs.readFileSync(path.join(d, 'mine.txt'), 'utf8'), 'x');
+  } finally {
+    fs.rmSync(d, { recursive: true });
+  }
+});
+test('smaller pictures take the place of the big ones, but not of one that has changed since', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-')),
+    light = path.join(d, 'light'),
+    to = path.join(d, 'to'),
+    real = (f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url)),
+    mark = (f) => crypto.createHash('sha256').update(real(f)).digest('hex').slice(0, 16);
+  try {
+    fs.mkdirSync(path.join(light, 'tex'), { recursive: true });
+    for (const f of ['tex/oak_c.webp', 'tex/oak_n.webp']) fs.writeFileSync(path.join(light, f), 'small');
+    fs.writeFileSync(path.join(light, 'made-from.json'), JSON.stringify({ 'tex/oak_c.webp': mark('tex/oak_c.webp'), 'tex/oak_n.webp': 'older', 'tex/gone.webp': 'x' }));
+    assert.equal(makePreview(to, null, light), 1);
+    assert.equal(fs.readFileSync(path.join(to, 'tex/oak_c.webp'), 'utf8'), 'small');
+    assert.deepEqual(fs.readFileSync(path.join(to, 'tex/oak_n.webp')), real('tex/oak_n.webp'));
+    assert.equal(makePreview(to, null, path.join(d, 'none')), 0);
+    assert.deepEqual(fs.readFileSync(path.join(to, 'tex/oak_c.webp')), real('tex/oak_c.webp'));
   } finally {
     fs.rmSync(d, { recursive: true });
   }
