@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: node tools/preview.mjs preview
+        env:
+          PREVIEW_COUNTER: ${{ vars.PREVIEW_COUNTER }} # counts visits, see docs/SETTINGS.md. Without it nothing is counted
       - uses: actions/upload-pages-artifact@v3
         with: { path: preview }
       - uses: actions/deploy-pages@v4

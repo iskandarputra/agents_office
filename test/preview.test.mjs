@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makePreview, previewPage, servePreview } from '../tools/preview.mjs';
+import { counterOf, makePreview, previewPage, servePreview } from '../tools/preview.mjs';
 const page = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 test('the preview is the same page with its sign and the limits of the office program', () => {
   const h = previewPage(page);
@@ -13,6 +13,20 @@ test('the preview is the same page with its sign and the limits of the office pr
   assert.match(p, /connect-src 'self' data: blob:;/);
   assert.doesNotMatch(p, /https?:|frame-ancestors/);
   assert.throws(() => previewPage('<html><head>'), /begins differently/);
+});
+test('only a preview with a counter counts visits, and it never loads their script', () => {
+  const id = '94db1cb1-74f4-4a40-ad6c-962362670409',
+    code = `<script defer src="https://cloud.umami.is/script.js" data-website-id="${id}"></script>`;
+  assert.equal(counterOf(code), id);
+  assert.equal(counterOf(` ${id}\n`), id);
+  for (const none of [undefined, '', ' ']) assert.equal(counterOf(none), null);
+  for (const bad of ['hello', `${id}x`, code.replace('cloud.umami.is', 'elsewhere.example'), `"><script>${id}`]) assert.throws(() => counterOf(bad), /tracking code/, bad);
+  const h = previewPage(page, id);
+  assert.match(h, /<html lang="en" data-preview data-counted>/);
+  assert.match(h, /connect-src 'self' https:\/\/gateway\.umami\.is data: blob:;/);
+  assert.match(h, /script-src 'self' 'sha256-[^;]*;/);
+  assert.doesNotMatch(h, /script-src[^;]*https:|cloud\.umami/);
+  assert.doesNotMatch(previewPage(page), /counter\.js|gateway\.umami/);
 });
 test('the preview never replaces a folder with other files in it', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-'));

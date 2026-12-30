@@ -2,6 +2,7 @@
 // It always shows the demo and never asks for an office program (PREVIEW in site/js/office.js). Any file server will do, in a subfolder too.
 //   node tools/preview.mjs [folder]     default: tools/out/preview. The folder must be empty, or an earlier preview
 //   npm run preview                     makes it and opens it in your browser (--open)
+// PREVIEW_COUNTER, Umami's tracking code or the website's id in it, makes the page count its visits, see counter.js.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -10,21 +11,35 @@ import { policyOf } from '../server/server.mjs';
 import { openWeb } from '../server/window.mjs';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)),
   MARK = '.agent-office-preview',
+  COUNTS = 'https://gateway.umami.is', // where cloud.umami.is/script.js sends to
+
   TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.css': 'text/css', '.webp': 'image/webp' };
+/** The website's id in what Umami gives to copy, or null for no counter. Only the id is used, never their script. */
+export function counterOf(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  const id = t.match(/^(?:<script\b[^>]*\bdata-website-id=["'])?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?=["']|$)/i)?.[1],
+    src = t.match(/\bsrc=["']([^"']*)/)?.[1];
+  if (!id || (src && src !== 'https://cloud.umami.is/script.js')) throw new Error('PREVIEW_COUNTER must be the tracking code from cloud.umami.is, or the website’s id in it.');
+  return id.toLowerCase();
+}
 /** The page with its sign that it's the preview, and the same limits the office program would send with it. */
-export function previewPage(html) {
+export function previewPage(html, counter = null) {
   if (!html.includes('<html lang="en">') || !html.includes('<head>')) throw new Error('site/index.html begins differently now: change tools/preview.mjs too.');
   // a page can't set this one by itself, and browsers complain about it
-  const policy = policyOf(html).replace(/; frame-ancestors [^;]*/, '');
-  return html.replace('<html lang="en">', '<html lang="en" data-preview>').replace('<head>', () => `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<meta name="referrer" content="no-referrer">`);
+  let policy = policyOf(html).replace(/; frame-ancestors [^;]*/, '');
+  if (counter) policy = policy.replace("connect-src 'self'", `connect-src 'self' ${COUNTS}`);
+  const count = counter ? `\n<script src="counter.js" data-site="${counter}" data-to="${COUNTS}/api/send" async></script>` : '';
+  return html.replace('<html lang="en">', `<html lang="en" data-preview${counter ? ' data-counted' : ''}>`).replace('<head>', () => `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<meta name="referrer" content="no-referrer">${count}`);
 }
-export function makePreview(to) {
+export function makePreview(to, counter = null) {
   if (fs.existsSync(to) && fs.readdirSync(to).length && !fs.existsSync(path.join(to, MARK))) throw new Error(`${to} has other files in it. Choose an empty folder.`);
   fs.rmSync(to, { recursive: true, force: true });
   fs.mkdirSync(to, { recursive: true });
   // the pages for a phone and for plugins need the office program
   fs.cpSync(SITE, to, { recursive: true, filter: (f) => !['phone', 'plugin'].includes(path.relative(SITE, f)) });
-  fs.writeFileSync(path.join(to, 'index.html'), previewPage(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8')));
+  fs.writeFileSync(path.join(to, 'index.html'), previewPage(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), counter));
+  if (counter) fs.copyFileSync(new URL('./counter.js', import.meta.url), path.join(to, 'counter.js'));
   fs.writeFileSync(path.join(to, MARK), '');
   fs.writeFileSync(path.join(to, '.nojekyll'), ''); // GitHub Pages leaves files alone then
 }
@@ -51,9 +66,10 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const args = process.argv.slice(2),
     to = path.resolve(args.find((x) => !x.startsWith('--')) || fileURLToPath(new URL('./out/preview', import.meta.url)));
   try {
-    makePreview(to);
+    const counter = counterOf(process.env.PREVIEW_COUNTER);
+    makePreview(to, counter);
     const size = fs.readdirSync(to, { recursive: true, withFileTypes: true }).reduce((n, f) => n + (f.isFile() ? fs.statSync(path.join(f.parentPath, f.name)).size : 0), 0);
-    console.log(`The preview is in ${to}, ${Math.round(size / 1e6)} MB.`);
+    console.log(`The preview is in ${to}, ${Math.round(size / 1e6)} MB. ${counter ? 'It counts visits.' : 'It counts no visits.'}`);
     if (args.includes('--open')) {
       const { url } = await servePreview(to, { port: 4320 }).catch(() => servePreview(to)); // 4320 can be taken
       console.log(`\nLook at it here: ${url}\nCtrl+C ends it.`);

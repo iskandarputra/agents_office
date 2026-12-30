@@ -87,9 +87,11 @@ node tools/preview.mjs             # only makes tools/out/preview, about 100 MB 
 node tools/preview.mjs some/folder # an empty folder, or an earlier preview
 ```
 
-The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 50 MB. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
+The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 30 MB where the host compresses files, as GitHub does, and about 50 MB elsewhere. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
 
 `.github/workflows/preview.yml` puts it on GitHub Pages when a new version comes to `main`. It does nothing until you switch Pages on: the repository's **Settings**, **Pages**, **Source: GitHub Actions**.
+
+To count visits, make a free account at [Umami](https://umami.is) and add the website there. Then put its tracking code into the repository's **Settings**, **Secrets and variables**, **Actions**, **Variables**, under the name `PREVIEW_COUNTER`, and run the workflow `preview` again. The page then says that visits are counted. It tells Umami which page was opened and which website led there, once a visit, without cookies, and nothing for people whose browser asks not to be tracked. Umami's own script isn't loaded. Without that variable nothing is counted, and the app never counts anything.
 
 ## Environment
 
