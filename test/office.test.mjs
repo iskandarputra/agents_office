@@ -2913,6 +2913,16 @@ test('the phone page: encrypted, a key of its own that a code gives once, and no
     addresses({ lo: net('127.0.0.1', { internal: true }), wlan0: net('192.168.1.7'), docker0: net('172.17.0.1'), eth0: net('8.8.4.4'), ts: net('100.101.1.2'), x: net('172.32.0.1'), six: net('fe80::1', { family: 'IPv6' }) }),
     ['192.168.1.7', '100.101.1.2'],
   );
+  // a sandbox that doesn't tell its networks: none, and no error, because Set up asks for them too
+  const real = os.networkInterfaces;
+  os.networkInterfaces = () => {
+    throw new Error('uv_interface_addresses');
+  };
+  try {
+    assert.deepEqual(addresses(), []);
+  } finally {
+    os.networkInterfaces = real;
+  }
   const o = createOffice({ token: 't', terminal: () => true, remote: { find: () => ['127.0.0.1'] } }),
     main = `http://127.0.0.1:${await o.listen(0)}`,
     pem = certificate('127.0.0.1').cert;
