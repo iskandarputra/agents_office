@@ -1537,7 +1537,8 @@ import { helper, line, Tray } from '../server/tray.mjs';
 import { plugin, plugins, frame } from '../server/plugins.mjs';
 import { view as forPlugins } from '../site/js/plugins.js';
 import { insert } from '../site/js/voice.js';
-import { THEMES, cleanLook } from '../site/js/termlook.js';
+import { THEMES, COLOURS, cleanLook, coloursOf, parseLook, writeLook } from '../site/js/termlook.js';
+import { TermConf, ghosttyPlaces } from '../server/termconf.mjs';
 import { qr } from '../site/js/qr.js';
 import { nextAt, state as boardState } from '../site/js/board.js';
 test('choices: a file from somewhere else brings in only what the office knows', () => {
@@ -2833,12 +2834,86 @@ test('the terminal: what a tab shows, which two you see, and only looks it knows
   assert.deepEqual([...nums], [['a', 1], ['b', 2], ['c', 1]]);
   assert.deepEqual([...numbered([tab('b'), tab('c', 'blog'), tab('d')], nums)], [['b', 2], ['c', 1], ['d', 1]], 'a tab keeps its number');
   assert.deepEqual([beside([], '', 'a'), beside(['a'], 'a', 'b'), beside(['a', 'b'], 'b', 'c'), beside(['a', 'b'], 'b', 'a')], [['a'], ['b'], ['a', 'c'], ['a', 'b']]);
-  assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x' }), { theme: 'office', size: 13, height: 0 });
-  assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { theme: 'paper', size: 15, height: 180 });
+  const usual = { theme: 'office', size: 13, font: '', line: 1, spacing: 0, cursor: 'bar', blink: true, history: 5000, copy: false, colours: {}, height: 0 };
+  assert.deepEqual(cleanLook(), usual);
+  assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x', font: 'x";}', line: 9, spacing: -1, cursor: 'x', blink: 1, history: 1e9, copy: 'yes', colours: { red: 'url(x)', __proto__: { blue: '#fff' }, other: '#fff' }, command: 'x' }), usual);
+  assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { ...usual, theme: 'paper', size: 15, height: 180 });
   // every colour can be read on its background
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0),
     contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   for (const [name, { colours: c }] of Object.entries(THEMES)) for (const k of ['foreground', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack']) assert.ok(contrast(c[k], c.background) >= (k === 'brightBlack' ? 3 : 4.5), `${name} ${k}: ${contrast(c[k], c.background).toFixed(1)}`);
+});
+
+test('the terminal’s settings file: Ghostty’s names, only looks, and what it can’t use is said', () => {
+  const all = { theme: 'forest', size: 16, font: 'JetBrains Mono', line: 1.15, spacing: 0.5, cursor: 'block', blink: false, history: 20000, copy: true, colours: Object.fromEntries(COLOURS.map((k, i) => [k, `#0000${(i + 16).toString(16)}`])), height: 0 };
+  assert.deepEqual(parseLook(writeLook(all)), { look: Object.fromEntries(Object.entries(all).filter(([k]) => k !== 'height')), left: [], theme: '' }, 'written and read again it is the same');
+  assert.deepEqual(parseLook(writeLook()).left, []);
+  // nothing that runs or types something, whatever the file says. Agents can write files
+  const r = parseLook('\ufeff# x\r\ncommand = rm -rf /\r\nkeybind = ctrl+t=text:rm\\n\r\nfont-size = 14\r\ninitial-command=x\nfont-family = a"; x\ncursor-style = block_hollow\npalette = 200=#fff\npalette = 1=#F00\nbackground = red\nforeground = abc\n<b>x</b> = 1\n__proto__ = 1\nfont-size = 900');
+  assert.deepEqual(r, { look: { size: 14, colours: { red: '#ff0000', foreground: '#aabbcc' } }, left: ['command', 'keybind', 'initial-command', 'font-family', 'cursor-style', 'palette', 'background', 'a line that isn’t a setting', 'font-size'], theme: '' });
+  assert.deepEqual(parseLook('font-family = A\nfont-family = B\nfont-size = 14\nfont-size =').look, { font: 'A' }, 'the first font counts, and an empty value is as usual');
+  assert.deepEqual(parseLook('font-family = A\nfont-family = ""\nfont-family = "B C"').look, { font: 'B C' });
+  assert.deepEqual([coloursOf(cleanLook({ colours: { background: '#ffffff' } })).light, coloursOf(cleanLook()).light], [true, false]);
+
+  const d = tmp(),
+    file = path.join(d, 'terminal.conf'),
+    places = ghosttyPlaces({}, d, 'linux'),
+    c = new TermConf({ file, places });
+  places.themes.splice(1); // not those of this computer
+  assert.deepEqual([c.view().look, c.view().ghostty, c.changed().look, c.changed()], [null, false, null, null]);
+  assert.match(c.ghostty().error, /no Ghostty/);
+  // what is made is private, and never written over one that is there
+  assert.equal(c.make({ size: 15, font: 'A', command: 'x' }).look.size, 15);
+  onlyMine(file);
+  assert.equal(c.changed().look.font, 'A');
+  assert.match(c.make({ size: 20 }).error, /already/);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('command'));
+  fs.rmSync(file);
+  assert.equal(c.changed().look, null);
+  fs.mkdirSync(file);
+  assert.deepEqual([c.view().look, c.view().bad], [null, true]);
+  fs.rmdirSync(file);
+  // Ghostty: its sizes are points, the later file counts, a theme gives colours, and its files stay as they are
+  fs.mkdirSync(places.themes[0], { recursive: true });
+  fs.writeFileSync(places.files[0], 'font-size = 9\ntheme = light:Day,dark:Night\nbackground = #111111');
+  fs.writeFileSync(places.files[1], 'font-size = 12\nwindow-padding-x = 4');
+  fs.writeFileSync(path.join(places.themes[0], 'Night'), 'background = #000000\nforeground = #eeeeee\ncommand = x\nfont-size = 30');
+  assert.deepEqual(c.ghostty(), { look: { size: 16, colours: { background: '#111111', foreground: '#eeeeee' } }, left: ['window-padding-x'] });
+  assert.equal(new TermConf({ places: ghosttyPlaces({}, d, 'darwin') }).ghostty().look.size, 12);
+  // a theme is a name, never a way to another file
+  fs.writeFileSync(path.join(d, 'secret'), 'background = #123456');
+  for (const t of ['../../../secret', path.join(d, 'secret'), '..', 'Nobody']) {
+    fs.writeFileSync(file, `theme = ${t}`);
+    assert.deepEqual([c.view().look, c.view().left], [{}, ['theme']], t);
+  }
+});
+test('the terminal’s settings file: only for the page with the key, and a change reaches an open page', async () => {
+  const d = tmp(),
+    file = path.join(d, 'terminal.conf'),
+    o = createOffice({ token: 'tok', terminal: () => true, termconf: { file, places: ghosttyPlaces({}, d, 'linux') } }),
+    p = await o.listen(0),
+    key = { 'x-office-key': o.control.key, 'content-type': 'application/json' },
+    post = (what, body, h = key) => get(p, `/api/terminal/${what}`, h, { method: 'POST', body: JSON.stringify(body) });
+  try {
+    for (const h of [{}, { 'x-office-key': 'tok' }, { authorization: 'Bearer tok' }]) assert.equal((await get(p, '/api/terminal/settings', h)).code, 401);
+    assert.equal((await post('settings', { look: {} }, { authorization: 'Bearer tok', 'content-type': 'application/json' })).code, 401);
+    assert.equal((await post('ghostty', {})).code, 409);
+    assert.ok(!fs.existsSync(file));
+    const seen = new Promise((ok, no) => {
+      const r = http.get({ host: '127.0.0.1', port: p, path: '/api/terminal/stream', headers: key }, (s) => {
+        let b = '';
+        s.on('data', (x) => (b += x) && b.includes('"size":18') && (ok(b), r.destroy()));
+      });
+      r.on('error', no);
+      setTimeout(() => no(new Error('nothing came')), 9000).unref();
+    });
+    assert.equal((await post('settings', { look: { size: 18 } })).code, 200);
+    assert.equal((await post('settings', { look: { size: 11 } })).code, 409);
+    assert.match(await seen, /"size":18/);
+    assert.equal(JSON.parse((await get(p, '/api/terminal', key)).body).conf.look.size, 18);
+  } finally {
+    await o.close();
+  }
 });
 
 test('the phone gets every file that its page loads', () => {

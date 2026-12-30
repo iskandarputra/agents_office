@@ -61,13 +61,23 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
 - **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
-- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Four sets of colours are in **Settings**, **Office**.
+- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.
+
+### How the terminal looks
+
+**Settings**, **Terminal** has a sample that shows each change at once:
+
+- **Letters:** any font that is on this computer, its size, the height of a line and the space between letters. It says when it can't find a font.
+- **Colours:** four sets, and your own on top of them.
+- **Cursor**, how many lines you can scroll back, and copying what you mark without Ctrl+C.
+- **Take over from Ghostty** reads your Ghostty settings and its theme, and says what it left out. It changes nothing in Ghostty.
+- **Make the file** puts all of it into `terminal.conf`, if you'd rather write it. Then the file decides, and a change shows within a few seconds. The lines are in [SETTINGS.md](SETTINGS.md#terminalconf).
 - Linux and macOS have what it needs. On Windows it comes with the installed app.
 
 ## Work

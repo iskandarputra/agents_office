@@ -116,6 +116,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `update.js` | Says that there's a newer version, and what to do with its file. Asks `/api/update`, never GitHub |
 | `session.js` | The conversation and the changes of one session |
 | `terminal.js` | The terminals, drawn with xterm.js, which loads on first use. At most two show at once |
+| `termlook.js`, `termset.js` | How they look: every setting with what it allows, and Settings, Terminal. `server/termconf.mjs` reads `terminal.conf` and Ghostty's settings with the same list, and sends the page only cleaned values |
 | `termlook.js` | The terminal's colours, sizes and height, and keeping them in the browser |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |
 | `nav.js` | Free floor as a 10 cm grid, and paths across it |

@@ -1,7 +1,7 @@
 // What every window has in common, and the settings: one window with sections. Each section is a dialog of its own, so the code
 // that fills it stays where it was. The list of sections moves into whichever is open.
 const $ = (i) => document.getElementById(i);
-const SECTIONS = { setup: 'setupb', yours: 'yoursb', alertd: 'alertsb', plugs: 'plugsb', picd: 'pic', info: 'about' };
+const SECTIONS = { setup: 'setupb', yours: 'yoursb', termset: 'termsetb', alertd: 'alertsb', plugs: 'plugsb', picd: 'pic', info: 'about' };
 /** bell: the button that turns alerts on. */
 export function startWindows({ bell }) {
   const rail = $('rail'),

@@ -106,6 +106,7 @@ const make = async (quit, restart = null) => {
     setup: S,
     quit,
     restart,
+    termconf: { file: path.join(dataDir(), 'terminal.conf') },
     terminal: () => config().terminal !== false,
     tray: () => config().tray !== false && !has('--no-window'),
     pluginDir: path.join(dataDir(), 'plugins'),

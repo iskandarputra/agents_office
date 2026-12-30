@@ -14,6 +14,7 @@ import { talk, TOOL } from './talk.mjs';
 import * as changes from './changes.mjs';
 import { Tasks } from './tasks.mjs';
 import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
+import { TermConf } from './termconf.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
@@ -72,6 +73,7 @@ export function createOffice({
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
   restart = null, // closes it and starts the installed one
+  termconf = {}, // { file }: the terminal's settings file, see termconf.mjs
   terminal = () => false, // whether the page may open terminals
   web = null, // opens a website in the usual browser
   window: openAgain = null, // opens another window of this office, with a code for it
@@ -160,6 +162,7 @@ export function createOffice({
     told: (session) => tell(session, 'turn.start'),
     changed: () => push(),
   });
+  const conf = new TermConf(termconf);
   const terminals = new Terminals({
     on: terminal,
     // a session can't say goodbye when its terminal is closed
@@ -433,7 +436,8 @@ export function createOffice({
     const onBoard = url.pathname.startsWith('/api/tasks');
     if (q.method === 'GET') {
       if (onBoard) return what === '' ? board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
-      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
+      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list(), conf: conf.view() });
+      if (what === 'settings') return send(r, 200, conf.view());
       if (what === 'folders') return url.searchParams.has('find') ? find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
         const key = control.key;
@@ -463,7 +467,7 @@ export function createOffice({
           (x) => send(r, !x ? 404 : x.error && !x.ids ? 409 : 200, x || { error: 'Not found' }),
           () => send(r, 500, { error: 'That didn’t work.' }),
         );
-      const got = terminals.do(what, j);
+      const got = what === 'ghostty' ? conf.ghostty() : what === 'settings' ? conf.make(j.look) : terminals.do(what, j);
       send(r, !got ? 404 : got.error ? 409 : 200, got || { error: 'Not found' });
     }));
   };
@@ -703,6 +707,8 @@ export function createOffice({
   tick.unref();
   const steady = setInterval(() => {
     tasks.look().catch(() => {});
+    const c = terminals.pages.size ? conf.changed() : null;
+    if (c) terminals.tell({ conf: c });
     if (tray?.on) tray.tell(line(state.snapshot(), terminals.running));
   }, 2000);
   steady.unref();

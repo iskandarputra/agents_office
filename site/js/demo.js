@@ -1,6 +1,7 @@
 // The demo's office program: invented sessions, terminals, tasks and settings, all in this page. It answers like server/server.mjs,
 // so the demo runs the same code as the live office. Nothing in here starts a program, reads a file or asks a server.
 import { VERSION } from './update.js';
+import { cleanLook } from './termlook.js';
 const HOME = '~/projects',
   NO = 'Not in the demo. Get the office for your own computer to use this.',
   SOURCE = { claude: 'claude-code', codex: 'codex', opencode: 'opencode' },
@@ -82,6 +83,7 @@ export class DemoOffice {
       ],
       lost: '', terminal: true, autostart: { on: false }, hasTray: true, tray: true, quit: true, terminals: 0, phone: null, remote: { on: false }, computers: [], github: { repos: ['sample/shop-api', 'sample/website'], gh: 'ok' },
     };
+    this.conf = { path: '~/.agent-office/terminal.conf', look: null, left: [], bad: false, ghostty: true };
     this.news = { on: true, version: VERSION, at: Date.now() - 4 * 60e3 };
     const T = (text, x) => ({ id: id(), text, tool: 'claude', name: 'Claude Code', dir: `${HOME}/shop-api`, folder: 'shop-api', then: [], step: 0, state: 'todo', note: '', at: Date.now(), ended: 0, copy: false, made: null, session: '', term: '', need: false, late: false, ...x });
     this.board = [
@@ -455,7 +457,13 @@ export class DemoOffice {
       if (!post) {
         if (what === 'stream') return this.stream();
         if (what === 'folders') return json(this.folders(url));
-        return json({ on: this.set.terminal, missing: '', tools: this.set.terminal ? this.set.tools.filter((t) => t.found).map(({ id, name, connected }) => ({ id, name, connected, accounts: [] })) : [], list: this.tabs() });
+        if (what === 'settings') return json(this.conf);
+        return json({ on: this.set.terminal, missing: '', tools: this.set.terminal ? this.set.tools.filter((t) => t.found).map(({ id, name, connected }) => ({ id, name, connected, accounts: [] })) : [], list: this.tabs(), conf: this.conf });
+      }
+      if (what === 'ghostty') return json({ look: { theme: 'midnight', size: 14, cursor: 'block', colours: { background: '#1d1f2b' } }, left: ['window-padding-x', 'background-blur'] });
+      if (what === 'settings') {
+        this.conf = { ...this.conf, look: cleanLook(b.look) };
+        return json(this.conf);
       }
       const t = this.terms.get(b.id);
       if (what === 'open') return say(this.open(b));

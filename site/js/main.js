@@ -24,6 +24,7 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
+import { TermSettings } from './termset.js';
 import { Session } from './session.js';
 import { Board } from './board.js';
 import { Plugins } from './plugins.js';
@@ -1831,6 +1832,7 @@ document.addEventListener('click', (e) => {
   if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
 });
 const terminal = new Terminal({ web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+new TermSettings(terminal);
 $('termwho').onclick = () => {
   const a = terminal.who.get(terminal.at);
   if (a && sim?.ids?.get(a.id)) select(sim.ids.get(a.id));

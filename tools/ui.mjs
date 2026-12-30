@@ -1,6 +1,7 @@
 // Clicks through the page like a person would: views, list, selecting, moving, a question, the live office, a phone.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { ghosttyPlaces } from '../server/termconf.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -68,7 +69,7 @@ async function buttons(p, before) {
   out.terminal = await all('#term');
   await p.click('#termb');
   await p.click('#gear');
-  for (const b of ['yoursb', 'alertsb', 'plugsb', 'pic', 'about']) {
+  for (const b of ['yoursb', 'termsetb', 'alertsb', 'plugsb', 'pic', 'about']) {
     await p.click(`#${b}`);
     await p.waitForTimeout(150);
     out[b] = await all('dialog[open]');
@@ -1788,7 +1789,11 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
   });
 });
-await part('terminal', { test, live: true, server: { terminal: () => true } }, async (p, office) => {
+const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'office-conf-')),
+  places = ghosttyPlaces({}, conf, 'linux');
+fs.mkdirSync(path.dirname(places.files[0]), { recursive: true });
+fs.writeFileSync(places.files[0], 'font-size = 12\ncursor-style = underline\nbackground = #101820\nbackground-opacity = 0.9\n');
+await part('terminal', { test, live: true, server: { terminal: () => true, termconf: { file: path.join(conf, 'terminal.conf'), places } } }, async (p, office) => {
   const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
     sees = async (re) => {
       for (let i = 0; i < 80; i++) {
@@ -2136,11 +2141,10 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     assert.equal(await h(), was);
     // colours, from Settings
     await p.click('#gear');
-    await p.click('#yoursb');
+    await p.click('#termsetb');
     await p.selectOption('#ytheme', 'paper');
-    await p.locator('#ytheme').scrollIntoViewIfNeeded();
     await shot(p, 'terminal-settings');
-    await p.click('#yoursx');
+    await p.click('#termsetx');
     await p.waitForTimeout(300);
     await shot(p, 'terminal-paper');
     await p.evaluate(() => (document.getElementById('ytheme').value = 'office', document.getElementById('ytheme').onchange({ target: { value: 'office' } })));
@@ -2159,6 +2163,58 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await p.mouse.wheel(0, -900);
     await p.click('.tlow:not([hidden])');
     await sees(/\n200\n/);
+  });
+  await check('terminal: its settings show at once, come from Ghostty, and a file decides when there is one', async () => {
+    const file = path.join(conf, 'terminal.conf'),
+      set = () => p.evaluate(() => { const o = office.terminal.views.get(office.terminal.at).term.options; return { size: o.fontSize, cursor: o.cursorStyle, line: o.lineHeight, history: o.scrollback, back: o.theme.background, red: o.theme.red }; }),
+      until = (k, v) => p.waitForFunction(([k, v]) => { const o = office.terminal.views.get(office.terminal.at).term.options; return (k === 'back' ? o.theme.background : o[k]) === v; }, [k, v], { timeout: 20000 }).catch(async () => assert.fail(`${k} isn't ${v}: ${JSON.stringify(await set())}, file there: ${fs.existsSync(file)}, the page knows ${JSON.stringify(await p.evaluate(() => [office.terminal.conf?.look, office.terminal.zoom, office.terminal.stream]))}`));
+    await p.click('#gear');
+    await p.click('#termsetb');
+    await p.selectOption('#tscursor', 'block');
+    await p.selectOption('#tsline', '1.2');
+    await p.selectOption('#tshist', '20000');
+    await p.fill('#tsfont', 'No Such Font');
+    await p.press('#tsfont', 'Enter');
+    await p.waitForFunction(() => /can’t find this font/.test(document.getElementById('tsfontn').textContent));
+    await p.fill('#tsfont', '');
+    await p.press('#tsfont', 'Enter');
+    await p.evaluate(() => { const i = document.getElementById('tsc-red'); i.value = '#ff2244'; i.onchange(); });
+    assert.deepEqual(await set(), { size: 13, cursor: 'block', line: 1.2, history: 20000, back: '#15191b', red: '#ff2244' });
+    await shot(p, 'terminal-looks');
+    await p.click('#tsghost');
+    await p.waitForFunction(() => /Left out: background-opacity/.test(document.getElementById('tssaid').textContent));
+    assert.deepEqual(await set(), { size: 16, cursor: 'underline', line: 1.2, history: 20000, back: '#101820', red: '#f2777a' });
+    await p.check('#tscopy');
+    await p.click('#tsmake');
+    await p.waitForSelector('#tsfile:not([hidden])');
+    assert.ok(await p.isDisabled('#ysize'));
+    assert.ok(!(await shown(p, '#tsown')));
+    // the file is changed while the page is open
+    fs.writeFileSync(file, 'font-size = 18\nbackground = #203040\ncopy-on-select = true\ncommand = touch /tmp/no\n');
+    await until('fontSize', 18);
+    await until('back', '#203040');
+    await p.waitForFunction(() => /can’t use these lines: command/.test(document.getElementById('tsfile').textContent));
+    assert.deepEqual([await p.isDisabled('#ysize'), await p.isDisabled('#tscursor')], [true, false]);
+    await p.locator('#termset .wb').evaluate((e) => (e.scrollTop = 0));
+    await shot(p, 'terminal-file');
+    await p.click('#termsetx');
+    // the keys for the size still work, and go back to what the file says
+    await p.click('.tscreen.at .xterm-screen');
+    await p.keyboard.press('Control+=');
+    await until('fontSize', 20);
+    await p.keyboard.press('Control+0');
+    await until('fontSize', 18);
+    // copying by marking
+    await p.keyboard.type('clear; echo copy-$((40+2))\n');
+    await sees(/^copy-42/);
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => (window.got = t) } }));
+    const r = await p.evaluate(() => { const b = document.querySelector('.tscreen.at .xterm-rows > div').getBoundingClientRect(); return [b.left + 12, b.top + b.height / 2]; });
+    await p.mouse.dblclick(...r);
+    await p.waitForFunction(() => /copy/.test(window.got || ''));
+    // without the file the page decides again, also while Settings is closed
+    fs.rmSync(file);
+    await until('fontSize', 16);
+    assert.equal((await set()).cursor, 'underline');
   });
   await check('terminal: ending asks once, and then it is gone', async () => {
     await p.click('#termend');

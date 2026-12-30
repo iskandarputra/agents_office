@@ -78,6 +78,8 @@
 - Qwen Code says nothing when it turns down a change by itself. The office ends that step when the next one starts.
 - Limits and tokens of Gemini CLI, Copilot CLI and Qwen Code aren't shown. OpenCode's tokens are counted only when it names a price.
 - On Windows the terminal comes with the installed app only. Started from the folder, the office has none.
+- The terminal can't do everything that Ghostty can: no keys of your own, no see-through background, no shaders, no ligatures, and at most two side by side.
+- Taking over from Ghostty was tried on Linux. Its places on a Mac come from its manual. Files that `config-file` names are left out.
 - Terminals end when the office ends. They don't survive a restart of the computer.
 - Antigravity has no hook for its permission questions, so nobody waves for those. Its people wave only when it asks you something with its question tool. It also doesn't say when a session ends, so its people leave after a long silence.
 - Your character can't go through the glass door into the lift, carry things around, or use the fume hood and printer.

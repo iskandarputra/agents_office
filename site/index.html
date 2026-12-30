@@ -651,6 +651,20 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 .box .slist li:first-child,.slist.box li:first-child{border-top:0}
 .slist.box{margin-bottom:10px}
 .slist.box li{padding:12px 0}
+#tsview{margin:0;padding:14px 16px;border-radius:16px;overflow:auto;white-space:pre;box-shadow:inset 0 0 0 1px var(--line)}
+#tsfile:not([hidden])+#tsview{margin-top:14px}
+#termset input[type=text]{width:min(280px,55%)}
+#termset code{overflow-wrap:anywhere;user-select:all}
+#termset .acts{margin-top:10px}
+#termset .box+p{margin-top:10px}
+#termset #tsown>h3{margin-top:26px}
+#tsfontn:empty,#tssaid:empty{display:none}
+.tscol{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.tscol label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.win .tscol input{flex:none;width:44px;min-height:32px;height:32px;padding:4px;border-radius:10px;cursor:pointer}
+.tscol :disabled{opacity:.45;cursor:default}
+#termset details{border-top:1px solid var(--line)}
+#termset summary{min-height:50px;line-height:50px;font-weight:500;cursor:pointer}
 #sphoneo{padding:12px 0 16px;border-top:1px solid var(--line)}
 .note{padding:14px 16px;border-radius:16px;background:light-dark(rgb(255 190 110/.3),rgb(255 170 70/.16))}
 #fun .box{padding:0 14px}
@@ -1046,6 +1060,7 @@ body{--th:min(46vh,520px)}
 <nav id="rail" aria-label="Settings" hidden>
   <button id="setupb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5M15 4v5M6.500 9h11v3a5.500 5.500 0 0 1-11 0zM12 17.500V21"/></svg>Set up</button>
   <button id="yoursb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-9l8-6 8 6v9zM10 20v-5h4v5"/></svg>Office</button>
+  <button id="termsetb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.500 9.500 2.500 2.500-2.500 2.500M12.500 14.500h4"/></svg>Terminal</button>
   <button id="alertsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Alerts</button>
   <button id="plugsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h3.500a2 2 0 1 1 4 0H16V13a2 2 0 1 1 0 4v3H5z"/></svg>Plugins</button>
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
@@ -1183,9 +1198,6 @@ body{--th:min(46vh,520px)}
   <label class="opt"><input type="checkbox" id="yclock">Clock and date<small>Top right. Click it for the time in other cities</small></label>
   <label class="opt"><input type="checkbox" id="ymachine">Show how busy this computer is<small>Processor, memory and graphics card, top right</small></label>
   <label class="opt"><input type="checkbox" id="ybrief">Morning brief<small>Opens by itself the first time you look each day</small></label></div>
-  <h3>Terminal</h3>
-  <div class="box"><label class="pick">Colours<select id="ytheme"><option value="office">Office</option><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="paper">Paper</option></select></label>
-  <label class="pick">Size of the letters<select id="ysize"></select></label></div>
   <h3>Speaking</h3>
   <div class="box"><label class="opt"><input type="checkbox" id="yvoice">Speak instead of typing<small id="yvoicen"></small></label></div>
   <div class="acts"><button id="yvoiceg" type="button" hidden>Understand me on this computer</button></div>
@@ -1202,6 +1214,35 @@ body{--th:min(46vh,520px)}
   <div class="acts"><button id="ysave" type="button">Save my choices</button><button id="yload" type="button">Load choices</button></div>
   <p id="ysaid" class="soft" role="status"></p>
   <input id="yjson" type="file" accept="application/json,.json" hidden>
+  </div>
+</dialog>
+<dialog id="termset" class="win set" aria-labelledby="termsett">
+  <header class="wh"><h2 id="termsett">Terminal</h2><button id="termsetx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus>
+  <p id="tsfile" class="note" role="status" hidden></p>
+  <pre id="tsview" aria-label="How it looks"></pre>
+  <h3>Letters</h3>
+  <div class="box"><label class="pick">Font<input id="tsfont" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Meslo, as usual"></label>
+  <label class="pick">Size of the letters<select id="ysize"></select></label>
+  <label class="pick">Height of a line<select id="tsline"><option value="1">As usual</option><option value="1.1">1.1 times</option><option value="1.2">1.2 times</option><option value="1.35">1.35 times</option><option value="1.5">1.5 times</option></select></label>
+  <label class="pick">Space between letters<select id="tsspace"><option value="0">As usual</option><option value="0.5">A little</option><option value="1">More</option><option value="2">A lot</option></select></label></div>
+  <p id="tsfontn" class="soft" role="status"></p>
+  <p class="soft">Write the name of a font that is on this computer. Higher lines leave gaps in pictures made of block letters.</p>
+  <h3>Colours</h3>
+  <div class="box"><label class="pick">Colours<select id="ytheme"><option value="office">Office</option><option value="midnight">Midnight</option><option value="forest">Forest</option><option value="paper">Paper</option></select></label>
+  <div id="tscol" class="tscol" role="group" aria-label="Your own colours"></div>
+  <details><summary>The 16 colours that programs use</summary><div id="tspal" class="tscol"></div></details></div>
+  <div class="acts"><button id="tsback" type="button" hidden>Without my own colours</button></div>
+  <h3>Cursor</h3>
+  <div class="box"><label class="pick">Shape<select id="tscursor"><option value="bar">Line</option><option value="block">Block</option><option value="underline">Underline</option></select></label>
+  <label class="opt"><input type="checkbox" id="tsblink">Blinks<small>Never on a computer that asks for less motion</small></label></div>
+  <h3>Text</h3>
+  <div class="box"><label class="pick">Lines to scroll back<select id="tshist"><option value="1000">1,000 lines</option><option value="5000">5,000 lines</option><option value="20000">20,000 lines</option><option value="50000">50,000 lines</option></select></label>
+  <label class="opt"><input type="checkbox" id="tscopy">Copy what I mark<small>Without Ctrl+C, as soon as you let go of the mouse</small></label></div>
+  <div id="tsown"><h3>As a file</h3>
+  <p class="soft">You can keep all of this in a text file instead, with the names that Ghostty uses. Then the file decides: <code id="tspath"></code></p>
+  <div class="acts"><button id="tsmake" type="button">Make the file</button><button id="tsghost" type="button">Take over from Ghostty</button></div></div>
+  <p id="tssaid" class="soft" role="status"></p>
   </div>
 </dialog>
 <dialog id="alertd" class="win set" aria-labelledby="alertt">

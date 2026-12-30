@@ -1,7 +1,7 @@
 // The terminal at the bottom: your own shell, or one of your AI tools in a folder you choose. The server runs it (server/terminal.mjs),
 // and only for the page with the key. It goes on when it's hidden or the window is closed. Drawn by xterm.js, loaded on first use.
 import { call, place } from './office.js';
-import { THEMES, SIZES, readLook, keepLook } from './termlook.js';
+import { SIZES, cleanLook, coloursOf, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.folders';
 const FONT = '"MesloLGSDZ Nerd Font"';
@@ -56,7 +56,9 @@ export class Terminal {
     this.panes = []; // the ones you see, at most two. "at" is the one you type in
     this.who = new Map(); // terminal: the session in it
     this.nums = new Map();
-    this.look_ = readLook();
+    this.look_ = readLook(); // what you chose on the page
+    this.conf = null; // what the settings file says, see server/termconf.mjs
+    this.zoom = 0; // the size from Ctrl and + while the file decides it, until the page closes
     this.queue = Promise.resolve();
     this.text = new Map();
     const box = $('term');
@@ -128,6 +130,7 @@ export class Terminal {
     $('termno').hidden = !no;
     $('termgo').hidden = !!no;
     if (this.now.error) return this.draw();
+    this.heard(this.now.conf);
     this.list = this.now.list;
     if (!this.stream) this.watch();
     this.start();
@@ -293,6 +296,7 @@ export class Terminal {
     }, 1500);
   }
   async take(m) {
+    if (m.conf) return this.heard(m.conf);
     if (m.list) {
       this.list = m.list;
       for (const [id, v] of this.views)
@@ -329,18 +333,10 @@ export class Terminal {
     if (this.views.has(id)) return this.views.get(id);
     const box = el('div', 'tscreen'),
       term = new X.Terminal({
-        fontFamily: `${FONT},ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace`,
-        fontWeight: 700, // the one that comes along
-        fontWeightBold: 700,
-        fontSize: this.look_.size,
-        lineHeight: 1, // more would leave gaps in pictures made of block letters
-        scrollback: 5000,
-        cursorBlink: !matchMedia('(prefers-reduced-motion:reduce)').matches,
-        cursorStyle: 'bar',
+        ...this.options(),
         cursorWidth: 2,
         minimumContrastRatio: 4.5, // some tools choose colours for another background
         allowProposedApi: true, // marks what a search finds
-        theme: THEMES[this.look_.theme].colours,
         linkHandler: { activate: (e, url) => this.follow(e, url), hover: (e, url) => this.hint(url), leave: () => this.hint('') },
       }),
       fit = new F.FitAddon(),
@@ -365,6 +361,12 @@ export class Terminal {
     term.onRender(() => {
       const b = term.buffer.active;
       low.hidden = b.viewportY >= b.baseY;
+    });
+    // copy what was marked, when you want that: after the mouse, wherever it was let go
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button || !this.looks().copy) return;
+      const was = term.getSelection();
+      addEventListener('pointerup', () => setTimeout(() => term.getSelection() && term.getSelection() !== was && navigator.clipboard?.writeText(term.getSelection()).catch(() => this.page.say("The browser didn't allow copying."))), { once: true });
     });
     term.onData((d) => v.still || this.write(id, d));
     term.onBinary((d) => v.still || this.write(id, d));
@@ -418,8 +420,9 @@ export class Terminal {
   }
   space() {
     const v = $('termv');
-    const k = this.look_.size / 13;
-    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / 7.85 / k)), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 16 / k)) };
+    const l = this.looks(),
+      k = l.size / 13;
+    return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / (7.85 * k + l.spacing))), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 16 / k / l.line)) };
   }
   /** again: it was drawn for another size, so whatever runs in it should draw itself afresh. */
   fit(again) {
@@ -493,11 +496,11 @@ export class Terminal {
   }
   /** The row above the screen, the edge you can drag, and what Settings has for it. */
   tools() {
-    const l = this.look_,
-      box = $('term'),
+    const box = $('term'),
       grip = $('termgrip'),
+      keep = () => keepLook(this.look_),
       tall = (h) => {
-        l.height = h && Math.min(Math.max(180, innerHeight - 300), Math.max(180, Math.round(h)));
+        this.look_.height = h && Math.min(Math.max(180, innerHeight - 300), Math.max(180, Math.round(h)));
         this.dress();
       };
     $('termsplit').onclick = () => this.split();
@@ -519,29 +522,22 @@ export class Terminal {
       grip.onpointermove = (m) => tall(from + y - m.clientY);
       grip.onpointerup = grip.onpointercancel = () => {
         grip.onpointermove = null;
-        keepLook(l);
+        keep();
       };
     };
-    grip.ondblclick = () => (tall(0), keepLook(l));
+    grip.ondblclick = () => (tall(0), keep());
     grip.onkeydown = (e) => {
       const d = { ArrowUp: 40, ArrowDown: -40 }[e.key];
       if (!d) return;
       e.preventDefault();
       tall(box.offsetHeight + d);
-      keepLook(l);
+      keep();
     };
-    $('ytheme').onchange = (e) => {
-      l.theme = e.target.value;
-      this.dress();
-      keepLook(l);
-    };
-    $('ysize').replaceChildren(...SIZES.map((n) => new Option(n === 13 ? '13, as usual' : n, n)));
-    $('ysize').onchange = (e) => this.size(Number(e.target.value), true);
     this.dress();
   }
   /** The frame has the background of the terminal in front, whoever chose it. */
   tint() {
-    const t = THEMES[this.look_.theme],
+    const t = coloursOf(this.looks()),
       s = $('term').style,
       box = this.views.get(this.at)?.box;
     let c = t.colours.background,
@@ -555,27 +551,67 @@ export class Terminal {
     s.setProperty('--tbg', c);
     s.setProperty('--tscheme', light ? 'light' : 'dark');
   }
+  /** What counts: the settings file first, then what you chose on the page. */
+  looks() {
+    const own = this.look_,
+      f = this.conf?.look || {};
+    return cleanLook({ ...own, ...f, colours: { ...own.colours, ...f.colours }, ...(this.zoom && f.size ? { size: this.zoom } : {}) });
+  }
+  /** The fonts for a look, the wanted one first. A name can end with how bold it is, but the browser looks for the family. */
+  letters({ font }) {
+    const [, family, bold] = /^(.*?)( bold)?$/i.exec(font),
+      own = font ? [...new Set([font, family])].filter(Boolean).map((x) => `"${x}"`) : [];
+    return { own, family: `${own.map((x) => `${x},`).join('')}${FONT},ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace`, weight: !font || bold ? 700 : 400 }; // the one that comes along is bold
+  }
+  options() {
+    const l = this.looks(),
+      { family, weight } = this.letters(l);
+    return {
+      fontFamily: family,
+      fontWeight: weight,
+      fontWeightBold: 700,
+      fontSize: l.size,
+      lineHeight: l.line, // more than 1 leaves gaps in pictures made of block letters
+      letterSpacing: l.spacing,
+      scrollback: l.history,
+      cursorBlink: l.blink && !matchMedia('(prefers-reduced-motion:reduce)').matches,
+      cursorStyle: l.cursor,
+      theme: coloursOf(l).colours,
+    };
+  }
+  /** Something chosen in Settings. */
+  choose(x) {
+    this.look_ = cleanLook({ ...this.look_, ...x });
+    keepLook(this.look_);
+    this.dress();
+  }
+  /** What the office says about the settings file. */
+  heard(c) {
+    if (!c || JSON.stringify(c) === JSON.stringify(this.conf)) return;
+    if (c.look?.size !== this.conf?.look?.size) this.zoom = 0;
+    this.conf = c;
+    this.dress();
+  }
   /** Brings colours, letters and height up to date everywhere. */
   dress() {
-    const l = this.look_,
-      t = THEMES[l.theme];
+    const l = this.look_;
     l.height ? document.body.style.setProperty('--th', `clamp(180px,${l.height}px,max(180px,100vh - 300px))`) : document.body.style.removeProperty('--th');
-    $('ytheme').value = l.theme;
-    $('ysize').value = l.size;
-    for (const v of this.views.values()) {
-      v.term.options.theme = t.colours;
-      v.term.options.fontSize = l.size;
-    }
+    const o = this.options(),
+      mark = JSON.stringify(o);
+    if (mark !== this.worn) for (const v of this.views.values()) Object.assign(v.term.options, o);
+    this.worn = mark;
+    this.dressed?.();
     this.tint();
     setTimeout(() => this.tint(), 60); // xterm paints a little later
     this.fit();
   }
-  /** by: a step up or down, 0 for the usual size, or the size itself. */
-  size(by, exact) {
-    const l = this.look_;
-    l.size = exact ? by : by ? SIZES[Math.min(SIZES.length - 1, Math.max(0, SIZES.indexOf(l.size) + by))] : 13;
+  /** by: a step up or down, 0 for the usual size. When the file decides the size, only until the page closes. */
+  size(by) {
+    const now = this.looks().size,
+      to = by > 0 ? (SIZES.find((n) => n > now) ?? now) : (SIZES.findLast((n) => n < now) ?? now);
+    if (!this.conf?.look?.size) return this.choose({ size: by ? to : 13 });
+    this.zoom = by ? to : 0;
     this.dress();
-    keepLook(l);
   }
   finding(on) {
     const v = this.views.get(this.at);

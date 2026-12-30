@@ -112,6 +112,8 @@ What was chosen, why, and what would be a reason to change it.
 | Other accounts are shown, not connected | Connecting changes a tool's settings, and an account can belong to an employer. That takes a click for each |
 | Links in a terminal open only with Ctrl, and show their address first | An agent can print any text over any address. A plain click there is usually meant for the terminal |
 | A line in the terminal is a little lower than its letters | Shells draw pictures and labels from block letters, which must touch from line to line. More space between the lines, as before, left gaps in them |
+| `terminal.conf` holds only looks | Agents can write files. A command, a text or a key in it could make you run something that you never chose |
+| The settings file uses Ghostty's names | People know them, and can copy lines. What it can't use, it names, instead of leaving it out in silence |
 | The terminal is drawn as text, not by the graphics card | xterm.js can use WebGL, but the room already does, and a browser allows only a few of those at once |
 | New versions: follow the "latest" address, not GitHub's API | The API allows 60 requests an hour for one internet address, which a whole company can share. The address forwards to the newest version, and that is all it takes. The API is asked once per new version, for what's new |
 | It tells about a new version and doesn't install it | A `.deb` needs your password, and the installers aren't signed, so a program that replaces itself would ask for trust it can't prove |
