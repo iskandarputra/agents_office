@@ -53,6 +53,7 @@ process.stdin.on('end', async () => {
       ? { session: h.session_id, agent: h.agent_id ? `${h.session_id}/${h.agent_id}` : h.session_id, tool: h.tool_name, input: h.tool_input }
       : { session: h.session_id },
   );
+  if (what === 'ask' && h.tool_name === 'Bash') watch(String(h.tool_input?.command || ''));
   // the office may be closed or start again while this waits
   while (Date.now() < end) {
     const r = await post(file, body);
@@ -66,6 +67,27 @@ process.stdin.on('end', async () => {
   }
   quit();
 });
+/** You said yes in the terminal: Claude Code doesn't tell this program, and a command can run for minutes. But then the command runs, as a
+ *  child of Claude Code that wasn't there before. Only looked for here, and nothing of it is sent anywhere. */
+function watch(command) {
+  // Claude Code puts the command into quotes, so look for its longest plain piece
+  const piece = (command.match(/[\w./:=@%+, -]{6,}/g) || []).sort((a, b) => b.length - a.length)[0];
+  if (!piece || process.platform === 'win32') return;
+  let first = null;
+  const look = () =>
+    execFile('ps', ['-ww', '-A', '-o', 'pid=,ppid=,args='], { encoding: 'utf8', maxBuffer: 3e7, timeout: 4000 }, (e, out) => {
+      if (e && !out) return;
+      const l = new Set();
+      for (const x of out.split('\n')) {
+        const m = /^\s*(\d+)\s+(\d+)\s/.exec(x);
+        if (m && [parent, above].includes(+m[2]) && +m[1] > 1 && ![process.pid, parent].includes(+m[1]) && x.includes(piece)) l.add(m[1]);
+      }
+      if (first && [...l].some((p) => !first.has(p))) quit();
+      first ??= l;
+    });
+  look();
+  setInterval(look, 2500).unref();
+}
 /** Remote Control starts sessions the way programs do, but you are there, in the Claude app. The app keeps showing the question too, and
  *  whichever answer comes first counts. A "claude -p" that such a session starts inherits the marker, so the program itself is checked. */
 function remote() {

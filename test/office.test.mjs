@@ -1223,6 +1223,46 @@ test('answers: the hook never holds up a program, a helper or a closed terminal'
     await o.close();
   }
 });
+test('answers: a yes in the terminal takes the question off the page, while the command still runs', async (t) => {
+  if (process.platform === 'win32') return t.skip('no ps');
+  const d = tmp(),
+    o = createOffice({ token: 'tok' }),
+    port = await o.listen(0),
+    cmd = `sleep 7; echo "it's PRIVATE-piece ${path.basename(d)}"`,
+    input = JSON.stringify({ session_id: 's', tool_name: 'Bash', tool_input: { command: cmd } }),
+    ev = (type, x = {}) => ({ type, agent: 's', source: 'claude-code', ts: Date.now(), ...x });
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+  // stands for Claude Code: it starts the hook, and the command only after your yes
+  const boss = spawn(process.execPath, ['-e', `
+    const { spawn } = require('node:child_process'), h = spawn(process.execPath, [${JSON.stringify(ANSWER)}, 'ask', '--data', ${JSON.stringify(d)}], { stdio: ['pipe', 'inherit', 'inherit'] });
+    h.stdin.end(${JSON.stringify(input)});
+    h.on('exit', () => process.stdout.write('hook left'));
+    process.stdin.once('data', () => spawn('/bin/sh', ['-c', ${JSON.stringify(cmd)}], { stdio: 'ignore' }).on('exit', () => process.exit(0)));`], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let out = '';
+  boss.stdout.on('data', (x) => (out += x));
+  try {
+    await until(() => o.control.asks.size);
+    await new Promise((ok) => setTimeout(ok, 3200));
+    assert.equal(o.control.asks.size, 1, 'it waits as long as nobody answered');
+    boss.stdin.write('yes');
+    for (let i = 0; i < 60 && o.control.asks.size; i++) await new Promise((ok) => setTimeout(ok, 100));
+    assert.equal(o.control.asks.size, 0);
+    assert.equal(boss.exitCode, null, 'the command still runs');
+    for (let i = 0; i < 20 && !out; i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.equal(out, 'hook left', 'and it decided nothing');
+    // or the feed says so: the step is over
+    let said;
+    o.control.ask({ session: 's', tool: 'Edit', input: {} }, (x) => (said = x));
+    for (const a of o.control.asks.values()) a.at -= 5000;
+    o.take([ev('tool.start', { tool: 'Edit', call: '1', text: 'Editing a.ts' }), ev('input.needed', { tool: 'Edit', text: 'Needs permission: editing a.ts' }), ev('tool.end', { tool: 'Read', call: '9' })]);
+    assert.equal(o.control.asks.size, 1, 'another step beside it says nothing');
+    o.take([ev('tool.end', { tool: 'Edit', call: '1' })]);
+    assert.deepEqual([o.control.asks.size, said], [0, null]);
+  } finally {
+    boss.kill();
+    await o.close();
+  }
+});
 test('connect: answering from the page is only there when asked for, and goes again', () => {
   const d = tmp(),
     f = path.join(d, 'settings.json'),

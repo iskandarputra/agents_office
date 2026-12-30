@@ -257,6 +257,7 @@ export function createOffice({
       if (state.feed(e)) push();
       work.feed(e, state);
       if (!from) terminals.heard(e);
+      if (/^(tool\.(end|error)|turn\.|agent\.leave)/.test(e.type) && !state.agents.get(e.agent)?.need) control.over(e.agent);
       if (e.type === 'agent.leave' && !e.parent && !state.agents.has(e.agent)) control.end(e.agent);
       if (e.type === 'agent.arrive' && e.term) terminals.ready(state.agents.get(e.agent), TOOL[e.source], () => free(e.agent));
     }
@@ -451,7 +452,7 @@ export function createOffice({
       }
       // stays open until you answer, or until the hook goes away
       const at = Date.now(),
-        reply = (x) => send(r, 200, what === '/ask' ? { decision: x } : x === null ? { done: true } : { text: x }),
+        reply = (x) => send(r, 200, x === null ? { done: true } : what === '/ask' ? { decision: x } : { text: x }),
         left = what === '/ask' ? control.ask(j, reply) : control.wait(j.session, reply);
       if (!left) return send(r, 400, { error: 'Not a question I know' });
       r.on('close', () => left(Date.now() - at > 3580e3));

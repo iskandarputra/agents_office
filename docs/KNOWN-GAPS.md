@@ -80,6 +80,7 @@
 - On Windows the terminal comes with the installed app only. Started from the folder, the office has none.
 - The terminal can't do everything that Ghostty can: no keys of your own, no see-through background, no shaders, no ligatures, and at most two side by side.
 - Taking over from Ghostty was tried on Linux. Its places on a Mac come from its manual. Files that `config-file` names are left out.
+- A question that you answer in the terminal leaves the page after about 3 seconds, or when the step ends: Claude Code doesn't say when it was answered. The office notices that the command has started. On Windows, and for very short commands, only the end of the step counts.
 - Terminals stop when the office ends. Afterwards only Claude Code's conversation can be opened again, not the text on the screen or commands that ran. A task on the board still says that it was stopped. Tried with a restart, a killed office and a closed window on Linux, not with macOS, Windows or a real shutdown.
 - Antigravity has no hook for its permission questions, so nobody waves for those. Its people wave only when it asks you something with its question tool. It also doesn't say when a session ends, so its people leave after a long silence.
 - Your character can't go through the glass door into the lift, carry things around, or use the fume hood and printer.

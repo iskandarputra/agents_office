@@ -307,17 +307,24 @@ export class Terminal {
       try {
         localStorage.setItem(place(KEY), JSON.stringify(recent(saved(), cwd)));
         localStorage.setItem(place(WHO), name(tool, account));
+        mark(name(tool, account));
       } catch {
         // then it isn't remembered
       }
       this.go(r.id);
     };
+    const mark = (who) => {
+      for (const b of $('termt').children) {
+        b.classList.toggle('last', b.dataset.who === who);
+        b.title = b.dataset.who === who ? `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Enter starts this one` : '';
+      }
+    };
     const card = (tool, a, title, small) => {
       const logo = el('span', 'tlogo', tool ? title[0] : ''),
-        b = button(name(tool, a) === last ? 'last' : '', go(tool, a), logo, el('b', '', title), el('small', '', small));
+        b = button('', go(tool, a), logo, el('b', '', title), el('small', '', small));
       logo.setAttribute('aria-hidden', true);
       if (!tool) logo.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 8 4 4-4 4M12.500 16h5.500"/></svg>';
-      if (name(tool, a) === last) b.title = `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Enter starts this one`;
+      b.dataset.who = name(tool, a);
       return b;
     };
     $('termask').onkeydown = (e) => {
@@ -334,6 +341,7 @@ export class Terminal {
       ),
       card('', null, 'Just a terminal', 'Your own shell'),
     );
+    mark(last);
     const can = (this.now.tools || []).filter((t) => t.connected && t.id !== 'agy');
     $('termmore').hidden = !can.length;
     for (const [id, none] of [['termalso', 'Nobody'], ['termthen', 'Nobody']]) {
