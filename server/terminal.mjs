@@ -1,6 +1,6 @@
 // Terminals inside the office: a shell, or one of your AI tools in a folder of yours. Only for the page with the key, like answering.
 // What is typed and shown stays in memory and goes only to that page: never into a file, the log, /api/state or /api/stream.
-// A terminal goes on when the window is closed, and ends with the office.
+// A terminal goes on when the window is closed, and ends with the office. Which ones were open is kept, see kept.mjs.
 //
 // Node has no terminal of its own. Linux and macOS come with a program that makes one, "script". On Windows the installed app
 // brings node-pty along, see pack/build.mjs.
@@ -13,7 +13,9 @@ import { spawn, spawnSync, execFile } from 'node:child_process';
 import { TOOLS, connected, defaultDir } from './connect.mjs';
 import { linked, accounts } from './setup.mjs';
 import { short } from './paths.mjs';
-export const LIMIT = { open: 12, keep: 400e3, write: 2e5, task: 20000 };
+import { Kept, lives } from './kept.mjs';
+import { talk } from './talk.mjs';
+export const LIMIT = { open: 12, keep: 400e3, write: 2e5, task: 20000, wait: 10e3 };
 const WIN = process.platform === 'win32',
   MAC = process.platform === 'darwin',
   require = createRequire(import.meta.url),
@@ -133,7 +135,7 @@ export async function find(text, root = os.homedir()) {
   };
 }
 /** Starts a real terminal. Returns { write, size, kill }. */
-function start({ id, bin, args = [], set, cwd, cols, rows, data, exit }) {
+function start({ id, bin, args = [], set, cwd, cols, rows, data, born = () => {}, exit }) {
   const env = surroundings(id),
     // your shell's own files may choose an account too, so this comes after them
     line = bin && [...(set ? ['env', ...(set[1] ? [sh(set.join('='))] : ['-u', set[0]])] : []), bin, ...args.map(sh)].join(' ');
@@ -145,8 +147,9 @@ function start({ id, bin, args = [], set, cwd, cols, rows, data, exit }) {
     const p = WIN
       ? pty().spawn(bin ? env.ComSpec || 'cmd.exe' : 'powershell.exe', bin ? ['/c', bin, ...args] : ['-NoLogo'], { name: 'xterm-256color', cols, rows, cwd, env })
       : pty().spawn(bin ? usual() : shell(), bin ? ['-lic', `exec ${line}`] : ['-l'], { name: 'xterm-256color', cols, rows, cwd, env });
+    born(p.pid);
     p.onData((d) => data(Buffer.from(d, 'utf8')));
-    p.onExit((e) => exit(e.exitCode));
+    p.onExit((e) => exit(e.signal ? 128 + e.signal : e.exitCode));
     return { write: (d) => p.write(d), size: (c, r) => p.resize(c, r), kill: () => p.kill(), hold: (on) => (on ? p.pause() : p.resume()) };
   }
   // the first thing it says is which terminal it got and which process runs in it, needed for its size and for closing it
@@ -181,13 +184,14 @@ function start({ id, bin, args = [], set, cwd, cols, rows, data, exit }) {
     }
     [, tty, pid] = m;
     pid = Number(pid);
+    born(pid);
     const rest = head.subarray(m.index + m[0].length);
     if (rest.length) data(rest);
     if (want) size(...want);
   });
   p.stdin.on('error', () => {});
   p.on('error', () => end(-1));
-  p.on('close', (code) => end(said ? Number(said) || 0 : code ?? 0));
+  p.on('close', (code) => end(said ? Number(said) || 0 : code ?? 137));
   const signal = (n, s) => {
     try {
       process.kill(n, s);
@@ -195,15 +199,18 @@ function start({ id, bin, args = [], set, cwd, cols, rows, data, exit }) {
       // it's gone
     }
   };
-  const stop = () => (MAC ? signal(-p.pid, 'SIGKILL') : p.kill('SIGKILL'));
+  const stop = () => {
+    if (over) return;
+    if (pid) signal(-pid, 'SIGKILL'); // a tool that doesn't listen
+    MAC ? signal(-p.pid, 'SIGKILL') : p.kill('SIGKILL');
+  };
   return {
     write: (d) => p.stdin.write(d),
     size,
     hold: (on) => (on ? p.stdout.pause() : p.stdout.resume()),
     // what a closed terminal window does: everything in it is told to hang up, and the terminal itself goes
-    kill: (now) => {
+    kill: () => {
       if (pid) signal(pid, 'SIGHUP');
-      if (now) return stop();
       setTimeout(stop, 700).unref();
     },
   };
@@ -217,8 +224,8 @@ const shown = (id) => {
 };
 export class Terminals {
   /** on: whether the user wants terminals. ended(id): one is over. */
-  constructor({ on = () => true, ended = () => {} } = {}) {
-    Object.assign(this, { on, ended });
+  constructor({ on = () => true, ended = () => {}, file = null, kept = new Kept({ file }) } = {}) {
+    Object.assign(this, { on, ended, kept });
     this.all = new Map();
     this.pages = new Set(); // { r, key }
     this.known = null;
@@ -245,11 +252,63 @@ export class Terminals {
   list() {
     return [...this.all.values()].map(({ id, tool, name, account, cwd, at, over }) => ({ id, tool, name, account, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over }));
   }
+  /** What the page shows: also the ones that stopped when the office closed. */
+  shown() {
+    return [...this.stopped(), ...this.list()];
+  }
+  /** was: { can: its conversation can be opened again, busy: it was in the middle of something }. */
+  stopped() {
+    if (!this.on()) return [];
+    return [...this.kept.old.values()].map((r) => {
+      if (!r.look) {
+        const can = !!this.kept.place(r),
+          tool = can ? r.by : r.tool,
+          l = tool && r.account ? accounts(tool) : [];
+        r.look = { tool, name: tool ? TOOLS[tool].name : 'Terminal', account: (l.length > 1 && l.find((x) => x.dir === r.account)?.name) || '', was: { can, busy: can && r.busy } };
+      }
+      return { id: r.id, ...r.look, folder: path.basename(r.cwd) || r.cwd, dir: short(r.cwd), at: r.at, over: null };
+    });
+  }
+  /** Opens one that stopped, with its conversation when there is one. Only ever after a click. */
+  async carry({ id, cols, rows }) {
+    const r = this.kept.old.get(id);
+    if (!r || r.opening) return { error: 'That one is open again already, or was removed.' };
+    // two of the same would write into one conversation, so the one that nobody can see any more ends first
+    if (lives(r.pid, id)) {
+      r.opening = true;
+      try {
+        process.kill(r.pid, 'SIGHUP');
+        for (let i = 0; i < 30 && lives(r.pid, id); i++) await new Promise((ok) => setTimeout(ok, 100));
+      } catch {
+        // it has just ended
+      }
+      r.opening = false;
+      if (lives(r.pid, id)) return { error: 'It still runs, from before the office closed, and doesn’t want to end. Wait a little and try again.' };
+      if (this.kept.old.get(id) !== r) return { error: 'That one is open again already, or was removed.' };
+    }
+    const at = this.kept.place(r),
+      got = at ? this.open({ tool: r.by, account: at.dir, cwd: at.folder || r.cwd, cols, rows }, r.session) : this.open({ tool: r.tool, account: r.account, cwd: r.cwd, cols, rows });
+    if (got.error) return got;
+    this.kept.drop(id);
+    this.tell({ list: this.shown() });
+    return got;
+  }
+  /** The last things said in one that stopped, read when you ask for it. */
+  last({ id }) {
+    const r = this.kept.old.get(id),
+      at = r && this.kept.place(r),
+      l = (at && talk('claude-code', r.session, [at.dir])?.messages) || [];
+    return { messages: ['you', 'agent'].map((w) => l.findLast((m) => m.who === w && m.text)).filter(Boolean).map((m) => ({ who: m.who, text: m.text.slice(0, 1500) })) };
+  }
+  /** Something happened in a session on this computer. */
+  heard(e) {
+    if (this.kept.heard(e)) this.tell({ list: this.shown() });
+  }
   get running() {
     return [...this.all.values()].filter((t) => !t.over).length;
   }
-  /** account: the settings folder of the account, when there's more than one. task: what the tool should do first. again: go on with the last session in this folder. */
-  open({ tool = '', account = '', cwd, cols, rows, task = '', again = false } = {}) {
+  /** session: the one to go on with, only from carry(). account: the settings folder of the account, when there's more than one. task: what the tool should do first. again: go on with the last session in this folder. */
+  open({ tool = '', account = '', cwd, cols, rows, task = '', again = false } = {}, session = '') {
     if (!this.on()) return { error: 'Terminals are switched off in Settings, Set up.' };
     const no = missing();
     if (no) return { error: no };
@@ -263,7 +322,7 @@ export class Terminals {
     if (first.length > LIMIT.task) return { error: 'That is too long.' };
     if ((first && !ASK[tool]) || (again && !AGAIN[tool])) return { error: `${tool ? TOOLS[tool].name : 'A plain terminal'} can’t start like that. Start it without, and write in the terminal.` };
     // "cmd" on Windows would take parts of a text as commands. There it's typed when the tool is ready, see ready()
-    const args = [...(again ? AGAIN[tool] : []), ...(first && !WIN ? ASK[tool](first) : [])],
+    const args = [...(session ? ['--resume', session] : []), ...(again ? AGAIN[tool] : []), ...(first && !WIN ? ASK[tool](first) : [])],
       id = crypto.randomBytes(6).toString('hex'),
       t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', account: who?.name || '', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
     try {
@@ -276,9 +335,11 @@ export class Terminals {
         cols: num(cols, 100, 20, 500),
         rows: num(rows, 30, 5, 200),
         data: (d) => this.out(t, d),
+        born: (pid) => setImmediate(() => this.kept.born(id, pid)), // on Windows it's known before this returns
         exit: (code) => {
           t.over = { code };
-          this.tell({ list: this.list() });
+          this.kept.ended(id, code);
+          this.tell({ list: this.shown() });
           this.ended(id);
         },
       });
@@ -286,7 +347,8 @@ export class Terminals {
       return { error: `The terminal didn’t start: ${e.message}` };
     }
     this.all.set(id, t);
-    this.tell({ list: this.list() });
+    this.kept.began({ ...t, dir: who?.dir }, session);
+    this.tell({ list: this.shown() });
     return { id };
   }
   out(t, d) {
@@ -305,7 +367,10 @@ export class Terminals {
         // the page can't keep up with this much text, so the program waits, as in every terminal
         from.held = true;
         from.p.hold(true);
+        // but not for ever: a window that hangs mustn't stop the work. When it's back it gets everything anew
+        const wait = setTimeout(() => p.r.destroy(), LIMIT.wait);
         const on = () => {
+          clearTimeout(wait);
           p.r.off('drain', on);
           p.r.off('close', on);
           from.held = false;
@@ -325,7 +390,7 @@ export class Terminals {
   watch(r, ok) {
     const p = { r, ok };
     r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-    r.write(`data: ${JSON.stringify({ list: this.list() })}\n\n`);
+    r.write(`data: ${JSON.stringify({ list: this.shown() })}\n\n`);
     for (const t of this.all.values()) r.write(`data: ${JSON.stringify({ id: t.id, first: true, d: Buffer.concat(t.buf).toString('base64') })}\n\n`);
     this.pages.add(p);
     const beat = setInterval(() => (ok() ? r.write(': still here\n\n') : r.end()), 20e3);
@@ -374,6 +439,12 @@ export class Terminals {
   /** Returns { error } or something for the page. */
   do(what, j) {
     if (what === 'open') return this.open(j);
+    if (what === 'last') return this.last(j);
+    if (what === 'remove') {
+      if (this.kept.old.has(j.id)) this.kept.drop(j.id);
+      this.tell({ list: this.shown() });
+      return {};
+    }
     const t = this.all.get(j.id);
     if (!t) return { error: 'That terminal is closed.' };
     if (what === 'write') {
@@ -390,13 +461,18 @@ export class Terminals {
     if (what === 'close') {
       if (!t.over) t.p.kill();
       this.all.delete(t.id);
-      this.tell({ list: this.list() });
+      this.kept.drop(t.id);
+      this.tell({ list: this.shown() });
       return {};
     }
     return null;
   }
-  end() {
-    for (const t of this.all.values()) if (!t.over) t.p.kill(true);
+  /** Everything ends, and gets a moment to save what it has to. */
+  async end() {
+    this.kept.end();
+    const l = [...this.all.values()].filter((t) => !t.over);
+    for (const t of l) t.p.kill();
+    for (let i = 0; i < 24 && l.some((t) => !t.over); i++) await new Promise((ok) => setTimeout(ok, 40));
     for (const p of this.pages) p.r.end();
     this.all.clear();
   }

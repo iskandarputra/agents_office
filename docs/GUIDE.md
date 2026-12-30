@@ -66,7 +66,9 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
-- Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
+- Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it.
+- **After a restart** of the office or the computer, the tabs are still there. Click one, then **Carry on**: Claude Code opens with the same conversation. Other tools, and a plain terminal, start anew in the same folder. What was on the screen, and commands that ran, don't come back. Nothing starts before you click. **Remove** forgets the tab, never the conversation.
+- **Ctrl+Enter** in a new task gives it to the same tool as last time.
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.
 
@@ -259,7 +261,7 @@ With `--control`, open questions and your messages also pass through the office 
 
 The office looks for a new version every 15 minutes and tells you at the left. **Settings**, **About** has the file for your computer and what to do with it. You can switch the look off there.
 
-After installing it, the office has to start again. If something still runs in one of its terminals, it stays open, also when you close its window, and so the old version goes on. The office then says **Restart for version …** at the left. That ends what runs in its terminals, and asks first.
+After installing it, the office has to start again. If something still runs in one of its terminals, it stays open, also when you close its window, and so the old version goes on. The office then says **Restart for version …** at the left. That stops what runs in its terminals, and asks first. You can carry on afterwards.
 
 With git, run `git pull`, start the office again and reload the page.
 

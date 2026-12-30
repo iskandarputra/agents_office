@@ -1866,7 +1866,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]');
   if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
 });
-const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, lost: () => control.load(), opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
 new TermSettings(terminal);
 const lock = new Lock({
   key: () => control.key,
@@ -1874,6 +1874,7 @@ const lock = new Lock({
   shut() {
     rest(true, 'lock');
     terminal.last = terminal.at;
+    terminal.clear();
     alerts.hush(true);
   },
   need: () => alerts.nameless(),
@@ -1916,6 +1917,7 @@ const yours = new Yours({
     if (!sim || !scr) return;
     if (what === 'art') scr.hang(yours.set.art);
     if (what === 'present') {
+      setTimeout(() => terminal.save()); // a hidden terminal covers nothing
       if (brief.open) brief.close();
       select(null);
       if (newest) {

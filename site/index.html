@@ -790,12 +790,14 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #termask{flex:none}
 @media(min-width:821px){#term:not(.big):has(#termmore[open]):has(#termn:not([hidden])){height:min(660px,calc(100% - 112px))!important}}
 #termmore{margin:0 0 10px;font-size:14px}
-#termmore summary{min-height:32px;line-height:32px;cursor:pointer;font-weight:550}
+#termmore summary{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-weight:550;list-style:none}
+#termmore summary::before{content:"";width:6px;height:6px;margin:0 3px 0 2px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);transition:transform .18s}
+#termmore[open] summary::before{transform:rotate(135deg)}
+#termmore summary::-webkit-details-marker{display:none}
 #termmore label{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px}
 #termmore label small{display:block;color:var(--soft);font-size:12.5px}
-#termmore input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--ink)}
 #termmore select{margin-left:auto}
-@media(min-width:821px){#termmore[open]~#termt{position:sticky;bottom:-1px;margin:0;padding:10px 0 2px;background:var(--plain);grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#termmore[open]~#termt button{min-height:44px;align-content:center;padding:8px 12px}#termmore[open]~#termt small{display:none}}
+@media(min-width:821px){#termmore[open]~#termt{position:sticky;bottom:-1px;margin:0;padding:10px 0 2px;background:var(--plain);grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#termmore[open]~#termt button{min-height:48px;grid-template-columns:28px minmax(0,1fr);padding:6px 10px}#termmore[open]~#termt .tlogo{width:28px;height:28px;border-radius:9px;font-size:13px}#termmore[open]~#termt b{align-self:center;grid-row:1/3}#termmore[open]~#termt small{display:none}}
 .mic{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin:4px 0;border-radius:12px;background:var(--well)}
 .mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .mic[aria-pressed=true]{background:var(--ink);color:var(--plain)}
@@ -843,9 +845,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 .diff .minus{background:light-dark(rgb(205 60 50/.13),rgb(240 100 90/.18))}
 .diff .at{color:var(--soft)}
 #chgsaid{white-space:pre-wrap;overflow-wrap:anywhere}
-#termask{margin:2px 0 6px}
-#termagl{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:8px;font-size:14px;cursor:pointer}
-#termagl input{width:18px;height:18px;accent-color:var(--ink)}
+#termbox{flex:none;margin:10px 0 8px;border-radius:18px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .18s,background .18s}
+#termbox:focus-within{box-shadow:inset 0 0 0 1.5px var(--ink)}
+#termbox #termask{display:block;min-height:72px;padding:12px 16px 6px;background:none;font-size:15px;line-height:1.5;resize:none;field-sizing:content;max-height:190px;outline:none}
+#termbox .mic{margin:0 8px 6px}
+#termagl{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--soft);cursor:pointer}
+#termagl:has(:checked){color:var(--ink)}
+.sw{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:var(--press);cursor:pointer;transition:background .18s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:light-dark(#fff,#dfe4e5);box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+.sw:checked{background:var(--ink)}
+.sw:checked::after{background:var(--plain);transform:translateX(14px)}
 /* the terminal: at the bottom, so that the room stays in sight. Dark in every theme, as the programs in it expect */
 body{--th:min(46vh,520px)}
 #term{position:fixed;left:324px;right:16px;bottom:96px;height:var(--th);display:flex;flex-direction:column;background:var(--sheen),var(--thick);overflow:hidden;z-index:8}
@@ -923,6 +932,15 @@ body{--th:min(46vh,520px)}
 #termv .scrollbar.vertical .slider{width:6px!important;margin-left:6px;border-radius:3px}
 #termv{flex:1;display:flex;min-height:0;padding:2px 4px 4px 16px}
 #termv[hidden]{display:none}
+#termwas{flex:1;min-height:0;overflow:auto;padding:22px 24px}
+#termwas[hidden],#termold[hidden]{display:none}
+#termwas h2{margin:0 0 6px;font-size:17px}
+#termwas p{margin:0 0 12px;max-width:70ch;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+#termwas .acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#termwas button:disabled{opacity:.45}
+#termwas button[hidden]{display:none}
+.ttab.was button{color:var(--soft)}
+#termold{margin-left:8px;color:var(--soft)}
 /* block letters and the ends of coloured labels have to touch from line to line: the letters are a little taller than a line (see @font-face), and may reach into the next one */
 #termv .xterm-rows>div{overflow:visible!important}
 .tscreen{position:relative;flex:1 1 0;min-width:0;height:100%}
@@ -943,30 +961,59 @@ body{--th:min(46vh,520px)}
 #termwho{min-height:28px;padding:2px 10px;border-radius:9px;font-size:12.5px}
 #termwho:hover{background:var(--well);color:var(--ink)}
 #termn{flex:1;overflow:auto;padding:18px 20px}
-#termn h2{margin:0 0 4px;font-size:19px;font-weight:600}
+#termn h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+#termwhoh{margin:8px 0 8px;font-size:13px;font-weight:600;color:var(--soft)}
 #termn p{margin:0 0 12px}
-#termgo{display:grid;grid-template-columns:minmax(260px,5fr) minmax(240px,6fr);gap:24px;height:100%}
+#termgo{display:grid;grid-template-columns:minmax(260px,5fr) minmax(240px,6fr);gap:28px;height:100%}
 #termgo[hidden]{display:none}
-@media(min-width:821px){#term:not(.big):has(#termn:not([hidden])){height:min(500px,calc(100% - 200px))}}
+@media(min-width:821px){#term:not(.big):has(#termn:not([hidden])){height:min(560px,calc(100% - 178px))}}
 #termgo>section{display:flex;flex-direction:column;min-height:0;min-width:0}
 #termgo>section+section{overflow:auto}
-#termf{width:100%;min-height:44px;margin-top:8px;padding:0 14px;border:0;border-radius:14px;background:var(--well);color:inherit;font:inherit;font-size:14.5px}
-#termc{display:flex;flex-wrap:wrap;align-items:center;margin:8px 0 4px;font-size:13px;color:var(--soft)}
-#termc button{min-height:28px;max-width:180px;padding:2px 7px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfind{position:relative;margin-top:10px}
+.tfind svg{position:absolute;left:14px;top:13px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;opacity:.6;pointer-events:none}
+#termf{width:100%;min-height:44px;padding:0 14px 0 40px;border:0;border-radius:14px;background:var(--well);color:inherit;font:inherit;font-size:14.5px}
+#termc{display:flex;align-items:center;flex:none;margin:8px 0 4px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font-size:13px;color:var(--soft)}
+#termc button{flex:none;min-height:28px;max-width:180px;padding:2px 7px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #termc button:last-child{font-weight:600;color:var(--ink)}
-#termd{flex:1;min-height:96px;overflow:auto;border-radius:14px;background:var(--well)}
-#termd button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 12px;text-align:left}
+#termd{flex:1;min-height:96px;overflow:auto;padding:6px;border-radius:18px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);scrollbar-width:thin}
+#termd button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border-radius:12px;font-size:14px;text-align:left;transition:background .15s}
+#termd button::after{content:"";flex:none;width:6px;height:6px;margin:0 3px 0 -2px;border:solid currentColor;border-width:1.5px 1.5px 0 0;opacity:0;transform:translateX(-4px) rotate(45deg);transition:opacity .15s,transform .15s}
+#termd button:is(:hover,:focus-visible)::after{opacity:.55;transform:rotate(45deg)}
 #termd svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;opacity:.65}
 #termd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #termd small{flex:none;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--soft)}
 #termd p{margin:0;padding:12px 14px;font-size:13.5px}
 #termd h3{margin:0;padding:10px 14px 2px;font-size:12.5px;font-weight:600;color:var(--soft)}
-#termpath{overflow-wrap:anywhere;font-size:13px}
-#termt{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:4px 0 12px}
-#termt button{display:grid;align-content:start;gap:2px;min-height:64px;padding:11px 14px;border-radius:14px;background:var(--well);text-align:left}
+#termtip{font-size:12.5px;line-height:1.45}
+#termt{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:0 0 12px}
+#termt button{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:12px;align-content:center;min-height:62px;padding:10px 12px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .15s,transform .18s,box-shadow .18s,opacity .15s}
+#termt button:is(:hover,:focus-visible){transform:translateY(-1px);box-shadow:inset 0 0 0 1px var(--line),0 8px 18px -10px rgb(0 0 0/.45)}
+#termt button:active{transform:scale(.985)}
+#termt button.last{box-shadow:inset 0 0 0 1.5px var(--ink)}
+#termt button:disabled{cursor:default;opacity:.45;transform:none}
+#termt button.going{opacity:1}
+#termt .tlogo{grid-row:1/3;align-self:center;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--press);font-size:15px;font-weight:650}
+#termt .tlogo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#termt :is(b,small){grid-column:2}
+#termt b{align-self:end}
+#termt .bone{height:62px;border-radius:16px;background:var(--well)}
+.going .tlogo::after{content:"";width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+.going .tlogo>*{display:none}
+.going .tlogo{font-size:0!important}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes turn{to{transform:rotate(1turn)}}
+@keyframes bone{50%{opacity:.45}}
+@media(prefers-reduced-motion:no-preference){
+#termgo:not([hidden])>section,#termwas:not([hidden]){animation:rise .28s cubic-bezier(.2,.8,.2,1) backwards}
+#termgo>section+section{animation-delay:.05s!important}
+#termd.fresh>*{animation:rise .2s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(min(var(--n,0),10)*14ms)}
+.ttab.new{animation:rise .22s cubic-bezier(.2,.8,.2,1)}
+.going .tlogo::after{animation:turn .8s linear infinite}
+#termt .bone{animation:bone 1.2s ease-in-out infinite}
+}
 #termt button:hover,#termd button:hover,#termc button:hover{background:var(--press)}
 #termt b{font-weight:600}
-#termt small{font-size:12.5px;line-height:1.35;color:var(--soft)}
+#termt small{overflow:hidden;font-size:12.5px;line-height:1.35;color:var(--soft)}
 #term .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #termsaid{margin:12px 0 0!important;font-weight:550}
 .terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - var(--th) - 10px)}
@@ -1057,7 +1104,7 @@ body{--th:min(46vh,520px)}
   <span class="cut"></span>
   <button id="youb" type="button" aria-pressed="false" title="Walk around in the office yourself"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12.5" cy="4.800" r="1.900"/><path d="M9 21l2.300-5.500L9.800 12l.7-4 3 1.200 1.500 2.800 2.500 1M10.500 8 7.500 9.800 7 13M11.300 15.500l3 1.500 1 4"/></svg>Walk</button>
   <button id="people" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3"/><path d="M3.500 19c0-3.300 2.400-5.200 5.500-5.200s5.500 1.900 5.500 5.200M15 5.900a3 3 0 0 1 0 5.200M17 14.200c2.200.6 3.500 2.300 3.500 4.800"/></svg>People</button>
-  <button id="termb" type="button" aria-expanded="false" aria-controls="term" title="Run an AI tool or a shell in the office"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.500"/><path d="m7.500 9.500 3 2.500-3 2.500M12.500 15h4"/></svg>Terminal</button>
+  <button id="termb" type="button" aria-expanded="false" aria-controls="term" title="Run an AI tool or a shell in the office"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.500"/><path d="m7.500 9.500 3 2.500-3 2.500M12.500 15h4"/></svg>Terminal<small id="termold" hidden></small></button>
   <button id="gear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Settings</button>
 </nav>
 <section id="term" class="card" aria-label="Terminal" hidden>
@@ -1066,27 +1113,31 @@ body{--th:min(46vh,520px)}
   <div id="termn">
     <p id="termno" class="note" hidden></p>
     <div id="termgo">
-      <section aria-labelledby="termfh"><h2 id="termfh">1. Choose a folder</h2>
-        <input id="termf" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name, or type a path" aria-label="Search for a folder, or type a path" aria-controls="termd">
+      <section aria-labelledby="termfh"><h2 id="termfh">Where</h2>
+        <div class="tfind"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4.500a6 6 0 1 1 0 12 6 6 0 0 1 0-12M15 15l4.500 4.500"/></svg><input id="termf" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name, or type a path" aria-label="Search for a folder, or type a path" aria-controls="termd"></div>
         <div id="termc"></div>
         <div id="termd"></div>
       </section>
-      <section aria-labelledby="termth"><h2 id="termth">2. Say what to do in <b id="termin"></b>, and choose who</h2><p id="termpath" class="soft"></p>
-        <textarea id="termask" rows="3" maxlength="20000" aria-label="What should it do?" placeholder="What should it do? You can also leave this empty and write later"></textarea>
-        <label id="termagl"><input type="checkbox" id="termag">Go on with the last session in this folder</label>
+      <section aria-labelledby="termth"><h2 id="termth">What to do in <b id="termin"></b></h2>
+        <div id="termbox"><textarea id="termask" rows="3" maxlength="20000" aria-label="What should it do?" placeholder="What should it do? You can also leave this empty and write later"></textarea>
+        <label id="termagl"><input type="checkbox" id="termag" class="sw">Go on with the last session in this folder</label></div>
         <details id="termmore"><summary>More ways to start it</summary>
-          <label><input type="checkbox" id="termlater"><span>Put it on the board for later<small>Start it there yourself, or let several run one after another</small></span></label>
-          <label><input type="checkbox" id="termcopy"><span>In a copy of its own<small>Its changes stay apart until you bring them in. It begins at the last commit, without files that git ignores</small></span></label>
+          <label><input type="checkbox" id="termlater" class="sw"><span>Put it on the board for later<small>Start it there yourself, or let several run one after another</small></span></label>
+          <label><input type="checkbox" id="termcopy" class="sw"><span>In a copy of its own<small>Its changes stay apart until you bring them in. It begins at the last commit, without files that git ignores</small></span></label>
           <label>Give the same task to a second one<select id="termalso"></select></label>
           <label>When it’s done, hand over to<select id="termthen"></select></label>
           <textarea id="termthent" rows="2" maxlength="20000" aria-label="What the next one should do" hidden>Look over the changes in this folder that aren’t committed yet. Run the tests, and fix what is wrong.</textarea>
         </details>
+        <h3 id="termwhoh">Who does it</h3>
         <div id="termt"></div><p id="termsaid" role="status"></p>
-        <p class="soft">It goes on when you hide this or close the window, and ends when you quit the office.</p>
+        <p class="soft" id="termtip">It goes on when you hide this or close the window. When you quit the office it stops, and you can carry on next time.</p>
       </section>
     </div>
   </div>
   <form id="termfb" role="search" hidden><input id="termfi" type="text" autocomplete="off" spellcheck="false" placeholder="Find" aria-label="Find in this terminal"><span id="termfn" role="status"></span><button id="termfp" class="ti" type="button" aria-label="The one before" title="The one before (Shift+Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button><button class="ti" type="submit" aria-label="The next one" title="The next one (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><button id="termfx" class="ti" type="button" aria-label="Close the search" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></form>
+  <div id="termwas" hidden><h2 id="wast"></h2><p id="wasn"></p>
+    <div class="acts"><button id="wasgo" class="btn main" type="button">Carry on</button><button id="wasall" class="btn" type="button" hidden></button><button id="waslast" class="btn" type="button">Show the last message</button><button id="wasoff" class="btn" type="button">Remove</button></div>
+    <p id="wassaid" role="status"></p><div id="wastext"></div></div>
   <div id="termv" hidden></div>
   <footer id="termfoot" hidden><span id="termdir"></span><span id="termdoes"></span><button id="termwho" type="button">See who does it</button></footer>
 </section>

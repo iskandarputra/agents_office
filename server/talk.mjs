@@ -174,6 +174,20 @@ function openCode(id) {
     db.close();
   }
 }
+/** Where a session is saved: { dir: the account's folder, folder: where it was started }, or null. also: one more account to look in. */
+export function where(source, id, also) {
+  const tool = Object.hasOwn(TOOL, source) ? TOOL[source] : '';
+  if (!FILE[tool] || !ID.test(String(id))) return null;
+  for (const dir of new Set([also, defaultDir(tool), ...linked().filter((x) => x.tool === tool).map((x) => x.dir)].filter(Boolean))) {
+    const f = FILE[tool](dir, id);
+    try {
+      if (f) return { dir, folder: cwdIn(part(f, 0, 65536)) };
+    } catch {
+      // it can't be read
+    }
+  }
+  return null;
+}
 /** The conversation of a session: { folder, messages, more }, or null when there's none to read. */
 export function talk(source, id, dirs) {
   const tool = Object.hasOwn(TOOL, source) ? TOOL[source] : '';

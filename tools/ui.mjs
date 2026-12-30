@@ -656,7 +656,7 @@ if (!only || only === 'same') {
           await p.click('#termb');
           await p.locator('#termt button', { hasText: 'Claude Code, work' }).waitFor() /* the buttons of last time show until the server has answered */;
           assert.deepEqual(await p.locator('#termt b').allTextContents(), ['Claude Code, main', 'Claude Code, work', 'Just a terminal']);
-          await p.waitForFunction(() => document.getElementById('termpath').textContent);
+          await p.waitForFunction(() => document.getElementById('termin').title);
           await shot(p, 'terminal-accounts');
           await p.click('#termt button:nth-child(2)');
           await p.waitForFunction(() => /Not in this check/.test(document.getElementById('termsaid').textContent));
@@ -1982,6 +1982,63 @@ const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'office-conf-')),
   places = ghosttyPlaces({}, conf, 'linux');
 fs.mkdirSync(path.dirname(places.files[0]), { recursive: true });
 fs.writeFileSync(places.files[0], 'font-size = 12\ncursor-style = underline\nbackground = #101820\nbackground-opacity = 0.9\n');
+{
+  // what stopped with the office: tabs that are still there, and nothing that starts by itself
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-stopped-')),
+    file = path.join(d, 'terminals.json'),
+    one = (c, x) => ({ id: c.repeat(12), tool: '', account: '', cwd: d, at: 1, by: '', session: '', busy: false, ...x });
+  fs.writeFileSync(file, JSON.stringify([one('a', { tool: 'claude' }), one('b')]));
+  await part('stopped', { test, live: true, server: { terminal: () => true, openFile: file } }, async (p, office) => {
+    await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+    await p.reload();
+    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+    await check('stopped: the button says how many, before you open anything', async () => {
+      await p.waitForSelector('#termold:not([hidden])');
+      assert.equal(await text(p, '#termold'), '2 stopped');
+      assert.equal(office.terminals.running, 0);
+    });
+    await check('stopped: the tab says what happened, and one click opens it', async () => {
+      await p.click('#termb');
+      await p.waitForSelector('#termwas:not([hidden])');
+      assert.match(await text(p, '#wast'), /^Terminal in office-stopped-.* stopped when the office closed$/);
+      assert.ok(!(await shown(p, '#termend')) && !(await shown(p, '#termv')) && !(await shown(p, '#wasall')));
+      await shot(p, 'stopped');
+      await p.click('#wasgo');
+      await p.waitForSelector('.tscreen:not([hidden]) .xterm-rows');
+      assert.equal(office.terminals.running, 1);
+      assert.ok(!(await shown(p, '#termwas')));
+      assert.equal(await text(p, '#termold'), '1 stopped');
+    });
+    await check('stopped: two quick clicks on the two halves open one shell, and presenting never stops the room', async () => {
+      await p.evaluate(() => (document.getElementById('termsplit').click(), document.getElementById('termsplit').click()));
+      await p.waitForFunction(() => document.querySelectorAll('.tscreen:not([hidden])').length === 2);
+      await p.waitForTimeout(400);
+      assert.equal(office.terminals.running, 2);
+      await p.click('#termbig');
+      assert.ok(await p.evaluate(() => document.body.classList.contains('saving')));
+      const present = (on) => p.evaluate((x) => ((document.getElementById('ypresent').checked = x), document.getElementById('ypresent').onchange({ target: { checked: x } })), on);
+      await present(true);
+      await p.waitForFunction(() => !document.body.classList.contains('saving'));
+      await present(false);
+      await p.waitForFunction(() => document.body.classList.contains('saving'));
+      await p.click('#termbig');
+    });
+    await check('stopped: Ctrl+Enter starts the same one as last time', async () => {
+      await p.click('#termnew');
+      await p.waitForSelector('#termt .last');
+      await p.press('#termask', 'Control+Enter');
+      await p.waitForFunction(() => document.querySelectorAll('#termtabs .ttab').length === 4);
+    });
+    await check('stopped: Remove takes it away for good', async () => {
+      await p.click('.ttab.was button');
+      await p.waitForSelector('#termwas:not([hidden])');
+      await p.click('#wasoff');
+      await p.waitForFunction(() => !document.querySelector('.ttab.was') && document.getElementById('termold').hidden);
+      assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 3);
+    });
+  });
+  fs.rmSync(d, { recursive: true, force: true });
+}
 await part('terminal', { test, live: true, server: { terminal: () => true, termconf: { file: path.join(conf, 'terminal.conf'), places } } }, async (p, office) => {
   const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
     sees = async (re) => {

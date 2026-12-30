@@ -3,7 +3,8 @@
 import { call, place } from './office.js';
 import { SIZES, cleanLook, coloursOf, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
-  KEY = 'agent-office.folders';
+  KEY = 'agent-office.folders',
+  WHO = 'agent-office.who'; // who got the last task: Ctrl+Enter gives them the next
 const FONT = '"MesloLGSDZ Nerd Font"';
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -79,6 +80,11 @@ export class Terminal {
       this.views.get(this.at)?.term.focus();
     };
     $('termend').onclick = () => this.end();
+    $('wasgo').onclick = () => this.carry([this.at]);
+    $('wasall').onclick = () => this.carry(this.list.filter((t) => t.was?.can).map((t) => t.id));
+    $('waslast').onclick = () => this.last();
+    $('wasoff').onclick = () => this.ask('/remove', { id: this.at });
+    page.opening().then(() => this.stopped());
     $('termnew').onclick = () => this.go('');
     // what you type here is not for the office: no walking, no shortcuts
     for (const e of ['keydown', 'keyup']) box.addEventListener(e, (x) => x.stopPropagation());
@@ -119,6 +125,7 @@ export class Terminal {
         ...(body ? { body: JSON.stringify(body) } : {}),
         cache: 'no-store',
       });
+      if (r.status === 401 && this.page.key()) this.page.lost?.(); // the office has started again and made a new key
       return await r.json();
     } catch {
       return { error: 'The office program isn’t running. Open the office again.' };
@@ -131,7 +138,12 @@ export class Terminal {
     document.body.classList.add('terming');
     this.save();
     await this.page.opening();
-    this.now = await this.ask();
+    // the tools are looked up in your own shell, which can take a moment
+    if (!this.now && this.page.key()) $('termt').replaceChildren(...[1, 2, 3].map(() => el('div', 'bone')));
+    const n = (this.shows = (this.shows || 0) + 1),
+      now = await this.ask();
+    if (n !== this.shows || !this.open) return; // it was shut again, or asked for once more
+    this.now = now;
     const no = this.now.error || (!this.now.on && 'Terminals are switched off. You can switch them on in Settings, Set up.') || this.now.missing || '';
     $('termno').textContent = no;
     $('termno').hidden = !no;
@@ -141,6 +153,10 @@ export class Terminal {
     this.list = this.now.list;
     if (!this.stream) this.watch();
     this.start();
+    if (id && !this.list.some((t) => t.id === id)) {
+      this.page.say('That terminal has ended.');
+      id = '';
+    }
     this.go(id || (this.list.some((t) => t.id === this.at) ? this.at : this.list.at(-1)?.id || ''));
   }
   /** A large terminal covers the room, so nobody needs it drawn: the page's owner stops it, unless you switched that off. */
@@ -151,7 +167,7 @@ export class Terminal {
     b.hidden = !big;
     b.setAttribute('aria-pressed', on);
     b.title = on ? 'Saver is on: the office isn’t drawn while the terminal is large. Click to draw it' : 'Saver is off: the office is drawn behind the terminal. Click to save power';
-    this.page.rest?.(this.open && big && on);
+    this.page.rest?.(this.open && big && on && !document.body.classList.contains('present')); // then the terminal is hidden
   }
   /** The office was locked and is open again: what was shown comes back. */
   again() {
@@ -163,7 +179,77 @@ export class Terminal {
     this.go('');
     $('termask').focus({ preventScroll: true });
   }
+  /** Some stopped when the office closed: the button says so, because the terminal is shut when the page opens. */
+  async stopped() {
+    if (!this.page.key() || this.open) return;
+    const { n } = await this.ask('/stopped');
+    this.count(n);
+    if (n && !document.body.classList.contains('present')) this.page.say(`${n === 1 ? 'A terminal' : `${n} terminals`} stopped when the office closed. Click Terminal to carry on.`, 12e3);
+  }
+  count(n) {
+    $('termold').hidden = !n;
+    $('termold').textContent = n ? `${n} stopped` : '';
+  }
+  /** Opens again what you clicked, one after the other. */
+  async carry(ids) {
+    if (this.carrying) return;
+    this.carrying = true;
+    this.draw();
+    let first = '',
+      error = '';
+    for (const id of ids) {
+      const r = await this.ask('/carry', { id, ...this.space() });
+      if (r.error) {
+        error = r.error; // that one stays as it is, the others go on
+        continue;
+      }
+      first ||= r.id;
+    }
+    this.carrying = false;
+    if (first) await this.go(first);
+    else this.draw();
+    if (error) first ? this.page.say(error) : ($('wassaid').textContent = error);
+  }
+  /** What was said last, so that you know which one it is. */
+  async last() {
+    const id = this.at,
+      r = await this.ask('/last', { id });
+    if (this.at !== id || !this.open) return;
+    if (r.error) return ($('wassaid').textContent = r.error);
+    $('wastext').replaceChildren(...(r.messages.length ? r.messages.map((m) => el('p', '', el('b', '', m.who === 'you' ? 'You: ' : 'It: '), m.text)) : [el('p', '', 'There’s nothing to show.')]));
+    $('waslast').hidden = true;
+  }
+  /** What stands in place of the screen of one that stopped. */
+  gone(t) {
+    const box = $('termwas');
+    box.hidden = !t?.was;
+    if (box.hidden) {
+      this.wasFor = '';
+      $('wastext').replaceChildren(); // nothing of it stays on the page
+      return;
+    }
+    const { can, busy } = t.was,
+      more = this.list.filter((x) => x.was?.can).length;
+    if (this.wasFor !== t.id) {
+      this.wasFor = t.id;
+      $('wastext').replaceChildren();
+      $('wassaid').textContent = '';
+      $('waslast').hidden = !can;
+    }
+    $('wast').textContent = `${t.name} in ${t.folder} stopped when the office closed`;
+    $('wasn').textContent = can
+      ? `Your conversation is saved.${busy ? ' It was in the middle of something. Check what it did, then tell it to go on.' : ''}`
+      : t.tool
+        ? 'I can’t open its conversation from here. You can start it again in the same folder.'
+        : 'What ran in it has ended. You can open a new one in the same folder.';
+    $('wasgo').textContent = can ? 'Carry on' : t.tool ? 'Start it again' : 'Open a new one';
+    $('wasall').hidden = !can || more < 2;
+    $('wasall').textContent = `Carry on with all ${more}`;
+    $('wasgo').disabled = $('wasall').disabled = $('wasoff').disabled = !!this.carrying;
+  }
   hide() {
+    $('wastext').replaceChildren();
+    this.wasFor = '';
     $('term').hidden = true;
     $('termb').setAttribute('aria-expanded', false);
     document.body.classList.remove('terming');
@@ -172,8 +258,24 @@ export class Terminal {
   }
   /** What can be started. */
   start() {
-    const go = (tool, account) => async () => {
+    const name = (tool, account) => `${tool}\n${account?.dir || ''}`,
+      last = localStorage.getItem(place(WHO));
+    const go = (tool, account) => async (e) => {
+      if (this.starting) return;
+      this.starting = true;
+      const mine = e?.currentTarget;
+      mine?.classList.add('going');
+      $('termsaid').textContent = '';
       for (const b of $('termt').children) b.disabled = true;
+      try {
+        await run(tool, account);
+      } finally {
+        this.starting = false;
+        mine?.classList.remove('going');
+        for (const b of $('termt').children) b.disabled = false;
+      }
+    };
+    const run = async (tool, account) => {
       const cwd = this.cwd || '~',
         task = tool ? $('termask').value.trim() : '',
         again = !!tool && $('termag').checked,
@@ -183,14 +285,12 @@ export class Terminal {
         // a task with words goes over the board, which sees when it's done. A tool that nobody shows can't be seen there
         board = tool && (more || (task && !again && known?.connected && tool !== 'agy'));
       if (board && again) {
-        for (const b of $('termt').children) b.disabled = false;
         return ($('termsaid').textContent = 'Going on with a session doesn’t work together with the other ways to start.');
       }
       const r = board
         ? await this.page.add({ tool, account: account?.dir, dir: cwd, text: task, start: !later, copy: $('termcopy').checked, also: $('termalso').value, then: $('termthen').value ? [{ tool: $('termthen').value, text: $('termthent').value }] : [] })
         : await this.ask('/open', { tool, account: account?.dir, cwd, task, again, ...this.space() });
       if (r.term) r.id = r.term;
-      for (const b of $('termt').children) b.disabled = false;
       $('termsaid').textContent = r.error || '';
       if (r.ids) {
         for (const x of ['termlater', 'termcopy']) $(x).checked = false;
@@ -206,18 +306,33 @@ export class Terminal {
       if (task) this.waiting = r.id; // until its person walks in
       try {
         localStorage.setItem(place(KEY), JSON.stringify(recent(saved(), cwd)));
+        localStorage.setItem(place(WHO), name(tool, account));
       } catch {
         // then it isn't remembered
       }
       this.go(r.id);
     };
+    const card = (tool, a, title, small) => {
+      const logo = el('span', 'tlogo', tool ? title[0] : ''),
+        b = button(name(tool, a) === last ? 'last' : '', go(tool, a), logo, el('b', '', title), el('small', '', small));
+      logo.setAttribute('aria-hidden', true);
+      if (!tool) logo.innerHTML = '<svg viewBox="0 0 24 24"><path d="m6 8 4 4-4 4M12.500 16h5.500"/></svg>';
+      if (name(tool, a) === last) b.title = `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Enter starts this one`;
+      return b;
+    };
+    $('termask').onkeydown = (e) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+      e.preventDefault();
+      const b = $('termt').querySelector('.last');
+      b ? b.click() : ($('termsaid').textContent = 'Choose who does it. Next time Ctrl+Enter starts the same one.');
+    };
     $('termt').replaceChildren(
       ...(this.now.tools || []).flatMap((t) =>
         (t.accounts?.length ? t.accounts : [null]).map((a) =>
-          button('', go(t.id, a), el('b', '', a ? `${t.name}, ${a.name}` : t.name), el('small', '', (a || t).connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings')),
+          card(t.id, a, a ? `${t.name}, ${a.name}` : t.name, (a || t).connected ? 'Shows in the office' : 'Works, but nobody shows it. Connect it in Settings'),
         ),
       ),
-      button('', go(''), el('b', '', 'Just a terminal'), el('small', '', 'Your own shell')),
+      card('', null, 'Just a terminal', 'Your own shell'),
     );
     const can = (this.now.tools || []).filter((t) => t.connected && t.id !== 'agy');
     $('termmore').hidden = !can.length;
@@ -270,9 +385,19 @@ export class Terminal {
     if (parts[0] === '~') crumbs.unshift(button('', () => this.into(/^[a-z]:/i.test(r.up) ? r.up : '/'), 'Computer'), el('span', '', '›'));
     $('termc').replaceChildren(...crumbs);
     $('termin').textContent = r.at === '~' ? 'your home folder' : parts.filter(Boolean).at(-1) || 'Computer';
-    $('termpath').textContent = r.at;
+    $('termin').title = r.at;
+    $('termc').scrollLeft = 1e4; // a long path shows its end
     this.rows(r.list, 'No folders in here.');
     if (last?.length) $('termd').prepend(el('h3', '', 'Used last'), ...last.map((x) => this.row({ name: x.split(/[\\/]/).pop(), path: x }, true)), el('h3', '', r.at === '~' ? 'Your folders' : 'In this folder'));
+    this.fresh();
+  }
+  /** What is new in the list comes in one after the other. */
+  fresh() {
+    const d = $('termd');
+    [...d.children].slice(0, 11).forEach((x, i) => x.style.setProperty('--n', i));
+    d.classList.remove('fresh');
+    void d.offsetWidth;
+    d.classList.add('fresh');
   }
   row(x, where) {
     const b = button('', () => this.into(x.path), el('span', '', x.name), el('small', '', where ? x.path.replace(/[\\/][^\\/]*$/, '') || '/' : x.project ? 'Project' : ''));
@@ -283,6 +408,7 @@ export class Terminal {
   rows(list, none, where) {
     $('termd').replaceChildren(...(list.length ? list.map((x) => this.row(x, where)) : [el('p', 'soft', none)]));
     $('termd').scrollTop = 0;
+    this.fresh();
   }
   /** The terminals of this office, as they come. One connection for all of them. */
   async watch() {
@@ -313,14 +439,27 @@ export class Terminal {
         $('termno').hidden = false;
         $('termgo').hidden = true;
         this.go('');
-      }
+        this.clear();
+        await this.page.lost?.();
+        if (!this.page.key()) return; // this window can only watch now
+      } else if (!$('termno').hidden) return this.show();
       this.watch();
     }, 1500);
+  }
+  /** Nothing that a terminal showed stays in the page. */
+  clear() {
+    for (const v of this.views.values()) {
+      v.term.dispose();
+      v.box.remove();
+    }
+    this.views.clear();
+    this.panes = [];
   }
   async take(m) {
     if (m.conf) return this.heard(m.conf);
     if (m.list) {
       this.list = m.list;
+      this.count(m.list.filter((t) => t.was).length);
       for (const [id, v] of this.views)
         if (!m.list.some((t) => t.id === id)) {
           v.term.dispose();
@@ -441,7 +580,8 @@ export class Terminal {
     });
   }
   space() {
-    const v = $('termv');
+    // while you choose, the screen has no size yet: it gets the whole room under the tabs
+    const v = $('termv').clientWidth ? $('termv') : { clientWidth: $('term').clientWidth, clientHeight: $('term').clientHeight - 90 };
     const l = this.looks(),
       k = l.size / 13;
     return { cols: Math.max(20, Math.floor((v.clientWidth - 24) / (7.85 * k + l.spacing))), rows: Math.max(5, Math.floor((v.clientHeight - 16) / 16 / k / l.line)) };
@@ -460,11 +600,13 @@ export class Terminal {
   }
   async go(id) {
     if (id !== this.at) this.finding(false);
-    if (id) this.panes = beside(this.panes.filter((x) => this.list.some((t) => t.id === x) || x === id), this.at, id);
+    if (this.list.find((t) => t.id === id)?.was) this.panes = [];
+    else if (id) this.panes = beside(this.panes.filter((x) => this.list.some((t) => t.id === x) || x === id), this.at, id);
     this.at = id;
     this.sure = false;
     this.draw();
-    if (!id) return;
+    const t = this.list.find((x) => x.id === id);
+    if (!id || t?.was) return;
     const v = await this.view(id);
     if (this.at !== id) return;
     this.place();
@@ -482,6 +624,15 @@ export class Terminal {
   }
   /** Two next to each other: the one you were in before, or a new shell in the same folder. Again: only this one. */
   async split() {
+    if (this.splitting) return;
+    this.splitting = true;
+    try {
+      await this.half();
+    } finally {
+      this.splitting = false;
+    }
+  }
+  async half() {
     const t = this.list.find((x) => x.id === this.at);
     if (!t) return;
     if (this.panes.length > 1) {
@@ -490,7 +641,7 @@ export class Terminal {
       this.draw();
       return this.views.get(this.at)?.term.focus();
     }
-    let other = this.list.findLast((x) => x.id !== t.id && !x.over)?.id;
+    let other = this.list.findLast((x) => x.id !== t.id && !x.over && !x.was)?.id;
     if (!other) {
       const r = await this.ask('/open', { cwd: t.dir, ...this.space() });
       if (r.error) return this.page.say(r.error);
@@ -684,13 +835,14 @@ export class Terminal {
   }
   /** The cross on a tab. What still runs asks first, where you can see it. */
   async shut(t) {
+    if (t.was) return this.ask('/remove', { id: t.id });
     if (t.over) return this.ask('/close', { id: t.id });
     if (t.id !== this.at) await this.go(t.id);
     if (!this.sure) this.end();
   }
   async end() {
     const t = this.list.find((x) => x.id === this.at);
-    if (!t) return;
+    if (!t || t.was) return;
     if (!t.over && !this.sure) {
       this.sure = true;
       $('termend').textContent = 'End what runs here?';
@@ -738,18 +890,21 @@ export class Terminal {
         b.title = x.dir;
         if (m) b.append(el('span', 'sr', `, ${DOES[a.state].toLowerCase()}`));
         if (x.over) b.append(el('small', '', x.over.code ? 'ended with an error' : 'ended'));
+        if (x.was) b.append(el('small', '', 'stopped'));
         off.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
-        off.setAttribute('aria-label', x.over ? `Close ${x.name} ${folder}` : `End ${x.name} ${folder}`);
-        const s = el('span', `ttab${x.id === this.at ? ' at' : this.panes.length > 1 && this.panes.includes(x.id) ? ' also' : ''}${x.over ? ' over' : ''}`, b, off);
+        off.setAttribute('aria-label', x.was ? `Remove ${x.name} ${folder}` : x.over ? `Close ${x.name} ${folder}` : `End ${x.name} ${folder}`);
+        const s = el('span', `ttab${x.id === this.at ? ' at' : this.panes.length > 1 && this.panes.includes(x.id) ? ' also' : ''}${x.over ? ' over' : x.was ? ' over was' : ''}`, b, off);
         return s;
       }),
     );
     $('termnew').setAttribute('aria-pressed', !t);
     $('termn').hidden = !!t;
-    $('termv').hidden = !t;
-    $('termend').hidden = !t;
-    $('term').classList.toggle('on', !!t);
-    $('termsplit').hidden = $('termfind').hidden = !t;
+    const runs = t && !t.was;
+    this.gone(t);
+    $('termv').hidden = !runs;
+    $('termend').hidden = !runs;
+    $('term').classList.toggle('on', !!runs);
+    $('termsplit').hidden = $('termfind').hidden = !runs;
     $('termsplit').setAttribute('aria-pressed', this.panes.length > 1);
     $('termsplit').title = this.panes.length > 1 ? 'Show only this one' : 'Two next to each other';
     $('termsplit').setAttribute('aria-label', $('termsplit').title);

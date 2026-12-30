@@ -19,6 +19,7 @@ import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
+import { Kept } from '../server/kept.mjs';
 import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
 import * as changes from '../server/changes.mjs';
@@ -2203,6 +2204,146 @@ test('terminal: only with the key of the page, really a terminal, nothing kept, 
     assert.doesNotMatch(JSON.stringify(await (await fetch(url.replace('terminal', 'state'))).json()), /PRIVATE/);
   } finally {
     await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('one session in two terminals: it belongs to the newer one, and a late goodbye from the old one changes nothing', () => {
+  const s = new State(),
+    t = Date.now() - 60e3,
+    ev = (type, ms, x = {}) => s.feed({ v: 1, type, agent: 's', source: 'claude-code', ts: t + ms, ...x }),
+    a = () => s.snapshot()[0];
+  ev('agent.arrive', 0, { term: 'aaaaaaaaaaaa' });
+  ev('notes.tidy', 10, { term: 'aaaaaaaaaaaa' });
+  ev('turn.stopped', 20, { term: 'aaaaaaaaaaaa' });
+  assert.equal(a().state, 'idle', 'not condensing for ever');
+  ev('agent.arrive', 1000, { term: 'bbbbbbbbbbbb' });
+  ev('tool.end', 1100, { term: 'aaaaaaaaaaaa' });
+  assert.equal(a().term, 'bbbbbbbbbbbb');
+  ev('agent.leave', 1200, { term: 'aaaaaaaaaaaa' });
+  assert.equal(s.snapshot().length, 1);
+  ev('turn.start', 1300, { term: 'bbbbbbbbbbbb' });
+  assert.ok(['work', 'think'].includes(a().state));
+  ev('agent.arrive', 2000);
+  assert.equal(a().term, '', 'opened outside: nothing is typed into the old one');
+  ev('agent.leave', 3000);
+  ev('agent.arrive', 3100);
+  ev('turn.start', 3200);
+  assert.ok(['work', 'think'].includes(a().state), 'back at once');
+});
+test('terminals that stopped: kept as things change, never what was said, and only what you closed is forgotten', async () => {
+  const d = tmp(),
+    file = path.join(d, 'terminals.json'),
+    A = '11111111-2222-4333-8444-555555555555',
+    B = '11111111-2222-4333-8444-666666666666',
+    ids = ['a', 'b', 'c'].map((x) => x.repeat(12)),
+    ev = (type, term, agent = A, x = {}) => ({ type, term, agent, source: 'claude-code', ts: Date.now(), ...x }),
+    find = (s, id, dir) => ({ dir: dir || '/acc', folder: d }),
+    make = () => new Kept({ file, grace: 60, find }),
+    on = () => JSON.parse(fs.readFileSync(file, 'utf8')),
+    rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let k = make();
+  k.began({ id: ids[0], tool: 'claude', dir: '/acc', cwd: d, at: 1 });
+  k.began({ id: ids[1], tool: '', cwd: d, at: 2 });
+  k.heard(ev('agent.arrive', ids[0]));
+  k.heard(ev('turn.start', ids[0], A, { text: 'PRIVATE' }));
+  assert.deepEqual([on()[0].session, on()[0].busy], [A, true], 'there at once, without closing the office');
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /PRIVATE/);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  // /clear: the end of the old session may come after the start of the new one, and a helper is not a session
+  k.heard(ev('agent.arrive', ids[0], B));
+  k.heard(ev('agent.leave', ids[0], A));
+  k.heard(ev('tool.end', ids[0], A));
+  k.heard(ev('agent.arrive', ids[0], 'x/y', { parent: B }));
+  assert.equal(on()[0].session, B);
+  // a tool that was started by hand in a shell, and closed again
+  k.heard(ev('agent.arrive', ids[1], A));
+  assert.equal(on()[1].by, 'claude');
+  k.heard(ev('agent.leave', ids[1], A));
+  assert.equal(on()[1].session, A, 'the computer may be shutting down');
+  await rest(120);
+  assert.deepEqual([on()[1].session, on()[1].id], ['', ids[1]], 'it goes on as a shell');
+  // it ended by itself: forgotten, but not when the office ends right after it, or when something killed it
+  k.ended(ids[1], 0);
+  assert.equal(on().length, 2);
+  await rest(120);
+  assert.equal(on().length, 1);
+  k.began({ id: ids[2], tool: 'claude', cwd: d, at: 3 });
+  k.ended(ids[2], 129);
+  k.ended(ids[0], 0);
+  k.end();
+  k.ended(ids[2], 0);
+  k.heard(ev('agent.leave', ids[0], B));
+  await rest(120);
+  k = make();
+  assert.deepEqual([...k.old.keys()], [ids[0], ids[2]]);
+  assert.equal(k.heard(ev('turn.start', ids[0], B)), false, 'a last word from its old terminal');
+  assert.equal(k.heard(ev('agent.arrive', '', B)), true, 'opened by hand elsewhere');
+  assert.equal(k.drop(ids[2]), true);
+  assert.deepEqual(on(), []);
+  // agents can write files: nothing in it becomes an option or another program
+  fs.writeFileSync(file, JSON.stringify([
+    { id: ids[0], tool: 'rm', by: 'claude', cwd: d, session: '--dangerously-skip-permissions' },
+    { id: '../x', tool: 'claude', cwd: d },
+    { id: ids[1], tool: 'claude', cwd: 'relative' },
+    null,
+  ]));
+  k = make();
+  assert.deepEqual([...k.old.values()].map((r) => [r.id, r.tool, r.session]), [[ids[0], '', '']]);
+  assert.equal(k.place(k.old.get(ids[0])), null);
+  fs.writeFileSync(file, '{');
+  assert.equal(make().old.size, 0);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+test('terminals that stopped: a restart shows them, and a click opens that conversation once', async (t) => {
+  if (missing() || process.platform === 'win32') return t.skip('no terminal here');
+  const d = tmp(),
+    h = path.join(d, 'home'),
+    acc = path.join(h, '.claude'),
+    file = path.join(d, 'terminals.json'),
+    log = path.join(d, 'events.jsonl'),
+    S = '11111111-2222-4333-8444-555555555555',
+    was = Object.fromEntries(['HOME', 'PATH', 'SHELL', 'CLAUDE_CONFIG_DIR', 'AGENT_OFFICE_DIR'].map((k) => [k, process.env[k]])),
+    make = () => createOffice({ token: 't', log, openFile: file, terminal: () => true });
+  let o;
+  try {
+    fs.mkdirSync(path.join(acc, 'projects', 'p'), { recursive: true });
+    fs.mkdirSync(path.join(h, 'bin'));
+    fs.writeFileSync(path.join(h, 'bin', 'claude'), `#!/bin/sh\necho "args=$*" >>'${d}/args'\nexec sleep 60\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(acc, 'projects', 'p', `${S}.jsonl`), [{ type: 'user', cwd: d, message: { content: 'LAST-question' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'LAST-answer' }] } }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+    fs.writeFileSync(path.join(h, '.profile'), `PATH='${h}/bin':$PATH\n`);
+    Object.assign(process.env, { HOME: h, PATH: `${h}/bin:${was.PATH}`, SHELL: '/bin/sh', AGENT_OFFICE_DIR: path.join(d, 'office') });
+    delete process.env.CLAUDE_CONFIG_DIR;
+    o = make();
+    await o.listen(0);
+    const { id } = o.terminals.open({ tool: 'claude', cwd: d });
+    const { id: sh } = o.terminals.open({ cwd: d });
+    o.take([{ type: 'agent.arrive', agent: S, source: 'claude-code', project: 'p', term: id }, { type: 'turn.start', agent: S, source: 'claude-code', term: id }]);
+    await new Promise((ok) => setTimeout(ok, 400));
+    await o.close();
+    o = make();
+    const url = `http://127.0.0.1:${await o.listen(0)}/api/terminal`,
+      call = async (p, body, key = o.control.key) => {
+        const r = await fetch(url + p, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': key, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+        return [r.status, await r.json()];
+      };
+    assert.equal(o.state.snapshot().length, 0, 'nobody sits there for a session that ended');
+    for (const p of ['/carry', '/last', '/remove']) assert.equal((await call(p, { id }, 't'))[0], 401);
+    const list = (await call(''))[1].list;
+    assert.deepEqual(list.map((x) => [x.id, x.was]), [[id, { can: true, busy: true }], [sh, { can: false, busy: false }]]);
+    assert.equal(o.terminals.running, 0, 'nothing starts by itself');
+    assert.deepEqual((await call('/last', { id }))[1].messages.map((m) => m.text), ['LAST-question', 'LAST-answer']);
+    const got = await Promise.all([call('/carry', { id }), call('/carry', { id })]);
+    assert.deepEqual(got.map((x) => x[0]).sort(), [200, 409], 'two clicks open one');
+    for (let i = 0; i < 100 && !fs.readFileSync(path.join(d, 'args'), 'utf8').includes(S); i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.match(fs.readFileSync(path.join(d, 'args'), 'utf8'), new RegExp(`args=--resume ${S}\n`));
+    assert.deepEqual((await call('/stopped'))[1], { n: 1 });
+    assert.equal((await call('/remove', { id: sh }))[0], 200);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 1);
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8') + fs.readFileSync(log, 'utf8'), /LAST-/);
+  } finally {
+    await o?.close();
+    for (const [k, v] of Object.entries(was)) v === undefined ? delete process.env[k] : (process.env[k] = v);
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });

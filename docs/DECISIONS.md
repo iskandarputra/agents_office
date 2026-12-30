@@ -103,6 +103,7 @@ What was chosen, why, and what would be a reason to change it.
 | Undo puts changes into git's stash | An undo that deletes is one wrong click away from lost work |
 | Codex, Gemini CLI, Copilot CLI and Qwen Code are answered in their terminal | Their questions can't be answered from outside while they show too. Pressing keys for you would mean guessing which answer is marked |
 | Terminals only with the page's key | A terminal can do everything you can. Agents can read the token's file, so the token mustn't open one |
+| After a restart the tabs are there, and a click carries on | Starting them by themselves would let a file that agents can write start programs. A program that keeps terminals alive wouldn't survive a restart of the computer either |
 | A terminal goes on when the window closes | Losing a long session to a closed window would be worse than one that goes on |
 | OpenCode, Gemini CLI, Copilot CLI and Qwen Code | They tell what they do through hooks or plugins, and each could be run for real here. A tool without that would need its screen read, which is guessing |
 | The page chooses folders itself, not the system's window | The browser gives a page a folder's name, never its path, and a terminal needs the path |

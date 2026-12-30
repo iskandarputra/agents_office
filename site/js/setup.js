@@ -72,7 +72,7 @@ export class Setup {
       if (no) {
         this.sure = true;
         setTimeout(() => (this.sure = false), 6000);
-        return this.said(`${no === 1 ? 'Something is' : `${no} things are`} running in a terminal here and would end. Click again to quit.`);
+        return this.said(`${no === 1 ? 'Something is' : `${no} things are`} running in a terminal here and will stop. You can open ${no === 1 ? 'it' : 'them'} again next time. Click again to quit.`);
       }
       if (!(await this.send('quit', {}))) return;
       $('setup').close();

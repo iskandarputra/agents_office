@@ -81,7 +81,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **States.** `need` (waiting for you), `quiet` (silent for too long, so unknown), `work` (a tool is running), `think` (in a turn, no tool), `failed`, `idle` (turn over). When several apply, `settle()` picks the first in this order.
 
-**Restart.** The log is replayed when the server starts, so the room is as you left it.
+**Restart.** The log is replayed when the server starts, so the room is as you left it. Sessions that ran in the office's terminals leave, because they ended with it. `server/kept.mjs` keeps which ones were open, in `terminals.json`, written at each change. `POST /api/terminal/carry` opens one again.
 
 ## The app and Set up
 

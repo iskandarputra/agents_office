@@ -58,8 +58,9 @@ process.stdin.on('end', () => {
   // the role you chose for this folder. The folder itself stays here
   const map = folders(data),
     job = roleOf(map, claude ? process.env.CLAUDE_PROJECT_DIR : '') || roleOf(map, said.cwd || said.workspacePaths?.[0]) || NONE;
-  // started in a terminal of the office: which one, so that the page can take you there
-  const term = /^[0-9a-f]{12}$/.test(process.env.AGENT_OFFICE_TERMINAL || '') ? process.env.AGENT_OFFICE_TERMINAL : undefined;
+  // started in a terminal of the office: which one, so that the page can take you there. Not for a "claude -p" that the session in it
+  // started: that one has a session of its own, and the terminal isn't its
+  const term = !(claude && /^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) && /^[0-9a-f]{12}$/.test(process.env.AGENT_OFFICE_TERMINAL || '') ? process.env.AGENT_OFFICE_TERMINAL : undefined;
   for (const e of list) {
     if (term) e.term = term;
     if (!e.parent) e.job = job;
