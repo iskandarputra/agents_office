@@ -2,7 +2,7 @@
 
 Everything the office can do, one part at a time. New here? Start with the [README](../README.md).
 
-- **Every day:** [What you see](#what-you-see), [The rooms](#the-rooms), [Work from the office](#work-from-the-office), [Terminal](#terminal), [Work](#work), [Usage](#usage)
+- **Every day:** [What you see](#what-you-see), [The rooms](#the-rooms), [Find anything](#find-anything), [Work from the office](#work-from-the-office), [Terminal](#terminal), [Activity feed and focus timer](#activity-feed-and-focus-timer), [Work](#work), [Usage](#usage)
 - **Answering:** [Answer from the page](#answer-from-the-page), [From your phone](#from-your-phone), [Speak instead of typing](#speak-instead-of-typing)
 - **Your office:** [Off duty](#off-duty), [Walk around](#walk-around), [People](#people), [Coffee robot](#coffee-robot), [Picture](#picture), [Roles](#roles), [Plugins](#plugins)
 - **Setting up:** [Connect your tools](#connect-your-tools), [Your phone, pull requests and other computers](#your-phone-pull-requests-and-other-computers), [Always there](#always-there), [What it can see](#what-it-can-see), [Update](#update), [Stop or remove](#stop-or-remove), [Something isn't right](#something-isnt-right)
@@ -36,6 +36,12 @@ The office is the upper floor of a building in the city. **Ground floor** shows 
 
 To save memory and graphics, switch off **Surroundings** in **Settings**, **Picture**. Then there is only the building and the sky: no city, street or terrace is made, and nobody goes out. While it's on, the city is drawn only when you're outside or a window is in the picture, and not in the overview.
 
+## Find anything
+
+Press **Ctrl+K** (Cmd+K on a Mac), or click the magnifying glass beside the title. Type a few letters to go to a session, an open terminal, a folder, a place in the office or a setting, or to change the light, the weather or the sounds. Whoever needs you is at the top. In a terminal, Ctrl+K belongs to the terminal.
+
+**?** shows all keys. **N** goes to the next session that needs you. Inside a question, Ctrl+Enter is **Allow once**, after the same short wait as the button.
+
 ## Work from the office
 
 In the office's own window, **New task** at the left starts one: choose a folder, write what to do, and click a tool. Its terminal shows until someone walks in for it, in case it asks something first, such as whether you trust the folder. **Go on with the last session** carries on where one stopped.
@@ -53,6 +59,10 @@ Click a person for:
 - **Own copy.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
 - **Second one** gets the same task, each in its own copy, and keep the better result
 - **Hand over** when it's done, for example to another tool that looks it over
+
+**Pinned folders:** the star beside a folder keeps it at the top. **Saved prompts:** four are there to begin with, and **+ Save** keeps what you wrote. A click only fills in the text. Both stay in this browser.
+
+**Tasks** can be searched and filtered. **Use again** opens a new task with the same words and folder.
 
 A task gets no more rights than you gave the tool. When it asks something, it waits for you, at night too. Nothing starts by itself after you restart the office.
 
@@ -85,7 +95,9 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
   In a tab of your usual browser, the browser keeps some of them for itself. Use the office's own window.
 - **The folder** on a tab follows `cd` on Linux, and a second terminal opens there. `exit` closes a plain terminal.
 - A program can copy something for you, and the office says so. It can't read what you copied.
-- The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
+- **The sign on a tab** shows how its session is: moving bars while it works, a turning ring while it thinks, a tick when it's done, a bell when it needs you, red after an error. The line at the bottom says it in words, and **See who does it** goes to the person.
+- **Move a tab** by dragging it, or with Alt+Left and Alt+Right when it's selected with the keyboard.
+- **A folder** dropped on a terminal types its place, if your browser says where it is. Many don't, and then the office tells you.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it.
 - **After a restart** of the office or the computer, the tabs are still there. Click one, then **Carry on**: Claude Code opens with the same conversation. Other tools, and a plain terminal, start anew in the same folder. What was on the screen, and commands that ran, don't come back. Nothing starts before you click. **Remove** forgets the tab, never the conversation.
@@ -103,6 +115,14 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - **Take over from Ghostty** reads your Ghostty settings and its theme, and says what it left out. It changes nothing in Ghostty.
 - **Make the file** puts all of it into `terminal.conf`, if you'd rather write it. Then the file decides, and a change shows within a few seconds. The lines are in [SETTINGS.md](SETTINGS.md#terminalconf).
 - Linux and macOS have what it needs. On Windows it comes with the installed app.
+
+## Activity feed and focus timer
+
+**Feed**, at the bottom of the list, shows what sessions did since you opened this page: who started, asked, finished or stopped by an error, and how long they waited for you on average. Click a line to go to that session. **Copy summary** puts it on the clipboard as text, with the names of your projects in it. None of it is saved, and it's closed while you present.
+
+**The focus timer** is in the box at the top right: 25 or 50 minutes, or a 5 minute break. Its time shows beside the clock while it runs, and at the end it says how many sessions finished something meanwhile.
+
+The list shows how long each session has been working or waiting. In a session's panel, the small bars are its steps in the last 12 minutes, and a click on the folder's name copies it.
 
 ## Work
 
@@ -131,7 +151,7 @@ node bin/office.mjs connect opencode --control # OpenCode
 
 Restart the office and any sessions that were already open. If starting with Node.js, `node bin/office.mjs start` prints a second link, ending in `#key=…`. Other tools need to be answered in their terminal; `opencode run` does not take answers from the page.
 
-Use the office's own window, or open that private link. When somebody waves, click them: you see the whole command, file change, plan or question, and answer it there. Under it you can write to a session that has finished its turn. The question in the terminal stays open as well, and the first answer counts.
+Use the office's own window, or open that private link. When somebody waves, click them: you see the whole command, file change, plan or question, and answer it there. Under it you can write to a session that has finished its turn. A click on a quick reply, such as **Continue**, sends it at once. If you've already written something, it's added to that instead, and you send it. **+ Save** keeps your own. The question in the terminal stays open as well, and the first answer counts.
 
 - **Whoever has the link can let your agents run commands.** Don't share it. It changes at every start.
 - A message from the page reaches Claude marked as a notice from a hook, not as something you typed. Claude can act on it, but may not take it as your permission. Type important yeses in the terminal.
@@ -190,9 +210,13 @@ Click **Off duty** at the bottom of the page to:
 
 The station sees your internet address and that you listen, like any radio on the internet. It learns nothing about your sessions.
 
+### Background sounds
+
+Rain, a keyboard and a café, each as loud as you like, or one of the three sets. They're made on this computer, need no internet, and play only while sound is on.
+
 ### Other things to click
 
-You can also click a person, the table, the arcade machine, the record player or the tray robot. Double-click the floor to call the tray robot there. Sound is off until you turn it on.
+You can also click a person, the table, the arcade machine, the record player or the tray robot, which can follow you or get new snacks. Double-click the floor to call it there. Sound is off until you turn it on.
 
 ## Walk around
 
@@ -217,13 +241,14 @@ To turn it off, open **Off duty** and clear **Coffee service**.
 
 Open **Settings**, **Picture** to tune visual quality, atmosphere, and office modes:
 
-- **Quality:** Automatic, Light, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](PICTURE.md))
+- **Quality:** it starts with Light, which any computer can draw. Automatic, Balanced, or Full (`4K` soft shadows, native GTAO, screen-space reflections, volumetric light shafts, motion blur, steam and dust — see [docs/PICTURE.md](PICTURE.md))
+- **Light or dark panels:** in **Settings**, **Office**. **System** follows your computer, **Match room** follows the evening in the office
 - **Weather:** Clear, Overcast, or Rain (animated rain shader on glass + muffled rain audio)
 - **Floor style:** Studio HQ, Robotics R&D, or Operations NOC (dark operational screens, cool lighting, and motorized glare-control window blinds)
 - **How busy your computer is:** CPU, memory and graphics card, top right. Click it for more, or switch it off in Settings
 - **Sidebar:** the button beside its title, or B, folds it away, and the same brings it back. While it's away, a small button at the top left says when somebody needs you.
 - **Clock and date:** top right, before how busy the computer is. Click it for the time in other cities. **Settings**, **Office** switches either off. A phone shows its own clock.
-- **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
+- **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock; on at the start), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
 
 ## Roles
 

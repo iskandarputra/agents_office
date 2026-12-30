@@ -6,6 +6,7 @@ const $ = (i) => document.getElementById(i),
 export const KEPT = ['picture', 'people', 'offduty', 'you', 'yours', 'term'].map((k) => `agent-office.${k}`);
 export const ITEMS = { '': 'Nothing', plant: 'Plant', duck: 'Rubber duck', trophy: 'Trophy', rocket: 'Rocket', globe: 'Globe' };
 export const WALLS = ['usual', 'costs', 'pulls'];
+export const APPEARANCES = ['system', 'room', 'light', 'dark'];
 export const RULES = { need: true, long: true, stuck: true, done: true, money: true, limit: true, checks: true, longMin: 10, quiet: false, from: 22, to: 7 };
 /** What each mood changes. All of it can also be set one by one. */
 export const MOODS = {
@@ -29,6 +30,7 @@ export function cleanYours(x) {
     brief: j.brief !== false,
     machine: j.machine !== false,
     clock: j.clock !== false,
+    appearance: APPEARANCES.includes(j.appearance) ? j.appearance : 'system',
     board: WALLS.includes(j.board) ? j.board : 'usual',
     meet: WALLS.includes(j.meet) ? j.meet : 'usual',
     items: Object.fromEntries(Object.entries(obj(j.items)).filter(([k, v]) => k !== '__proto__' && v && Object.hasOwn(ITEMS, v))),
@@ -135,6 +137,12 @@ export class Yours {
       this.page.mood(m);
       this.page.say(`${e.target.textContent} is on.`);
     };
+    $('yappear').onclick = (e) => {
+      const a = e.target.dataset.a;
+      if (!APPEARANCES.includes(a)) return;
+      s.appearance = a;
+      this.save('appearance');
+    };
     $('ypresent').onchange = (e) => {
       s.present = e.target.checked;
       this.save('present');
@@ -238,6 +246,7 @@ export class Yours {
     $('yclock').checked = s.clock;
     $('yboard').value = s.board;
     $('ymeet').value = s.meet;
+    for (const b of $('yappear').children) b.setAttribute('aria-pressed', b.dataset.a === s.appearance);
     for (const b of document.querySelectorAll('#yrules input[type=checkbox]')) b.checked = r[b.name];
     for (const k of ['longMin', 'from', 'to']) $(`y${k}`).value = r[k];
     $('yfrom').disabled = $('yto').disabled = !r.quiet;

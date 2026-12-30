@@ -142,6 +142,10 @@ What was chosen, why, and what would be a reason to change it.
 | Plugins return text and don't draw | The first try gave them a page. In Chromium 153's small build a page could still connect through WebRTC, although the policy forbids it |
 | Your yes to a plugin stays in the browser | Agents can write files. One that could allow its own plugin would make the question pointless |
 | The page never asks for the LiteLLM key | The office never stores a key. It stays in the environment |
+| Quality starts with Light, and the light follows your clock | It runs well on any computer. Full is one click away in Settings, Picture |
+| The preview is the same page with one sign in it, not a build of its own | `site/` already works from any file server. A second version would fall behind, as an earlier demo did |
+| The preview asks before it loads on a phone | 50 MB can cost money there |
+| Quick replies add to what you were writing instead of replacing it | A click must not lose or send your own words |
 
 ## Tried and dropped
 

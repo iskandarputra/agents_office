@@ -24,8 +24,10 @@ export class FunUI {
   constructor(page, sound) {
     this.page = page;
     this.sound = sound;
-    this.set = { mode: 'always', volume: 0.7, tune: 'auto', best: 0, coffee: true, ...load() };
+    this.set = { mode: 'always', volume: 0.7, tune: 'auto', best: 0, coffee: true, mix: { rain: 0, keys: 0, cafe: 0 }, ...load() };
     this.set.coffee = this.set.coffee !== false;
+    this.set.mix = { rain: 0, keys: 0, cafe: 0, ...(this.set.mix || {}) };
+    for (const k of ['rain', 'keys', 'cafe']) sound.setMix(k, this.set.mix[k]);
     if (!['always', 'quiet', 'off'].includes(this.set.mode)) this.set.mode = 'always';
     if (this.set.tune !== 'auto' && this.set.tune !== '' && !TUNES[this.set.tune]) this.set.tune = 'auto';
     this.follow = false;
@@ -108,6 +110,31 @@ export class FunUI {
       this.radio.volume(this.set.volume);
       this.save();
     };
+    const applyMix = (k, val) => {
+      this.set.mix[k] = val;
+      if (val > 0 && !this.sound.on) this.setSound(true);
+      this.sound.setMix(k, val);
+      this.save();
+      this.show();
+    };
+    for (const [id, k] of [['mixrain', 'rain'], ['mixkeys', 'keys'], ['mixcafe', 'cafe']]) {
+      $(id)?.addEventListener('input', (e) => applyMix(k, +e.target.value / 100));
+    }
+    for (const b of document.querySelectorAll('#mixpre button')) {
+      b.onclick = () => {
+        const p = {
+          off: { rain: 0, keys: 0, cafe: 0 },
+          rain: { rain: 0.65, keys: 0.25, cafe: 0 },
+          cafe: { rain: 0.2, keys: 0.2, cafe: 0.6 },
+        }[b.dataset.p];
+        if (!p) return;
+        this.set.mix = { ...p };
+        if (Object.values(p).some((v) => v > 0) && !this.sound.on) this.setSound(true);
+        for (const [k, v] of Object.entries(p)) this.sound.setMix(k, v);
+        this.save();
+        this.show();
+      };
+    }
     $('hudx').onclick = () => this.stop();
     const d = $('arcd'),
       c = $('arcc');
@@ -232,6 +259,12 @@ export class FunUI {
     $('sndq').title = this.sound.on ? 'Turn sound off' : 'Turn sound on';
     $('vol').value = Math.round(this.set.volume * 100);
     $('vol').disabled = !this.sound.on;
+    for (const [id, k] of [['mixrain', 'rain'], ['mixkeys', 'keys'], ['mixcafe', 'cafe']]) {
+      const s = $(id);
+      if (s) s.value = Math.round((this.set.mix[k] || 0) * 100);
+      const out = $(`${id}v`);
+      if (out) out.textContent = `${Math.round((this.set.mix[k] || 0) * 100)}%`;
+    }
   }
   say(t, ms = 4200) {
     const e = $('toast');
@@ -258,9 +291,18 @@ export class FunUI {
     this.shown = id;
     if (!id || !this.sim) return void (e.hidden = true);
     if (id === 'robot') {
-      e.hidden = true;
-      this.sim.tray.pat();
-      return;
+      const t = this.sim.tray;
+      t.pat();
+      const acts = [
+        ['Pat', () => t.pat()],
+        ['Follow', () => this.page.followTray?.()],
+        ['Get new snacks', () => {
+          t.restock();
+          this.say('It gets new snacks from the kitchen.', 2600);
+          this.thing(null);
+        }],
+      ];
+      return this.card('Tray robot', this.robotLine('robot'), acts, x, y);
     }
     const f = this.fun,
       t = f?.tennis,
@@ -318,6 +360,10 @@ export class FunUI {
   }
   /** What the card of the coffee robot, the fleet screen or the bench says. */
   robotLine(id) {
+    if (id === 'robot') {
+      const t = this.sim.tray;
+      return [`${t.job}.`, `${t.snacks} of 9 snacks left.`, t.fault && `Note: ${t.fault.toLowerCase()}.`, `Battery ${Math.round(t.battery * 100)}%.`, 'Simulated, not a real robot.'].filter(Boolean).join(' ');
+    }
     const c = this.sim.coffee;
     if (id === 'coffee') {
       const n = c.queue.length;

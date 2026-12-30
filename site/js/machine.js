@@ -3,7 +3,8 @@ import { call } from './office.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x ?? '' });
 export const size = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(1)} TB` : `${(b / 1e9).toFixed(b < 1e10 ? 1 : 0)} GB`);
-const HOT = 90;
+const HOT = 90,
+  WARM = 75;
 /** What is shown: short for the row, long for the list, and a sentence when something is nearly full. */
 export function rows(m) {
   const mem = Math.round((100 * m.mem.used) / m.mem.total),
@@ -27,9 +28,9 @@ export function startMachine({ on }) {
     $('machd').hidden = !open;
     b.setAttribute('aria-expanded', open);
   };
-  /** The box goes only when the clock (clock.js) is away too. */
+  /** The box goes only when the clock (clock.js) and focus sprint are away too. */
   const fit = () => {
-    const x = !there && $('machc').hidden;
+    const x = !there && $('machc').hidden && ($('machf')?.hidden ?? true);
     for (const i of ['machp', 'machl', 'machn']) $(i).hidden = !there;
     box.hidden = x;
     document.body.classList.toggle('mon', !x);
@@ -66,7 +67,15 @@ export function startMachine({ on }) {
       q.i.style.transform = `scaleX(${x.p / 100})`;
       q.d.classList.toggle('hot', x.p >= HOT);
     }
-    $('machl').replaceChildren(...l.flatMap((x) => [el('dt', '', x.k), el('dd', '', x.long)]));
+    $('machl').replaceChildren(
+      ...l.flatMap((x) => {
+        const g = el('span', `mbar${x.p >= HOT ? ' hot' : x.p >= WARM ? ' warm' : ''}`),
+          f = el('i');
+        f.style.transform = `scaleX(${Math.min(1, Math.max(0, x.p / 100))})`;
+        g.append(f);
+        return [el('dt', '', x.k), el('dd', '', x.long), g];
+      }),
+    );
     $('machn').textContent = full || m.note || 'The computer this office runs on. The office itself uses some of it.';
     $('machn').classList.toggle('hot', !!full);
     hide(false);

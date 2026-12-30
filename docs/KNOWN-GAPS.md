@@ -31,6 +31,9 @@
 - **How the music and sounds feel.** They were made and measured (level, no clipping) on a computer without speakers. If something sounds off, the tunes are in `TUNES` in `site/js/fun/sound.js`.
 - **Table tennis with a real hand.** It was played by a program and by key presses. The width of the bat's reach is the `0.155` in `site/js/fun/tennis.js`.
 
+- **The preview on GitHub Pages.** It was run from a plain file server in a subfolder, in Chrome, at the size of a computer and a phone. Pages itself, real phones, Safari and Firefox weren't tried.
+- **A folder dropped from a real file manager.** Whether the browser says where it is depends on the browser and the system.
+
 ## Simulated
 
 - The demo: every person, task, message and number. Its terminals know a few commands and run nothing. Plugins, a phone and other computers can't be connected in it.

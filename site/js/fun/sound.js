@@ -70,6 +70,8 @@ export class Sound {
     this.near = 1; // how close the camera is to the speakers
     this.tune = null;
     this.ear = { x: 0, z: 0 };
+    this.mix = { rain: 0, keys: 0, cafe: 0 }; // user Focus soundscape levels (0..1)
+    this._focusKeyT = 0;
   }
   /** Must be called from a click. */
   enable(on) {
@@ -149,6 +151,29 @@ export class Sound {
       this.rainGain.gain.value = 0;
       rain.connect(rf).connect(this.rainGain).connect(this.out);
       rain.start();
+      // procedural Focus soundscape: warm rain on glass & cozy café murmur
+      const fRain = x.createBufferSource();
+      fRain.buffer = n;
+      fRain.loop = true;
+      const frf = x.createBiquadFilter();
+      frf.type = 'bandpass';
+      frf.frequency.value = 1150;
+      frf.Q.value = 0.52;
+      this.mixRainGain = x.createGain();
+      this.mixRainGain.gain.value = 0;
+      fRain.connect(frf).connect(this.mixRainGain).connect(this.out);
+      fRain.start();
+      const fCafe = x.createBufferSource();
+      fCafe.buffer = airBuf;
+      fCafe.loop = true;
+      const fcf = x.createBiquadFilter();
+      fcf.type = 'bandpass';
+      fcf.frequency.value = 420;
+      fcf.Q.value = 0.7;
+      this.mixCafeGain = x.createGain();
+      this.mixCafeGain.gain.value = 0;
+      fCafe.connect(fcf).connect(this.mixCafeGain).connect(this.out);
+      fCafe.start();
     }
     if (!this.x) return false;
     if (on) this.x.resume?.();
@@ -161,6 +186,14 @@ export class Sound {
   setVolume(v) {
     this.volume = v;
     if (this.x && this.on) this.out.gain.setTargetAtTime(v, this.x.currentTime, 0.05);
+  }
+  setMix(kind, v) {
+    if (!(kind in this.mix)) return;
+    this.mix[kind] = Math.max(0, Math.min(1, +v || 0));
+    if (!this.x || !this.on) return;
+    const t = this.x.currentTime;
+    if (this.mixRainGain) this.mixRainGain.gain.setTargetAtTime(this.mix.rain * 0.14, t, 0.18);
+    if (this.mixCafeGain) this.mixCafeGain.gain.setTargetAtTime(this.mix.cafe * 0.24, t, 0.18);
   }
   play(name) {
     if (this.tune === name) return;
@@ -285,6 +318,21 @@ export class Sound {
         rg = amb && this.rainLevel ? (0.042 + 0.065 / (1 + (winD / 4.2) ** 2)) * this.rainLevel : 0;
       this.rainGain.gain.setTargetAtTime(rg, t, 0.35);
     }
+    if (this.mixRainGain) this.mixRainGain.gain.setTargetAtTime(this.mix.rain * 0.14, t, 0.25);
+    if (this.mixCafeGain) this.mixCafeGain.gain.setTargetAtTime(this.mix.cafe * 0.24, t, 0.25);
+    if (this.mix.keys > 0.02) {
+      this._focusKeyT -= dt;
+      if (this._focusKeyT <= 0) {
+        this._focusKeyT = 0.08 + rnd() * 0.13 + (rnd() < 0.16 ? 0.18 : 0);
+        const g = this.x.createGain();
+        g.gain.value = this.mix.keys * 0.42;
+        g.connect(this.out);
+        g.connect(this.room);
+        setTimeout(() => g.disconnect(), 260);
+        this.hiss(t, 0.01, 2500 + rnd() * 700, 0.12, g, 1.4);
+        this.thump(t, 0.065, g, 240 + rnd() * 55);
+      }
+    }
     if (!amb) return;
     for (const a of sim.agents) {
       const p = a.p;
@@ -349,6 +397,7 @@ export class Sound {
     else if (name === 'hop') (N(72, 0, 0.06, 0.12, 'triangle'), N(79, 0.05, 0.1, 0.12, 'triangle'));
     else if (name === 'lift') (this.note(t, 76, 0.45, 0.12, 'sine', o, 4000, true), this.note(t + 0.18, 72, 0.65, 0.11, 'sine', o, 4000, true));
     else if (name === 'need') (this.note(t, 74, 0.28, 0.085, 'sine', o, 3200, true), this.note(t + 0.14, 79, 0.42, 0.095, 'sine', o, 3600, true));
+    else if (name === 'done') [72, 76, 79].forEach((n, i) => this.note(t + i * 0.095, n, 0.38, 0.075, 'sine', o, 3800, true));
     else if (name === 'step') {
       // soft realistic footstep: k < 0.6 = muffled carpet, >= 0.6 = oak plank tap
       this.thump(t, 0.14 * k, o, k < 0.6 ? 88 : 135);

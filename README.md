@@ -63,7 +63,7 @@ All commands are in [docs/SETTINGS.md](docs/SETTINGS.md).
 
 </details>
 
-Only want to look? Click **See the demo** in the office. It works like the real one, and everyone in it is invented.
+Only want to look? Click **See the demo** in the office, or make the [preview](docs/SETTINGS.md#the-preview), a website that shows it without installing anything. It works like the real one, and everyone in it is invented.
 
 ## What you see
 

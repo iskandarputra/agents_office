@@ -10,11 +10,12 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, files, terminal, saver, lock, lockdemo (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, powerups, preview, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, files, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/memory.mjs                 # how much memory the page takes, and for what
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
+npm run preview                       # the demo as plain files for a website, in tools/out/preview
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
 ```
 
@@ -40,6 +41,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
 - `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
 - `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
+- `site/js/palette.js` has search (Ctrl+K), `site/js/activity.js` the activity feed, `site/js/focus.js` the focus timer.
+- `tools/preview.mjs` makes the preview for a website, `.github/workflows/preview.yml` publishes it, `PREVIEW` in `site/js/office.js` says that the page is one.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).
 - `site/js/sim.js` has the room's behaviour (`Office`). `site/js/live.js` has the agents (`Live`). `site/js/demo.js` is the demo's invented office program, and `site/js/office.js` chooses between it and the real one.
@@ -78,11 +81,14 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Panels, windows and pop-ups are all the same frosted glass: use the variables `--glass`, `--thick`, `--box`, `--edge` and `--lift` in the styles, never a colour of your own. Small grey text must stay readable over a dark and a bright room. A running terminal stays solid, and with Light quality everything does. A window is `dialog.win` with `.wh` (title, close), `.wb` (scrolls) and `.wf` (what you can do). Rows that belong together go in a `.box`. A setting goes into a section of Settings (`site/js/windows.js`), not into a new window. Colour is for states and for what needs the user, not for decoration.
 - The demo is the live office with invented data. Never write `if demo` for what a button or a person does: add the answer to `demo.js`. All requests go through `call()` in `office.js`. `node tools/ui.mjs same` compares the buttons.
 - What an agent is doing comes only from the feed. Animation may lag behind it, but must never make something up. Invented content belongs in the demo, or to people who are off duty.
+- The preview is the demo and nothing else: it never asks an office program, and nothing on it may need one. Hide such a thing with `.nopreview`.
+- What the user types or saves goes into `localStorage` under `place(…)`, so that the demo never mixes with their own.
+- A click on a quick reply may send only its own words, never what the user was writing.
 - A replay shows saved events only, always says it's a replay, and ends when a real session starts or needs the user. While presenting, `Mask` in `yours.js` takes names out of the feed: anything new that shows a project must take its data from there or be hidden by `.present`.
 - Off-duty people are never agents. They have `a.off`, a first name and `a.says`, and no id, task, state, usage or desk of their own (`a.home`). They stay out of `stats`, the counts, `#list` and the board of sessions, and their tags look different. When you count or list agents, use `sim.real`, not `sim.agents`.
 - A session that starts gets a person at once, whatever that person was doing. Nothing off duty may delay it.
 - The user's character is `sim.you`, never in `sim.agents`. Use `sim.all` only for bodies: drawing, looks, walking around each other. It never moves a session's person, and gives up its seat when a session needs it.
-- Robots only serve people. They never read or delay a session. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
+- Robots only serve people. They never read or delay a session, and the tray robot never visits or distracts somebody whose session works. Someone whose session works gets a coffee only when the user asks for it. Robot data on screen says "Simulated".
 - A role comes only from the user's `roles.json`, or from an event's `job`. Never guess one. The folder's path stays in the hook, and only the role is sent.
 - Characters are looks and nothing more. A choice stays in the browser under a name that's on the page anyway (project, kind of helper), never a folder path or an id. It must not touch or delay a session.
 - Running the office must not need `npm install`. Browser and Blender packages stay in `tools/` and `pipeline/`.

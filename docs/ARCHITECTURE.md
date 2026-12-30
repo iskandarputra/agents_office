@@ -100,9 +100,13 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `opening.js` | What the page says while it loads. The picture is the room itself, taken by `tools/opening.mjs` from where the camera starts. The bar goes by how long the last start took on this browser |
 | `machine.js` | How busy the computer is, top right. Asks `/api/machine` every 3 seconds while the page is visible. `server/machine.mjs` measures only then, and keeps nothing |
 | `side.js` | Folds the sidebar away and back, and remembers it in the browser |
+| `palette.js` | Search (Ctrl+K). It only presses what's on the page already |
+| `activity.js` | The feed's window, how long sessions waited, and what happens when one finishes. From the masked feed, only in memory |
+| `focus.js` | The focus timer |
 | `clock.js` | Time and date in the same box, and the time in other cities |
 | `feed.js` | Live connection. Swap it to use another backend |
 | `office.js` | `call()`: every request to the office program goes through it |
+| `PREVIEW` in `office.js` | True on a website made by `tools/preview.mjs`: always the demo, no question to an office program. Such pages have `data-preview` on `<html>`; `.ispreview` and `.nopreview` show and hide things there |
 | `demo.js` | `DemoOffice`: the demo's invented office program. It has the feed, the terminals, the board, questions, conversations and settings, and answers like `server.mjs`. The rest of the page can't tell the difference |
 | `sim.js` | `Office`: seats, walking, sitting, props |
 | `live.js` | `Live`: real agents on top of `Office`. Door, seats, poses for each kind of work |

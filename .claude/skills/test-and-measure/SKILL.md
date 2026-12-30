@@ -10,6 +10,8 @@ description: Test the Agent office and measure how smoothly it runs. Use before 
 | `server/`, `hook/`, `bin/`, `clients/` | `npm test` |
 | `site/index.html`, `main.js`, `feed.js`, `usage.js`, `work.js`, `alerts.js` | `node tools/ui.mjs` |
 | `sim.js`, `live.js`, `people.js`, `nav.js` | `node tools/soak.mjs` and `node tools/soak.mjs --live --seed 3` |
+| `palette.js`, `activity.js`, `focus.js` | `npm test`, `node tools/ui.mjs powerups` |
+| `tools/preview.mjs`, `opening.js`, `office.js` | `npm test`, `node tools/ui.mjs preview` |
 | `cast.js`, `who.js`, `site/people/` | `npm test`, `node tools/ui.mjs people`, and `node tools/soak.mjs` with `--live` and with `--off` |
 | `fx.js`, `air.js`, `core.js` | `node tools/ui.mjs demo`, then pictures with `--quality 3`, by day and `--evening` |
 | `site/js/fun/` | `node tools/ui.mjs offduty`, `node tools/soak.mjs --off`, and `node tools/soak.mjs --live` with `--mode quiet` too |

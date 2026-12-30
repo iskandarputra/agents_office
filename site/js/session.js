@@ -27,6 +27,17 @@ export const blocks = (t) =>
     .filter(([, x]) => x);
 /** Which kind of line it is in a change. */
 export const kind = (l) => (l.startsWith('+') ? 'plus' : l.startsWith('-') ? 'minus' : l.startsWith('@@') ? 'at' : '');
+/** Total added and removed lines across the currently selected files. */
+export const totalDelta = (files) => {
+  let plus = 0,
+    minus = 0;
+  for (const f of files || []) {
+    if (!f.on) continue;
+    plus += f.plus || 0;
+    minus += f.minus || 0;
+  }
+  return { plus, minus };
+};
 export class Session {
   /** page: what main.js lends: { control, say, find(id): what the feed says about a session, terminal(id) } */
   constructor(page) {
@@ -42,8 +53,18 @@ export class Session {
     $('talkd').onclose = () => {
       clearTimeout(this.again);
       this.id = null;
+      this.lastMsgs = [];
+      if ($('talkq')) $('talkq').value = '';
       $('talkl').replaceChildren(); // nothing of it stays on the page
     };
+    $('talkq')?.addEventListener('input', () => this.draw(this.lastMsgs || [], false));
+    $('chgall')?.addEventListener('click', () => {
+      const selectable = (this.files || []).filter((f) => f.state !== 'conflict');
+      const allOn = selectable.every((f) => f.on);
+      for (const f of selectable) f.on = !allOn;
+      for (const inp of $('chgl').querySelectorAll('input[type=checkbox]:not(:disabled)')) inp.checked = !allOn;
+      this.chosen();
+    });
     $('chgd').onclose = () => {
       this.folder = null;
       $('chgl').replaceChildren();
@@ -149,22 +170,50 @@ export class Session {
     this.again = setTimeout(() => this.load(), d && ['work', 'think'].includes(d.state) ? 2000 : 6000);
   }
   draw(l, first) {
+    this.lastMsgs = l;
     const box = $('talkl'),
       view = box.parentElement,
-      end = first || view.scrollHeight - view.scrollTop - view.clientHeight < 60,
+      q = ($('talkq')?.value || '').trim().toLowerCase(),
+      end = first || (!q && view.scrollHeight - view.scrollTop - view.clientHeight < 60),
       open = new Set([...box.querySelectorAll('details[open]')].map((x) => x.dataset.n));
+    const items = together(l).filter((m) => {
+      if (!q) return true;
+      if (m.steps) return m.steps.some((s) => s.toLowerCase().includes(q));
+      return (m.text || '').toLowerCase().includes(q);
+    });
     box.replaceChildren(
-      ...together(l).map((m, n) => {
+      ...items.map((m, n) => {
         if (m.steps) {
           const s = el('details', 'steps', el('summary', '', count(m.steps.length, 'step')), el('ul', '', ...m.steps.map((t) => el('li', '', t))));
           s.dataset.n = n;
-          s.open = open.has(String(n));
+          s.open = open.has(String(n)) || !!q;
           return s;
         }
-        return el('article', m.who, el('h3', '', m.who === 'you' ? 'You' : $('talkh').textContent), ...blocks(m.text).map(([code, t]) => el(code ? 'pre' : 'p', '', t)));
+        return el(
+          'article',
+          m.who,
+          el('h3', '', m.who === 'you' ? 'You' : $('talkh').textContent),
+          ...blocks(m.text).map(([code, t]) => {
+            if (!code) return el('p', '', t);
+            const pre = el('pre', '', t),
+              cp = el('button', 'cpbtn', 'Copy');
+            cp.type = 'button';
+            cp.onclick = () => {
+              navigator.clipboard?.writeText(t).then(
+                () => {
+                  cp.textContent = 'Copied';
+                  setTimeout(() => (cp.textContent = 'Copy'), 1500);
+                },
+                () => this.page.say?.('The browser didn’t allow copying.'),
+              );
+            };
+            return el('div', 'codewrap', cp, pre);
+          }),
+        );
       }),
     );
     if (!l.length) box.append(el('p', 'soft', 'Nothing was said yet.'));
+    else if (!items.length) box.append(el('p', 'soft', `No messages match “${$('talkq')?.value.trim()}”.`));
     if (end) view.scrollTop = view.scrollHeight;
   }
   /** The feed has something new. */
@@ -197,6 +246,7 @@ export class Session {
     $('chgb').hidden = !this.undone;
     $('chgf').hidden = !this.files.length;
     $('chgl').hidden = !this.files.length;
+    if ($('chgbar')) $('chgbar').hidden = !this.files.length;
     if (!r) return;
     $('chgp').textContent =
       r.none ||
@@ -210,7 +260,8 @@ export class Session {
     const box = el('input'),
       view = el('div', 'diff'),
       cut = f.path.lastIndexOf('/') + 1,
-      name = el('button', '', el('span', '', el('b', '', f.path.slice(cut)), el('small', '', f.path.slice(0, cut))), el('small', '', { new: 'New', deleted: 'Deleted', conflict: 'Conflict' }[f.state] || ''), el('small', 'num', f.plus || f.minus ? `+${f.plus || 0} −${f.minus || 0}` : ''));
+      stat = f.plus || f.minus ? el('small', 'num', f.plus ? el('span', 'add', `+${f.plus}`) : '', f.minus ? el('span', 'del', `−${f.minus}`) : '') : el('small', 'num'),
+      name = el('button', '', el('span', '', el('b', '', f.path.slice(cut)), el('small', '', f.path.slice(0, cut))), el('small', '', { new: 'New', deleted: 'Deleted', conflict: 'Conflict' }[f.state] || ''), stat);
     box.type = 'checkbox';
     box.checked = f.on;
     box.disabled = f.state === 'conflict';
@@ -230,16 +281,40 @@ export class Session {
       const r = await this.folderAsk('changes', { file: f.path }, this.folder, view);
       if (!r) return;
       if (r.mark !== f.mark) return (view.textContent = 'This file has just changed. Look again.');
-      view.replaceChildren(r.note ? el('p', 'soft', r.note) : el('pre', '', ...r.text.split('\n').map((l) => el('span', kind(l), l + '\n'))));
+      if (r.note) return void view.replaceChildren(el('p', 'soft', r.note));
+      const cp = el('button', 'cpbtn', 'Copy diff');
+      cp.type = 'button';
+      cp.onclick = () => {
+        navigator.clipboard?.writeText(r.text).then(
+          () => {
+            cp.textContent = 'Copied';
+            setTimeout(() => (cp.textContent = 'Copy diff'), 1500);
+          },
+          () => this.page.say?.('The browser didn’t allow copying.'),
+        );
+      };
+      view.replaceChildren(el('div', 'codewrap', cp, el('pre', '', ...r.text.split('\n').map((l) => el('span', kind(l), l + '\n')))));
     };
     return el('li', '', box, name, view);
   }
   chosen() {
-    const n = this.files.filter((f) => f.on).length;
+    const n = this.files.filter((f) => f.on).length,
+      selectable = this.files.filter((f) => f.state !== 'conflict'),
+      allOn = selectable.length > 0 && selectable.every((f) => f.on),
+      { plus, minus } = totalDelta(this.files);
     this.sure = false;
     $('chgc').textContent = n ? `Commit ${count(n, 'file')}` : 'Commit';
     $('chgu').textContent = n ? `Undo ${count(n, 'file')}` : 'Undo';
     $('chgc').disabled = $('chgu').disabled = !n;
+    if ($('chgall')) $('chgall').textContent = allOn ? 'Select none' : 'Select all';
+    const tot = $('chgtot');
+    if (tot) {
+      tot.replaceChildren(
+        el('span', '', `${count(n, 'file')} selected`),
+        plus ? el('span', 'add', `+${plus}`) : '',
+        minus ? el('span', 'del', `−${minus}`) : '',
+      );
+    }
   }
   want() {
     return this.files.filter((f) => f.on).map(({ path, mark }) => ({ path, mark }));
