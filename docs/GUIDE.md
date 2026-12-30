@@ -46,12 +46,13 @@ Click a person for:
 - **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
 - **Stop:** for a session that runs in the office's terminal
 
-**More ways to start it** in the same form:
+**Choose how it starts** with the buttons under the task. The line below them says what will happen:
 
-- **Put it on the board for later.** **Tasks** at the left shows what's to do, what runs and what's done. Start one there, or let them all run **one after another**, now or tonight, until a time you choose. It starts nothing new when a plan's limit gets close or your budget is used up. What ran is in the brief in the morning
-- **In a copy of its own.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
-- **Give the same task to a second one,** each in its own copy, and keep the better result
-- **Hand over when it's done,** for example to another tool that looks it over
+- **Continue last** goes on with the last session in that folder
+- **For later** puts it on the board. **Tasks** at the left shows what's to do, what runs and what's done. Start one there, or let them all run **one after another**, now or tonight, until a time you choose. It starts nothing new when a plan's limit gets close or your budget is used up. What ran is in the brief in the morning
+- **Own copy.** Its changes stay apart from yours, on a branch, until you click **Bring into**. The folder needs git and one commit
+- **Second one** gets the same task, each in its own copy, and keep the better result
+- **Hand over** when it's done, for example to another tool that looks it over
 
 A task gets no more rights than you gave the tool. When it asks something, it waits for you, at night too. Nothing starts by itself after you restart the office.
 
@@ -63,8 +64,8 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 
 - **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
-- **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
-- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
+- **Links** open with a click, in your usual browser. When other words stand over an address, you see first where they lead, and can open or copy it. Ctrl+click (Cmd on a Mac) opens those at once.
+- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with the mouse wheel, or with + and -, changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
 - **Larger:** the button with two arrows. While the terminal is large, **Saver** is on: the office behind it isn't drawn at all, which leaves the computer more power for your work. The list at the left goes on as always. Click **Saver** to see the office behind it again; the office remembers what you chose.
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
@@ -133,7 +134,7 @@ Use the office's own window, or open that private link. When somebody waves, cli
 
 For when you walk away and the office stays open. It's off until you set a password in **Settings**, **Lock**.
 
-- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. It also locks with the window closed, and after the computer has slept.
+- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. Moving the mouse, clicking or typing in the office starts that time again, and 30 seconds before the end it says so. Work in other programs doesn't count. It also locks with the window closed, and after the computer has slept.
 - **Locked**, the page shows the time and how many sessions need you, never which. Every open window of the office is locked, and one password opens them all. Alerts say only "A session needs you".
 - **Everything goes on:** sessions, tasks and what runs in terminals. After you unlock, your terminal is back where it was.
 - **Five wrong passwords** cost half a minute, five more a minute, and so on up to five minutes.
@@ -171,7 +172,7 @@ You can also click a person, the table, the arcade machine, the record player or
 
 ## Walk around
 
-Click **Walk** and you're in the office yourself. Click the floor or use W A S D (Shift is faster), and click people, chairs and things, or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
+Click **Walk** and you're in the office yourself. Move the mouse to look around, as in a game, and walk with W A S D (Shift is faster). The dot in the middle shows what a click uses: people, chairs, things and the floor. Or press E next to them: sit down, get a coffee, solder, play table tennis, talk to people who are off duty. Press V to see through your own eyes. Esc gives the mouse back, for example to use the sidebar, and a click on the room takes it again. If you'd rather drag, press M or switch off **Mouse look**. Walk up to a session's person and their panel opens. **Your look** changes who you are. You aren't a session, and never count as one.
 
 ## People
 

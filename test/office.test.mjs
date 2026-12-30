@@ -18,6 +18,7 @@ import { fromQwen } from '../server/sources/qwen.mjs';
 import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
+import { pace } from '../site/js/pace.js';
 import { pack } from '../pipeline/pack.mjs';
 import { merge, write as writeNames } from '../tools/contributors.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
@@ -493,6 +494,14 @@ test('the page and everything it imports are in the project', () => {
     'vendor/font/instrument-sans.woff2',
   ])
     assert.ok(fs.existsSync(path.join(site, f)), f);
+});
+test('the room is drawn often while you use it, and less while you only have it in view', () => {
+  const p = (idle, focus, active = false) => pace({ idle, focus, active });
+  assert.equal(p(0, true), 0);
+  assert.equal(p(10e3, true), 11); // 144 a second become 72, 60 stay 60
+  assert.equal(p(90e3, true), 30);
+  assert.equal(p(10e3, false), 30);
+  assert.equal(p(90e3, true, true), 0, 'never while you walk or play');
 });
 test('the packed files: everything they point at is inside, and names keep their letters', () => {
   const read = (b) => {

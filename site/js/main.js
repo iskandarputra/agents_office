@@ -45,6 +45,7 @@ import { Yours, ITEMS } from './yours.js';
 import { Alerts } from './alerts.js';
 import { Control } from './control.js';
 import { You } from './you.js';
+import { pace, HALF } from './pace.js';
 import { startUsage, tokensOf, short } from './usage.js';
 import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
@@ -284,6 +285,8 @@ const keys = {},
   ptr = new Map();
 let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => {
+  if (you.aiming) return ui.thing(null);
+  drag.took = you.on && e.pointerType === 'mouse' && e.button === 0 && !you.busy() && you.grab(); // this click only gives the room the mouse
   canvas.setPointerCapture(e.pointerId);
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   drag.on = 1;
@@ -296,6 +299,12 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.focus({ preventScroll: true });
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (you.aiming) {
+    for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) you.aim(x.movementX, x.movementY);
+    hover.x = innerWidth / 2;
+    hover.y = innerHeight / 2;
+    return;
+  }
   hover.x = e.clientX;
   hover.y = e.clientY;
   if (!ptr.has(e.pointerId)) return;
@@ -323,11 +332,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag.moved > 6) mark('');
 });
 const up = (e) => {
+  if (you.aiming && !ptr.has(e.pointerId)) return void (e.type === 'pointerup' && e.button === 0 && pickAt(innerWidth / 2, innerHeight / 2));
   ptr.delete(e.pointerId);
   if (ptr.size < 2) pinch = 0;
   if (!ptr.size) {
     drag.on = 0;
-    if (drag.moved < 7 && e.type === 'pointerup') pickAt(e.clientX, e.clientY);
+    if (drag.moved < 7 && e.type === 'pointerup' && !drag.took) pickAt(e.clientX, e.clientY);
   }
 };
 canvas.addEventListener('pointerup', up);
@@ -380,6 +390,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
+  if (you.on && !e.repeat && /^m$/i.test(e.key)) you.steerBy(!you.set.mouse);
   if (you.on && !e.repeat && /^[ev]$/i.test(e.key)) e.key.toLowerCase() === 'e' ? you.use() : you.see(!you.first);
   if (!e.repeat && e.key.toLowerCase() === 'h') {
     LOOK.tags = !LOOK.tags;
@@ -387,6 +398,7 @@ addEventListener('keydown', (e) => {
     ui.say(LOOK.tags ? 'Floating names on' : 'Floating names hidden');
   }
   if (e.key === 'Escape') {
+    if (performance.now() - (you.freed || -1e3) < 300) return; // this Esc gave the mouse back
     if (you.on && !sel && $('thing').hidden && $('fun').hidden) return you.leave();
     if (!$('fun').hidden) ui.open(false);
     if (brief.open) brief.close();
@@ -1268,6 +1280,7 @@ async function start() {
     who,
     alerts,
     control,
+    lock,
     yours,
     brief,
     setup,
@@ -1584,11 +1597,10 @@ function loop(now) {
     return;
   }
   const raw = now - (prev || now - 16),
-    away = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
-  // you work in another window: half as many pictures are enough, and your computer keeps its power for your work
-  if (away && raw < 30) return;
+    least = T.slow || window.__test ? 0 : pace({ idle: now - touched, focus: document.hasFocus(), active: !!(you.on || sim.fun?.my || drag.on) });
+  if (raw < least) return;
   prev = now;
-  if (!away) tune(raw);
+  if (least < HALF) tune(raw);
   let r = Math.min(raw, 500);
   while (r > 60) {
     frame(50, false, true);
@@ -1751,6 +1763,7 @@ function frame(ms, first, dry) {
         o = you.on && !hover.a && !hover.thing && !sim.fun?.my ? you.hover(ray.ray) : null;
       if (you.on && !hover.a && !hover.thing) canvas.style.cursor = o ? 'pointer' : 'default';
       h.hidden = (!hover.thing && !o?.name) || !$('thing').hidden;
+      $('aim').classList.toggle('on', !!(hover.a || hover.thing || o?.name));
       if (!h.hidden) {
         h.textContent = hover.thing ? ui.label(hover.thing) : o.name;
         h.style.transform = `translate(${hover.x + 14}px,${hover.y + 16}px)`;
@@ -1972,6 +1985,7 @@ const lock = new Lock({
   say: (t) => ui.say(t),
   shut() {
     rest(true, 'lock');
+    you.release();
     terminal.last = terminal.at;
     terminal.clear();
     alerts.hush(true);

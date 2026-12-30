@@ -13,6 +13,7 @@ cd tools && npm install               # once, for the browser checks below
 node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
+node tools/memory.mjs                 # how much memory the page takes, and for what
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
 cd pipeline && python make.py --help  # rebuilds the room; needs requirements.txt
 ```
@@ -97,6 +98,8 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Materials of the room write how smooth they are into the picture's alpha, for the reflections in `fx.js`. A new opaque material without `patch()` leaves 1, which means none.
 - Copilot CLI refuses a step when a hook before it fails, so its command ends with `|| true`. Its `permissionRequest` also comes for steps it allows itself: only the notification counts as a question.
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
+- The checks draw on the graphics card with the installed Chrome. `SOFT=1` draws on the processor instead, which takes about 4 cores.
+- `tex()` in `core.js` closes a picture once it's on the graphics card: `t.image` is null then. Whatever needs its pixels must take them before.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.
 - With Saver (`rest()` in `main.js`) `frame()` doesn't run. Whatever the list at the left needs must come from the feed or from `aside()`, not from a frame.

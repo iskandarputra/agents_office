@@ -2,7 +2,9 @@
 // and refuses a locked page everything else (server/lock.mjs), so this is only what you see of it. It's off until you set a password.
 import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
-  LEAST = 4;
+  LEAST = 4,
+  WARN = 30, // seconds before it locks
+  EVERY = 5e3; // the office hears of you at once, and then this often while you go on
 export class Lock {
   /** key(): the page's key, say(text): a line on the page, shut(): it was locked, opened(): it's open again. */
   constructor(page) {
@@ -11,9 +13,11 @@ export class Lock {
     this.need = null;
     this.on = false;
     this.used = false; // since the office heard of it the last time
+    this.last = Date.now(); // when somebody did something here
+    this.spot = '';
     this.set = {};
     this.after = []; // who waits until it's open
-    for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => (this.used = true), { passive: true, capture: true });
+    for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(e, (x) => this.use(x), { passive: true, capture: true });
     addEventListener(
       'keydown',
       (e) => {
@@ -43,11 +47,51 @@ export class Lock {
   /** Before anything of a session is on the page. */
   async start() {
     this.hear(await this.ask());
-    setInterval(() => {
-      if (!this.used || !this.on || this.locked || !this.page.key()) return;
-      this.used = false;
-      this.ask('here', {});
-    }, 10e3);
+    setInterval(() => this.watch(), 1000);
+    $('lockstay').onclick = () => this.use();
+  }
+  /** Somebody moves, clicks or types: the time until it locks starts again, right now. */
+  use(e) {
+    if (e?.type === 'pointermove') {
+      const at = `${e.screenX} ${e.screenY}`; // something that moves under a mouse that lies still isn't you
+      if (at === this.spot && !document.pointerLockElement) return; // while you walk, only its movement counts
+      this.spot = at;
+    }
+    this.last = Date.now();
+    this.used = true;
+    this.warn(null);
+    this.tell();
+  }
+  async tell() {
+    if (this.telling || !this.used || !this.on || this.locked || !this.page.key()) return;
+    this.telling = true;
+    this.used = false;
+    const r = await this.ask('here', {});
+    if (r.error) this.used = true; // say it again
+    setTimeout(() => {
+      this.telling = false;
+      this.tell();
+    }, EVERY);
+  }
+  /** Once a second. Close to the end it asks how long is left, because you may be busy in another window of the office. */
+  async watch() {
+    const m = this.set.minutes;
+    if (!this.on || this.locked || !m || Date.now() - this.last < (m * 60 - WARN) * 1000) return this.warn(null);
+    const last = this.last,
+      v = await this.ask();
+    if (v.error || this.last !== last) return;
+    if (v.locked) return this.hear(v);
+    this.warn(v.left <= WARN ? v.left : null);
+  }
+  warn(left) {
+    const b = $('lockwarn'),
+      on = typeof left === 'number';
+    if (on) $('lockleft').textContent = `${left} s`;
+    if (on !== b.hidden) return;
+    b.hidden = !on;
+    // above open windows
+    if (on) b.showPopover();
+    else b.hidePopover();
   }
   /** Waits until it's open. */
   clear() {
@@ -107,6 +151,7 @@ export class Lock {
   shut(v) {
     if (!this.locked) {
       this.locked = true;
+      this.warn(null);
       this.title = document.title;
       this.page.shut();
       $('lockp').value = $('locksaid').textContent = '';
@@ -138,6 +183,7 @@ export class Lock {
   }
   open() {
     this.locked = false;
+    this.last = Date.now();
     this.need = null;
     clearInterval(this.timer);
     document.body.classList.remove('locked');

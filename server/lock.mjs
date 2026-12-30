@@ -58,7 +58,10 @@ export class Lock {
   /** For every page. Locked, it says only what the lock screen shows. */
   view() {
     const wait = Math.max(0, Math.ceil((this.until - this.now()) / 1000));
-    if (!this.locked) return { on: this.on, locked: false, ...this.set, wait };
+    if (!this.locked) {
+      const left = this.pass && this.set.minutes ? Math.max(0, Math.ceil((this.seen + this.set.minutes * 60e3 - this.now()) / 1000)) : null; // seconds until it locks
+      return { on: this.on, locked: false, ...this.set, wait, left };
+    }
     return { on: true, locked: true, need: this.set.count ? this.need() : 0, hint: this.set.hint, wait, broken: this.broken };
   }
   /** Whether it's locked now. Asked before each answer, so that a computer that has slept is locked when it wakes up. */

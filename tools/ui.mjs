@@ -1030,7 +1030,8 @@ const till = async (p, f, secs = 40) => {
     assert.ok(await p.evaluate(f), `not within ${secs} s: ${f} ${await p.evaluate(y)}`);
   },
   pose = (p) => p.evaluate(() => (({ x, z }) => ({ x, z, yaw: office.you.a.p.yaw, seat: !!office.you.a.seat }))(office.you.a.p.pos)),
-  walkIn = async (p) => {
+  walkIn = async (p, mouse = false) => {
+    await p.evaluate((m) => (office.you.set.mouse = m), mouse);
     await p.click('#youb');
     await p.waitForFunction(() => office.you.on);
     await step(p, 1);
@@ -1098,7 +1099,7 @@ await part('you', { test, day: 'off' }, async (p) => {
   });
   await check('you: somebody off duty talks with you, and goes on afterwards', async () => {
     await p.evaluate(() => {
-      window.o = office.fun.off().find((a) => !['tennis', 'photo', 'walk', 'arcade', 'meeting'].includes(a.kind));
+      window.o = office.fun.off().find((a) => a.p.pos.z < 0 && !['tennis', 'photo', 'walk', 'arcade', 'meeting'].includes(a.kind)); // from the terrace it's a long walk
       office.you.person(o, 600, 300);
     });
     await p.click('#thingb button');
@@ -1146,6 +1147,40 @@ await part('you', { test, day: 'off' }, async (p) => {
     ]);
     assert.ok(await shown(p, '#views'));
     assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('agent-office.you'))).look, id);
+  });
+  await check('you: with Mouse look the mouse turns you directly, and gives itself back when something needs it', async () => {
+    await p.evaluate(() => office.you.leave());
+    await walkIn(p, true);
+    const aiming = (on) => p.waitForFunction((on) => office.you.aiming === on, on, { timeout: 5000 }),
+      yaw = () => p.evaluate(() => (office.you.first ? office.you.yaw : office.goal.az));
+    await aiming(true);
+    for (const first of [false, true]) {
+      await p.evaluate((f) => office.you.see(f), first);
+      await p.mouse.move(400, 300);
+      await p.waitForTimeout(100);
+      const a = await yaw();
+      await p.mouse.move(520, 300, { steps: 4 }); // no button is down
+      await p.waitForTimeout(100);
+      const d = await p.evaluate(([a, b]) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), [a, await yaw()]);
+      assert.ok(d < -0.1, `turned by ${d}`); // to the right
+      await step(p, 1);
+      await shot(p, first ? 'walk-mouse-eyes' : 'walk-mouse');
+    }
+    // a panel takes the mouse, and closing it gives it back to the room
+    await p.evaluate(() => document.getElementById('alertd').showModal());
+    await step(p, 0.2);
+    await aiming(false);
+    await p.evaluate(() => document.getElementById('alertd').close());
+    await step(p, 0.2);
+    await aiming(true);
+    // M switches to dragging, and leaving gives the mouse back
+    await p.keyboard.press('m');
+    await aiming(false);
+    assert.equal(await p.getAttribute('#youmouse', 'aria-pressed'), 'false');
+    await p.keyboard.press('m');
+    await aiming(true);
+    await p.evaluate(() => office.you.leave());
+    await aiming(false);
   });
 });
 await part('phone', { test, width: 390, height: 780, dark: true }, async (p) => {
@@ -1880,6 +1915,26 @@ await part('lock', { test, live: true, server: { terminal: () => true, lock: {} 
     await locking.free(p);
     await p.waitForFunction(() => document.body.classList.contains('ready') && office.sim.ids.get('one'), null, { timeout: 100000 });
   });
+  await check('lock: it says when it’s about to lock, and any movement starts the time again at once', async () => {
+    const near = async (s) => {
+      await p.waitForTimeout(5200); // the page tells the office at most every 5 seconds
+      office.lock.seen = Date.now() - (office.lock.set.minutes * 60 - s) * 1000;
+      await p.evaluate((ms) => (office.lock.last = Date.now() - ms), (office.lock.set.minutes * 60 - s) * 1000);
+      await p.waitForSelector('#lockwarn:not([hidden])', { timeout: 5000 });
+    };
+    await near(20);
+    assert.match(await text(p, '#lockwarn'), /locks in 1\d s|locks in 20 s/);
+    await shot(p, 'lock-soon');
+    await p.mouse.move(500, 300);
+    await p.waitForSelector('#lockwarn', { state: 'hidden', timeout: 500 });
+    await p.waitForTimeout(300);
+    assert.ok(Date.now() - office.lock.seen < 1000, 'the office knows at once');
+    // three seconds before the end is early enough, and a mouse that lies still isn't somebody
+    await near(3);
+    await p.mouse.move(520, 310);
+    await p.waitForTimeout(3500);
+    assert.ok(!office.lock.locked);
+  });
   await check('lock: the reset opens it, and it can be switched off', async () => {
     await p.click('#lockb');
     await locking.shut(p);
@@ -2271,11 +2326,17 @@ await part('terminal', { test, live: true, server: { terminal: () => true, termc
       await p.click('#taskb');
       await p.waitForFunction(() => document.querySelectorAll('#termt button').length === 3);
       await p.fill('#termask', 'Write a <i>readme</i>\nand keep it short');
-      await p.click('#termmore summary');
       await p.check('#termlater');
       await p.check('#termcopy');
       await p.selectOption('#termthen', 'codex');
       await p.waitForSelector('#termthent:not([hidden])');
+      assert.match(await text(p, '#termway'), /board.*copy.*Then Codex does/);
+      await p.check('#termag'); // that doesn't go with the others, so they go off, and back
+      assert.ok(!(await p.isChecked('#termlater')) && !(await p.isVisible('#termthent')));
+      await p.check('#termlater');
+      assert.ok(!(await p.isChecked('#termag')));
+      await p.check('#termcopy');
+      await p.selectOption('#termthen', 'codex');
       await shot(p, 'task-more');
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForTimeout(300);
@@ -2362,8 +2423,9 @@ await part('terminal', { test, live: true, server: { terminal: () => true, termc
     await shot(p, 'terminal-find');
     await p.keyboard.press('Escape');
     assert.ok(!(await shown(p, '#termfb')));
-    // a link opens only with Ctrl, and says where it goes
-    const pages = p.context().pages().length,
+    // a click opens an address, and the line below says so first
+    await p.evaluate(() => (window.went = [], office.terminal.web = (u) => went.push(u)));
+    const went = () => p.evaluate(() => went.splice(0)),
       at = await p.evaluate(() => {
         const r = [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].find((x) => /needle 2/.test(x.textContent)).getBoundingClientRect(),
           w = document.querySelector('.tscreen:not([hidden]) .xterm-screen').getBoundingClientRect().width / office.terminal.views.get(office.terminal.at).term.cols;
@@ -2371,10 +2433,41 @@ await part('terminal', { test, live: true, server: { terminal: () => true, termc
       });
     await p.mouse.move(at[0] - 5, at[1]);
     await p.mouse.move(...at, { steps: 4 });
-    await p.waitForFunction(() => /click opens https:\/\/example\.com\/docs$/.test(document.getElementById('termdir').textContent));
+    await p.waitForFunction(() => /Click to open https:\/\/example\.com\/docs$/.test(document.getElementById('termdir').textContent));
     await p.mouse.click(...at);
     await p.waitForTimeout(200);
-    assert.equal(p.context().pages().length, pages);
+    assert.deepEqual(await went(), ['https://example.com/docs']);
+    // words over an address: first you see where they lead
+    await p.keyboard.type("clear; printf '\\033]8;;https://elsewhere.example/x\\033\\\\my-bank\\033]8;;\\033\\\\\\n'\n");
+    await sees(/^my-bank/m);
+    const w = await p.evaluate(() => {
+      const r = [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].find((x) => /^my-bank/.test(x.textContent)).getBoundingClientRect();
+      return [r.left + 20, r.top + r.height / 2];
+    });
+    await p.mouse.move(w[0] + 60, w[1] + 60);
+    await p.mouse.move(...w, { steps: 4 });
+    await p.waitForFunction(() => /^Leads to https:\/\/elsewhere/.test(document.getElementById('termdir').textContent));
+    await p.mouse.click(...w);
+    await p.waitForSelector('#termlink:not([hidden])');
+    assert.equal(await text(p, '#termlinkt'), 'https://elsewhere.example/x');
+    assert.deepEqual(await went(), []);
+    await shot(p, 'terminal-link');
+    await p.click('#termlinko');
+    assert.deepEqual(await went(), ['https://elsewhere.example/x']);
+    assert.ok(!(await shown(p, '#termlink')));
+    // Ctrl and the wheel change the letters, and the page stays as it is
+    const letters = () => p.evaluate(() => [office.terminal.looks().size, devicePixelRatio, innerWidth]),
+      as = await letters();
+    await p.mouse.move(...at);
+    await p.keyboard.down('Control');
+    for (let i = 0; i < 3; i++) await p.mouse.wheel(0, -100);
+    await p.waitForFunction((n) => office.terminal.looks().size === n + 3, as[0]);
+    for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 100);
+    await p.waitForFunction((n) => office.terminal.looks().size === n, as[0]);
+    await p.keyboard.up('Control');
+    await p.mouse.wheel(0, -100); // without Ctrl it only scrolls
+    await p.waitForTimeout(150);
+    assert.deepEqual(await letters(), as);
     // side by side: a new shell in the same folder
     await p.click('#termsplit');
     await p.waitForFunction(() => document.querySelectorAll('.tscreen:not([hidden])').length === 2);

@@ -1,7 +1,8 @@
 // Opens the office in a browser for the other tools. It starts its own office on a free port, with its own empty data.
 //
-// Which browser: CHROME=/path/to/chrome, or --chrome for the Chrome installed on this computer. With neither, it uses a
-// headless Chromium without a graphics card (Linux on x64 only): right for looks and behaviour, far too slow to judge speed.
+// Which browser: CHROME=/path/to/chrome, or --chrome for the Chrome installed on this computer, with a window. With neither, it
+// uses the installed Chrome without a window, on the graphics card. When there's none, or with SOFT=1, it uses a headless Chromium
+// that draws on the processor (Linux on x64 only): right for looks and behaviour, but it takes about 4 cores and says nothing about speed.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,25 @@ export function options(defaults) {
   }
   return o;
 }
+/** The installed Chrome without a window, drawing on the graphics card. Null when there's no Chrome or no card. */
+async function card() {
+  const b = await chromium
+    .launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'linux' ? ['--use-angle=gl-egl'] : []), '--ignore-gpu-blocklist', '--enable-gpu'] })
+    .catch(() => null);
+  if (!b) return null;
+  const p = await b.newPage(),
+    who = await p
+      .evaluate(() => {
+        const g = document.createElement('canvas').getContext('webgl2'),
+          x = g?.getExtension('WEBGL_debug_renderer_info');
+        return g ? String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : '';
+      })
+      .catch(() => '');
+  await p.close();
+  if (who && !/swiftshader|llvmpipe|software|basic render/i.test(who)) return b;
+  await b.close();
+  return null;
+}
 export async function start(real) {
   if (real)
     return chromium.launch({
@@ -45,6 +65,10 @@ export async function start(real) {
       executablePath: process.env.CHROME,
       args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     });
+  if (!process.env.SOFT) {
+    const b = await card();
+    if (b) return b;
+  }
   const { default: small } = await import('@sparticuz/chromium');
   return chromium.launch({
     executablePath: await small.executablePath(),

@@ -284,9 +284,6 @@ export class Terminal {
         known = account || this.now.tools.find((t) => t.id === tool),
         // a task with words goes over the board, which sees when it's done. A tool that nobody shows can't be seen there
         board = tool && (more || (task && !again && known?.connected && tool !== 'agy'));
-      if (board && again) {
-        return ($('termsaid').textContent = 'Going on with a session doesn’t work together with the other ways to start.');
-      }
       const r = board
         ? await this.page.add({ tool, account: account?.dir, dir: cwd, text: task, start: !later, copy: $('termcopy').checked, also: $('termalso').value, then: $('termthen').value ? [{ tool: $('termthen').value, text: $('termthent').value }] : [] })
         : await this.ask('/open', { tool, account: account?.dir, cwd, task, again, ...this.space() });
@@ -295,14 +292,14 @@ export class Terminal {
       if (r.ids) {
         for (const x of ['termlater', 'termcopy']) $(x).checked = false;
         for (const x of ['termalso', 'termthen']) $(x).value = '';
-        $('termthent').hidden = true;
-        $('termmore').open = false;
+        this.ways();
         if (!r.id) $('termask').value = '';
         if (later) this.hide(), this.page.board();
       }
       if (!r.id) return;
       if (tool) $('termask').value = '';
       $('termag').checked = false;
+      this.ways();
       if (task) this.waiting = r.id; // until its person walks in
       try {
         localStorage.setItem(place(KEY), JSON.stringify(recent(saved(), cwd)));
@@ -344,14 +341,38 @@ export class Terminal {
     mark(last);
     const can = (this.now.tools || []).filter((t) => t.connected && t.id !== 'agy');
     $('termmore').hidden = !can.length;
-    for (const [id, none] of [['termalso', 'Nobody'], ['termthen', 'Nobody']]) {
+    for (const [id, none, word] of [['termalso', 'Second one', 'Also '], ['termthen', 'Hand over', 'Then ']]) {
       const was = $(id).value;
-      $(id).replaceChildren(new Option(none, ''), ...can.map((t) => new Option(t.name, t.id)));
+      $(id).replaceChildren(new Option(none, ''), ...can.map((t) => new Option(word + t.name, t.id)));
       $(id).value = can.some((t) => t.id === was) ? was : '';
     }
-    $('termthen').onchange = () => ($('termthent').hidden = !$('termthen').value);
-    $('termalso').onchange = () => $('termalso').value && ($('termcopy').checked = true);
+    // what doesn't go together switches the other off, instead of an error later
+    const plain = () => {
+        $('termlater').checked = $('termcopy').checked = false;
+        $('termalso').value = $('termthen').value = '';
+      },
+      alone = () => ($('termag').checked = false);
+    $('termag').onchange = () => ($('termag').checked && plain(), this.ways());
+    $('termlater').onchange = $('termthen').onchange = () => (alone(), this.ways());
+    $('termcopy').onchange = () => (alone(), $('termcopy').checked || ($('termalso').value = ''), this.ways());
+    $('termalso').onchange = () => (alone(), $('termalso').value && ($('termcopy').checked = true), this.ways());
+    this.ways();
     if (!this.cwd) this.into(saved()[0] || '~', true);
+  }
+  /** Shows which ways to start are chosen, and says in words what will happen. */
+  ways() {
+    const on = (id) => ($(id).type === 'checkbox' ? $(id).checked : $(id).value),
+      name = (id) => $(id).selectedOptions[0]?.text.replace(/^(Also|Then) /, ''),
+      say = [];
+    for (const id of ['termag', 'termlater', 'termcopy', 'termalso', 'termthen']) $(id).parentNode.classList.toggle('on', !!on(id));
+    if (on('termag')) say.push('Goes on with the last session in this folder.');
+    if (on('termlater')) say.push('Waits on the board until you start it.');
+    if (on('termalso')) say.push(`${name('termalso')} gets the same task. Each works in its own copy.`);
+    else if (on('termcopy')) say.push(on('termlater') || on('termthen') ? 'It gets a copy from the last commit.' : 'Works in a copy that begins at the last commit. Its changes stay apart until you bring them in.');
+    if (on('termthen')) say.push(`Then ${name('termthen')} does what the second field says.`);
+    $('termway').textContent = say.join(' ') || 'Starts right away, in this folder.';
+    $('termthent').hidden = !on('termthen');
+    $('termwhos').textContent = on('termlater') ? 'Click one to put it on the board' : 'Click one to start';
   }
   /** What the field says: a path, or words to search for. Returns whether it's a folder that is there. */
   async look(text) {
@@ -506,7 +527,7 @@ export class Terminal {
         cursorWidth: 2,
         minimumContrastRatio: 4.5, // some tools choose colours for another background
         allowProposedApi: true, // marks what a search finds
-        linkHandler: { activate: (e, url) => this.follow(e, url), hover: (e, url) => this.hint(url), leave: () => this.hint('') },
+        linkHandler: { activate: (e, url) => this.follow(e, url, true), hover: (e, url) => this.hint(url, true), leave: () => this.hint('') },
       }),
       fit = new F.FitAddon(),
       find = new S.SearchAddon(),
@@ -684,6 +705,25 @@ export class Terminal {
         this.look_.height = h && Math.min(Math.max(180, innerHeight - 300), Math.max(180, Math.round(h)));
         this.dress();
       };
+    // Ctrl and the wheel change the letters. Over the whole terminal, so that the browser never enlarges the page instead
+    let turned = 0,
+      last = 0;
+    box.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation(); // nothing scrolls meanwhile
+        if ($('termv').hidden) return;
+        if (e.timeStamp - last > 400 || turned * e.deltaY < 0) turned = 0;
+        last = e.timeStamp;
+        turned += e.deltaMode ? e.deltaY * 40 : e.deltaY; // a wheel sends about 100 at once, two fingers many small ones
+        if (Math.abs(turned) < 40) return;
+        this.size(turned < 0 ? 1 : -1);
+        turned = 0;
+      },
+      { passive: false, capture: true },
+    );
     $('termsplit').onclick = () => this.split();
     $('termfind').onclick = () => this.finding($('termfb').hidden);
     $('termfb').onsubmit = (e) => (e.preventDefault(), this.seek(1));
@@ -821,12 +861,34 @@ export class Terminal {
     const o = { incremental: !way, decorations: { matchBackground: '#7a5a1e', activeMatchBackground: '#ffb050', matchOverviewRuler: '#ffb050', activeMatchColorOverviewRuler: '#ffffff' } };
     way < 0 ? f.findPrevious(text, o) : f.findNext(text, o);
   }
-  /** Links open only with Ctrl, and you see first where they go: what an agent prints can call an address anything. */
-  follow(e, url) {
-    if (!(e.ctrlKey || e.metaKey)) return;
-    if (/^https?:\/\//i.test(url) && !this.page.web?.(url)) window.open(url, '_blank', 'noopener,noreferrer');
+  /** A click opens an address that is written there. Words over an address can say anything, so then you see first where they lead. */
+  follow(e, url, words) {
+    if (!/^https?:\/\//i.test(url) || this.views.get(this.at)?.term.hasSelection()) return; // you were marking text
+    const box = $('termlink');
+    box.hidden = true;
+    if (!words || e.ctrlKey || e.metaKey) return this.web(url);
+    $('termlinkt').textContent = url;
+    $('termlinko').onclick = () => ((box.hidden = true), this.web(url));
+    $('termlinkc').onclick = () => {
+      box.hidden = true;
+      navigator.clipboard?.writeText(url).then(() => this.page.say('Copied.'), () => this.page.say("The browser didn't allow copying."));
+    };
+    box.hidden = false;
+    box.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.top = `${Math.max(8, Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8))}px`;
+    const away = (x) => {
+      if (x.type === 'keydown' ? x.key !== 'Escape' : box.contains(x.target)) return;
+      if (x.type === 'keydown' && !box.hidden) (x.preventDefault(), x.stopPropagation());
+      box.hidden = true;
+      for (const t of ['pointerdown', 'keydown']) removeEventListener(t, away, true);
+    };
+    for (const t of ['pointerdown', 'keydown']) addEventListener(t, away, true);
   }
-  hint(url) {
+  web(url) {
+    if (!this.page.web?.(url)) window.open(url, '_blank', 'noopener,noreferrer');
+  }
+  hint(url, words) {
+    this.words = words;
     this.link = url;
     this.foot();
   }
@@ -836,7 +898,7 @@ export class Terminal {
       a = this.who.get(this.at);
     $('termfoot').hidden = !t;
     if (!t) return;
-    $('termdir').textContent = this.link ? `${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+click opens ${this.link}` : t.account ? `${t.dir}, account ${t.account}` : t.dir;
+    $('termdir').textContent = this.link ? `${this.words ? 'Leads to' : 'Click to open'} ${this.link}` : t.account ? `${t.dir}, account ${t.account}` : t.dir;
     $('termdoes').textContent = t.over ? (t.over.code ? 'Ended with an error' : 'Ended') : a ? (a.state === 'work' && a.text) || DOES[a.state] || '' : '';
     $('termdoes').className = t.over ? '' : mood(a);
     $('termwho').hidden = !a;

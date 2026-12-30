@@ -70,7 +70,7 @@ Which steps you need:
 
 ## Packed files
 
-`room.bin` and `chair.bin` hold a list of meshes and one block of numbers. `pack.py` writes them and `geom()` in `core.js` reads them. Positions are stored as whole numbers within each mesh's own box. Mesh names are `kind__group__surface`: kind `l` has a light map, `v` has light per vertex.
+All five have the same form: the length of a JSON text, that text, then the numbers (`pack.mjs`, `pack.py`, read by `getPack()` in `core.js`). `room.bin` and `chair.bin` hold a list of meshes and one block of numbers. `pack.py` writes them and `geom()` in `core.js` reads them. Positions are stored as whole numbers within each mesh's own box. Mesh names are `kind__group__surface`: kind `l` has a light map, `v` has light per vertex.
 
 `clips.bin` holds the movements for men and women separately, 15 or 30 frames a second. Bones that don't move in a clip are stored once.
 

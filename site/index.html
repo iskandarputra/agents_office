@@ -790,20 +790,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #boards:empty{display:none}
 #nightf[hidden],#nightset[hidden]{display:none}
 #nightset{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
-#nightf :is(select,input),#termmore select{min-height:40px;padding:4px 10px;border:0;border-radius:11px;background:var(--well);color:inherit;font:inherit;font-size:14px}
+#nightf :is(select,input){min-height:40px;padding:4px 10px;border:0;border-radius:11px;background:var(--well);color:inherit;font:inherit;font-size:14px}
 #nightp{width:68px}
 #nightn:empty{display:none}
 #termask{flex:none}
-@media(min-width:821px){#term:not(.big):has(#termmore[open]):has(#termn:not([hidden])){height:min(660px,calc(100% - 112px))!important}}
-#termmore{margin:0 0 10px;font-size:14px}
-#termmore summary{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-weight:550;list-style:none}
-#termmore summary::before{content:"";width:6px;height:6px;margin:0 3px 0 2px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);transition:transform .18s}
-#termmore[open] summary::before{transform:rotate(135deg)}
-#termmore summary::-webkit-details-marker{display:none}
-#termmore label{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px}
-#termmore label small{display:block;color:var(--soft);font-size:12.5px}
-#termmore select{margin-left:auto}
-@media(min-width:821px){#termmore[open]~#termt{position:sticky;bottom:-1px;margin:0;padding:10px 0 2px;background:var(--plain);grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}#termmore[open]~#termt button{min-height:48px;grid-template-columns:28px minmax(0,1fr);padding:6px 10px}#termmore[open]~#termt .tlogo{width:28px;height:28px;border-radius:9px;font-size:13px}#termmore[open]~#termt b{align-self:center;grid-row:1/3}#termmore[open]~#termt small{display:none}}
 .mic{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;margin:4px 0;border-radius:12px;background:var(--well)}
 .mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .mic[aria-pressed=true]{background:var(--ink);color:var(--plain)}
@@ -812,8 +802,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #plugf{padding:0 20px 20px}
 #plugf iframe{display:block;width:100%;height:min(460px,60vh);border:0;border-radius:14px;background:#f3f4f3}
 .acts2{display:flex;gap:8px;grid-column:-2/-1;grid-row:1/3;align-self:center}
-#termthent{width:100%;margin:4px 0 6px;padding:10px 12px;border:0;border-radius:12px;background:var(--well);color:inherit;font:inherit;font-size:14px;resize:vertical}
-#termthent[hidden]{display:none}
 #pdo{margin-top:12px}
 #chga{margin-left:auto}
 #talks{color:var(--soft);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -855,8 +843,37 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 #termbox:focus-within{box-shadow:inset 0 0 0 1.5px var(--ink)}
 #termbox #termask{display:block;min-height:72px;padding:12px 16px 6px;background:none;font-size:15px;line-height:1.5;resize:none;field-sizing:content;max-height:190px;outline:none}
 #termbox .mic{margin:0 8px 6px}
-#termagl{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--soft);cursor:pointer}
-#termagl:has(:checked){color:var(--ink)}
+/* How to start it: every choice is a chip in the same place, so nothing moves when you pick one. */
+#termways{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px 10px}
+#termmore{display:contents}
+#termmore[hidden]{display:none}
+.way{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px 0 10px;border-radius:17px;background:var(--plain);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:550;white-space:nowrap;cursor:pointer;transition:background .16s,color .16s,transform .16s,box-shadow .16s}
+.way:hover{transform:translateY(-1px);box-shadow:inset 0 0 0 1px var(--line),0 6px 12px -8px rgb(0 0 0/.5)}
+.way:active{transform:scale(.97)}
+.way:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.way svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.way input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.way select{appearance:none;height:34px;margin:0 -12px 0 -33px;padding:0 28px 0 33px;border:0;background:none!important;color:inherit;font:inherit;cursor:pointer;outline:none;field-sizing:content}
+.way select option{background:var(--plain);color:var(--ink)}
+.way:has(select)::after{content:"";position:absolute;right:12px;top:12px;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
+.way.on{background:var(--ink);color:var(--plain);box-shadow:none}
+#termbox #termthent{display:block;width:100%;padding:10px 16px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:14px;line-height:1.45;resize:none;field-sizing:content;max-height:120px;outline:none}
+#termbox #termthent[hidden]{display:none}
+#termn #termway{min-height:2.9em;margin:0 4px 6px;color:var(--soft);font-size:13px;line-height:1.45}
+#termwhos{margin-left:8px;font-weight:400}
+@media(pointer:coarse){.way{min-height:44px;border-radius:22px;padding:0 16px 0 13px}.way select{height:44px}.way:has(select)::after{top:17px}}
+@media(prefers-reduced-motion:reduce){.way{transition:none}.way:is(:hover,:active){transform:none}}
+#termlink{position:fixed;z-index:30;width:max-content;max-width:min(420px,calc(100% - 16px));padding:14px 16px;background:var(--sheen),var(--thick)}
+#termlink[hidden]{display:none}
+#termlink small{color:var(--soft);font-size:12.5px}
+#termlink p{margin:2px 0 12px;font-size:14px;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+#lockwarn{position:fixed;z-index:60;inset:20px auto auto 50%;margin:0;translate:-50% 0;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:24px;font-size:14px}
+#lockwarn[hidden]{display:none}
+/* Walk with the mouse: what is behind the dot is what a click uses */
+#aim{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgb(0 0 0/.45);pointer-events:none;opacity:0;transition:opacity .2s,scale .15s;z-index:4}
+.aiming #aim{opacity:.9}
+.aiming #aim.on{scale:1.9}
+#lockwarn b{font-variant-numeric:tabular-nums}
 .sw{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:var(--press);cursor:pointer;transition:background .18s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:light-dark(#fff,#dfe4e5);box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
 .sw:checked{background:var(--ink)}
@@ -972,7 +989,7 @@ body{--th:min(46vh,520px)}
 #termn p{margin:0 0 12px}
 #termgo{display:grid;grid-template-columns:minmax(260px,5fr) minmax(240px,6fr);gap:28px;height:100%}
 #termgo[hidden]{display:none}
-@media(min-width:821px){#term:not(.big):has(#termn:not([hidden])){height:min(560px,calc(100% - 178px))}}
+@media(min-width:821px){#term:not(.big):has(#termn:not([hidden])){height:min(620px,calc(100% - 178px))}}
 #termgo>section{display:flex;flex-direction:column;min-height:0;min-width:0}
 #termgo>section+section{overflow:auto}
 .tfind{position:relative;margin-top:10px}
@@ -1097,11 +1114,11 @@ body{--th:min(46vh,520px)}
   </fieldset>
 </section>
 <div id="thing" class="card" hidden role="group" aria-labelledby="thingt"><button id="thingx" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button><div id="thingt"></div><p id="thingl"></p><div id="thingb" class="acts"></div></div>
-<div id="hint" hidden></div>
-<div id="youbar" class="card" role="toolbar" aria-label="Your character" hidden><button id="youuse" class="btn main" type="button" hidden><kbd>E</kbd><span></span></button><button class="btn" type="button" data-y="wave">Wave</button><button class="btn" type="button" data-y="cheer">Cheer</button><button class="btn" type="button" data-y="dance">Dance</button><button id="youview" class="btn" type="button" aria-pressed="false">Through your eyes</button><button id="youlook" class="btn" type="button">Your look</button><button id="youx" class="btn" type="button">Stop walking</button></div>
+<div id="hint" hidden></div><div id="aim" aria-hidden="true"></div>
+<div id="youbar" class="card" role="toolbar" aria-label="Your character" hidden><button id="youuse" class="btn main" type="button" hidden><kbd>E</kbd><span></span></button><button class="btn" type="button" data-y="wave">Wave</button><button class="btn" type="button" data-y="cheer">Cheer</button><button class="btn" type="button" data-y="dance">Dance</button><button id="youmouse" class="btn" type="button" aria-pressed="true" title="Look around by moving the mouse, as in a game (M). Esc gives the mouse back">Mouse look</button><button id="youview" class="btn" type="button" aria-pressed="false">Through your eyes</button><button id="youlook" class="btn" type="button">Your look</button><button id="youx" class="btn" type="button">Stop walking</button></div>
 <div id="replay" class="card" role="group" aria-label="Replay" hidden><b id="replayt"></b><div class="ubar"><i id="replayi"></i></div><button id="replayx" class="btn" type="button">Stop replay</button></div>
 <div id="hud" class="card" hidden><div id="huds" role="status"></div><div id="hudh"></div><button id="hudx" class="btn" type="button">Stop playing</button></div>
-<div id="toast" role="status" popover="manual"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-02</span></div>
+<div id="termlink" class="card" role="group" aria-label="Link" hidden><small>This link leads to</small><p id="termlinkt"></p><div class="acts"><button id="termlinko" class="btn main" type="button">Open</button><button id="termlinkc" class="btn" type="button">Copy</button></div></div><div id="lockwarn" class="card" role="status" popover="manual" hidden><span>Nobody is using the office. It locks in <b id="lockleft" aria-hidden="true"></b></span><button id="lockstay" class="btn" type="button">Stay</button></div><div id="toast" role="status" popover="manual"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-02</span></div>
 <section id="mach" class="card ui" aria-label="Time, and how busy this computer is" hidden><button id="machb" type="button" aria-expanded="false" aria-controls="machd"><span id="machc" hidden><b id="clockt"></b><small id="clockd"></small></span><span id="machp"></span></button><div id="machd" hidden><dl id="machz" hidden></dl><dl id="machl"></dl><p id="machn"></p></div></section>
 <nav id="dock" class="card ui" aria-label="Views">
   <div id="views"><button type="button" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM14 5.5v5.2M14 14v4.500M14 12.200h6"/></svg>Overview</button><button type="button" data-v="desks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v7.500H6zM12 12.500V15M3 15h18M5 15v4.500M19 15v4.500"/></svg>Desks</button><button type="button" data-v="meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="5.200" ry="3.200"/><path d="M5 9.500V7M19 9.500V7M12 6.500V4.500M5 19v-2.500M19 19v-2.500M12 21.300v-2"/></svg>Meeting</button><button type="button" data-v="kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.800a2.200 2.200 0 0 1 0 4.900H16M8.500 3.500c-.8 1 .8 1.800 0 3M12.500 3.500c-.8 1 .8 1.800 0 3"/></svg>Kitchen</button><button type="button" data-v="lounge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 11V8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3M3.500 13a2 2 0 0 1 4 0v1.500h9V13a2 2 0 0 1 4 0v4.500h-17zM6 17.500V19M18 17.500V19"/></svg>Lounge</button><button type="button" data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12.500H4zM7.500 8.500v5.500M12 8.500v3M16.500 8.500v4.300M9 20.500h6"/></svg>Board</button><button type="button" data-v="lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h14V20H5zM12 4.500V20M3 20h18M9.500 11.500v2M14.500 11.500v2"/></svg>Lobby</button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 5.500h17v13h-17zM6 12h2l1.700-3.500 3.200 7L14.800 12H18"/></svg>Lab</button><button type="button" data-v="outside"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5h16v15M2.500 20h19M4 12.500h16M8 8.700h2M14 8.700h2M9.500 20v-4.500h5V20"/></svg>Outside</button><button type="button" data-v="ground"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h11v4.500a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM15 11h2.500a2.300 2.300 0 0 1 0 4.600H15M7 3.500v2.500M11 3.500v2.500M3 20.500h14"/></svg>Ground floor</button><button type="button" data-v="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.500h12a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 16v-6A1.500 1.500 0 0 1 6 8.500zM12 8.500v-3M9.300 12.300v1.400M14.700 12.300v1.400M9 20.500h6"/><circle cx="12" cy="4.500" r="1"/></svg>Robots</button><button type="button" data-v="cctv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5 15.5 5l2.5 6.8-12 3.5zM16.8 8.6l3.2-1 1 2.8-3.2 1M7.5 14.5V19h-4"/></svg>CCTV</button></div>
@@ -1129,15 +1146,18 @@ body{--th:min(46vh,520px)}
       </section>
       <section aria-labelledby="termth"><h2 id="termth">What to do in <b id="termin"></b></h2>
         <div id="termbox"><textarea id="termask" rows="3" maxlength="20000" aria-label="What should it do?" placeholder="What should it do? You can also leave this empty and write later"></textarea>
-        <label id="termagl"><input type="checkbox" id="termag" class="sw">Go on with the last session in this folder</label></div>
-        <details id="termmore"><summary>More ways to start it</summary>
-          <label><input type="checkbox" id="termlater" class="sw"><span>Put it on the board for later<small>Start it there yourself, or let several run one after another</small></span></label>
-          <label><input type="checkbox" id="termcopy" class="sw"><span>In a copy of its own<small>Its changes stay apart until you bring them in. It begins at the last commit, without files that git ignores</small></span></label>
-          <label>Give the same task to a second one<select id="termalso"></select></label>
-          <label>When it’s done, hand over to<select id="termthen"></select></label>
-          <textarea id="termthent" rows="2" maxlength="20000" aria-label="What the next one should do" hidden>Look over the changes in this folder that aren’t committed yet. Run the tests, and fix what is wrong.</textarea>
-        </details>
-        <h3 id="termwhoh">Who does it</h3>
+        <div id="termways" role="group" aria-label="How to start it" aria-describedby="termway">
+          <label class="way" id="termagl"><input type="checkbox" id="termag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.500v4.500h4.500M5.600 10a7 7 0 1 1-.6 4"/></svg>Continue last</label>
+          <span id="termmore">
+            <label class="way"><input type="checkbox" id="termlater"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.500V12l3 2M12 4.500a7.500 7.500 0 1 1 0 15 7.500 7.500 0 0 1 0-15"/></svg>For later</label>
+            <label class="way"><input type="checkbox" id="termcopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10.500v10.500H9zM15 9V4.500H4.500V15H9"/></svg>Own copy</label>
+            <label class="way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19v-6.500L12 9l5 3.500V19M12 9V4.500"/></svg><select id="termalso" aria-label="Give the same task to a second one"></select></label>
+            <label class="way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 12h14M13 6.500l5.500 5.500-5.500 5.500"/></svg><select id="termthen" aria-label="When it’s done, hand over to"></select></label>
+          </span>
+        </div>
+        <textarea id="termthent" rows="2" maxlength="20000" aria-label="What the next one should do" hidden>Look over the changes in this folder that aren’t committed yet. Run the tests, and fix what is wrong.</textarea></div>
+        <p id="termway" role="status"></p>
+        <h3 id="termwhoh">Who does it<small id="termwhos"></small></h3>
         <div id="termt"></div><p id="termsaid" role="status"></p>
         <p class="soft" id="termtip">It goes on when you hide this or close the window. When you quit the office it stops, and you can carry on next time.</p>
       </section>
@@ -1493,7 +1513,7 @@ body{--th:min(46vh,520px)}
   <h3>Robots</h3>
   <p>The coffee robot brings a cup to people who order one. Click a person and choose Bring coffee, or click the robot to see its job and battery. Both robots and everything on the fleet screen are simulated. They never touch a session. Turn the service off under Off duty.</p>
   <h3>Moving around</h3>
-  <p>Choose Walk to be in the office yourself. Click the floor or use W A S D and Shift, click people, chairs and things or press E next to them, and press V to see through your own eyes. You aren't a session and never count as one.</p>
+  <p>Choose Walk to be in the office yourself. Move the mouse to look around, and walk with W A S D and Shift. Click people, chairs, things and the floor, or press E next to them. V shows the view through your own eyes, Esc gives the mouse back, and M switches to dragging. You aren't a session and never count as one.</p>
   <p>Without that: drag to look, scroll or pinch to zoom, W A S D to walk, right-drag to slide. Click a person to follow them. B hides the sidebar and brings it back.</p>
   <h3>Contributors</h3>
   <p>Thank you to everyone who has made this office better.</p>
