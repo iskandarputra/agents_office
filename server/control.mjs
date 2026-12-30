@@ -65,6 +65,15 @@ export class Control extends Key {
   gone(agent) {
     if (![...this.asks.values()].some((a) => a.agent === agent)) this.cleared(agent);
   }
+  /** The feed says that this one goes on, so it was answered in the terminal. A question of the last moment may be ahead of the feed. */
+  over(agent, now = Date.now()) {
+    const l = [...this.asks.values()].filter((a) => a.agent === agent && now - a.at > 3000);
+    for (const a of l) {
+      this.asks.delete(a.id);
+      a.reply(null);
+    }
+    if (l.length) this.changed();
+  }
   /** Your answer. Returns an error in plain words, or null. */
   answer({ id, allow, note, answers } = {}) {
     const a = this.asks.get(id);

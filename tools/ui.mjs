@@ -2025,16 +2025,19 @@ fs.writeFileSync(places.files[0], 'font-size = 12\ncursor-style = underline\nbac
     });
     await check('stopped: Ctrl+Enter starts the same one as last time', async () => {
       await p.click('#termnew');
+      await p.click('#termt button:last-child');
+      await p.waitForFunction(() => document.querySelectorAll('#termtabs .ttab').length === 4);
+      await p.click('#termnew');
       await p.waitForSelector('#termt .last');
       await p.press('#termask', 'Control+Enter');
-      await p.waitForFunction(() => document.querySelectorAll('#termtabs .ttab').length === 4);
+      await p.waitForFunction(() => document.querySelectorAll('#termtabs .ttab').length === 5);
     });
     await check('stopped: Remove takes it away for good', async () => {
       await p.click('.ttab.was button');
       await p.waitForSelector('#termwas:not([hidden])');
       await p.click('#wasoff');
       await p.waitForFunction(() => !document.querySelector('.ttab.was') && document.getElementById('termold').hidden);
-      assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 3);
+      assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 4);
     });
   });
   fs.rmSync(d, { recursive: true, force: true });
