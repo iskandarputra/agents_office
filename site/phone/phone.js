@@ -69,7 +69,14 @@ function question(a) {
       plan = a.tool === 'ExitPlanMode',
       why = el('input');
     box.append(el('p', '', title));
-    for (const [k, v] of parts) box.append(...[k && el('small', '', k), el('pre', '', v)].filter(Boolean));
+    for (const [k, v] of parts) {
+      if (k) box.append(el('small', '', k));
+      const p = el('pre', '', v);
+      p.tabIndex = 0;
+      p.setAttribute('role', 'region');
+      p.setAttribute('aria-label', k || title);
+      box.append(p);
+    }
     why.type = 'text';
     why.placeholder = plan ? 'What should change?' : 'Why not, or what to do instead';
     why.setAttribute('aria-label', why.placeholder);
@@ -83,26 +90,36 @@ function question(a) {
   return box;
 }
 function session(a) {
+  let sending = false, writable = !!a.write, edits = 0;
   const text = el('small'),
     t = el('textarea'),
     said = el('small'),
     send = button('Send', async () => {
-      if (!t.value.trim()) return;
+      const draft = t.value, revision = edits;
+      if (sending || !writable || !draft.trim()) return;
+      sending = true;
       send.disabled = true;
-      const r = await ask('say', { session: a.id, text: t.value });
-      said.textContent = r.error || 'Sent.';
-      if (!r.error) t.value = '';
-      look();
+      try {
+        const r = await ask('say', { session: a.id, text: draft });
+        said.textContent = r.error || 'Sent.';
+        if (!r.error && edits === revision && t.value === draft) t.value = '';
+      } finally {
+        sending = false;
+        send.disabled = !writable;
+        look();
+      }
     }, true),
     more = el('details', '', el('summary', '', 'Write to it'), t, send, said),
     box = el('section', 'card', el('b', '', a.name), text, more);
+  t.oninput = () => edits++;
   t.rows = 3;
   t.maxLength = 20000;
   t.setAttribute('aria-label', `Write to ${a.name}`);
   return { box, set(x) {
     text.textContent = STATE[x.state] ? `${STATE[x.state]}${['work'].includes(x.state) && x.text ? `: ${x.text}` : ''}` : x.text;
     more.hidden = !x.write && !t.value;
-    send.disabled = !x.write;
+    writable = !!x.write;
+    send.disabled = sending || !writable;
   } };
 }
 /** Cards stay as they are while you write in them. Only what is new or gone changes. */
@@ -117,21 +134,29 @@ function sync(map, box, list, make) {
     map.get(x.id).set?.(x);
   }
 }
+let looking = false, lookAgain = false;
 async function look() {
   if (!key || over) return;
-  const r = await ask('now');
-  if (r.error) {
-    $('said').textContent = r.error;
-    if (over) {
-      sessionStorage.removeItem(KEY);
-      $('asks').replaceChildren();
-      $('list').replaceChildren();
+  if (looking) { lookAgain = true; return; }
+  looking = true;
+  try {
+    const r = await ask('now');
+    if (r.error) {
+      $('said').textContent = r.error;
+      if (over) {
+        sessionStorage.removeItem(KEY);
+        $('asks').replaceChildren();
+        $('list').replaceChildren();
+      }
+      return;
     }
-    return;
+    $('said').textContent = r.asks.length ? (r.asks.length === 1 ? 'One question for you.' : `${r.asks.length} questions for you.`) : r.agents.some((a) => a.state === 'need') ? 'One needs you at your computer.' : r.agents.length ? 'Nobody needs you right now.' : 'No session is running.';
+    sync(shown, $('asks'), r.asks, question);
+    sync(rows, $('list'), r.agents.filter((a) => !r.asks.some((q) => q.session === a.id)), session);
+  } finally {
+    looking = false;
+    if (lookAgain) { lookAgain = false; void look(); }
   }
-  $('said').textContent = r.asks.length ? (r.asks.length === 1 ? 'One question for you.' : `${r.asks.length} questions for you.`) : r.agents.some((a) => a.state === 'need') ? 'One needs you at your computer.' : r.agents.length ? 'Nobody needs you right now.' : 'No session is running.';
-  sync(shown, $('asks'), r.asks, question);
-  sync(rows, $('list'), r.agents.filter((a) => !r.asks.some((q) => q.session === a.id)), session);
 }
 const code = location.hash.slice(1);
 if (/^[0-9a-f]{48}$/.test(code)) {
