@@ -13,6 +13,7 @@
 | `github OWNER/NAME ...` | Repositories whose pull requests show. `github off` stops it |
 | `computers [add\|remove NAME]` | Other computers whose sessions show here |
 | `join NAME`, `leave` | On such a computer: `--key` and `--port`, as `computers add` prints them |
+| `lock [now\|reset]` | Whether the screen lock is on. `now` locks the running office, `reset` takes the lock and its password off |
 | `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
 | `settings [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
@@ -95,6 +96,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
 | How busy the computer is, mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
+| The screen lock: password, after how long, at the start, the number on the lock screen, a reminder | Settings: Lock | yes, in `lock.json`. It starts off |
 | Saver: whether the office stops being drawn while the terminal is large | the Saver button in a large terminal | yes, it starts on |
 | The terminal's font, colours, cursor and more. Its height: drag the upper edge | Settings: Terminal | yes, or in `terminal.conf` |
 | A thing on a project's desk | Click its person, then On the desk | yes |
@@ -117,6 +119,7 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 |---|---|
 | `config.json` | Port, whether terminals are on, whether to look for new versions, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
 | `terminal.conf` | How the terminals look, only if you made it |
+| `lock.json` | The screen lock, only while it's on: its settings, your reminder, and a scrypt hash of the password, never the password. If it can't be read, the office stays locked until `lock reset` |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
 | `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |

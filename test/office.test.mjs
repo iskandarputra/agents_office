@@ -1538,6 +1538,7 @@ import { plugin, plugins, frame } from '../server/plugins.mjs';
 import { view as forPlugins } from '../site/js/plugins.js';
 import { insert } from '../site/js/voice.js';
 import { THEMES, COLOURS, cleanLook, coloursOf, parseLook, writeLook } from '../site/js/termlook.js';
+import { Lock } from '../server/lock.mjs';
 import { TermConf, ghosttyPlaces } from '../server/termconf.mjs';
 import { qr } from '../site/js/qr.js';
 import { nextAt, state as boardState } from '../site/js/board.js';
@@ -2922,6 +2923,113 @@ test('the terminal’s settings file: only for the page with the key, and a chan
   }
 });
 
+test('the screen lock: off at first, a password that is kept only as a hash, waiting after wrong ones, and a restart doesn’t open it', async () => {
+  const file = path.join(tmp(), 'lock.json');
+  let now = 1e12;
+  const make = () => new Lock({ file, now: () => now }),
+    l = make();
+  assert.deepEqual([l.on, l.locked, l.check()], [false, false, false]);
+  assert.ok(l.shut().error && !l.locked, 'without a password nobody could open it again');
+  assert.ok((await l.change({ minutes: 5 })).error);
+  assert.ok((await l.change({ password: 'abc' })).error);
+  assert.match((await l.change({ password: 'blue door', hint: 'the Blue Door' })).error, /reminder/);
+  assert.equal((await l.change({ password: 'blue door', minutes: 5, hint: 'at home' })).on, true);
+  const raw = fs.readFileSync(file, 'utf8');
+  assert.ok(!raw.includes('blue'));
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.match((await l.change({ hint: 'blue door' })).error, /password/);
+  // nobody uses it for five minutes
+  now += 4 * 60e3;
+  l.here();
+  now += 4 * 60e3;
+  assert.equal(l.check(), false);
+  now += 60e3;
+  l.here(); // too late: the computer was asleep, for example
+  assert.equal(l.locked, true);
+  assert.deepEqual(Object.keys(l.view()).sort(), ['broken', 'hint', 'locked', 'need', 'on', 'wait']);
+  assert.equal(make().locked, true);
+  // wrong ones, also many at once
+  const r = await Promise.all(Array.from({ length: 12 }, () => l.open('no')));
+  assert.equal(r.filter((x) => /Too many/.test(x.error)).length, 7);
+  assert.match((await l.open('blue door')).error, /Too many/, 'the right one has to wait as well');
+  now += 30e3;
+  assert.equal((await l.open('blue door')).locked, false);
+  // by hand only, and not at the start: it stays as you left it
+  await l.change({ minutes: 0, start: false });
+  now += 1e9;
+  assert.equal(l.check(), false);
+  assert.equal(make().locked, false);
+  l.shut();
+  assert.equal(make().locked, true);
+  await l.open('blue door');
+  // another password, and off, need the one from before
+  assert.ok((await l.change({ password: 'green' })).error);
+  assert.ok((await l.change({ on: false })).error);
+  assert.equal((await l.change({ password: 'green', current: 'blue door' })).on, true);
+  l.shut();
+  assert.ok((await l.open('blue door')).error);
+  assert.equal((await l.open('green')).locked, false);
+  assert.equal((await l.change({ on: false, current: 'green' })).on, false);
+  assert.ok(!fs.existsSync(file));
+  // a file that says nothing is locked, not open
+  fs.writeFileSync(file, '{');
+  const b = make();
+  assert.ok(b.locked && (await b.open('x')).error);
+  b.reset();
+  assert.ok(!b.locked && !make().on);
+});
+test('the screen lock: the office program itself refuses a page everything, and the tools go on', async () => {
+  const o = createOffice({ token: 'tok', terminal: () => true, lock: { file: path.join(tmp(), 'lock.json') } }),
+    p = await o.listen(0),
+    page = { 'x-office-key': o.control.key, 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+    tool = { authorization: 'Bearer tok', 'content-type': 'application/json' },
+    post = (url, body, h = page) => get(p, url, h, { method: 'POST', body: JSON.stringify(body) });
+  try {
+    await post('/api/events', { type: 'turn.start', agent: 'a', project: 'secret-shop' }, tool);
+    assert.match((await get(p, '/api/state')).body, /secret-shop/);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' }, { ...page, 'x-office-key': 'tok' })).code, 401);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' }, { ...page, 'sec-fetch-site': 'cross-site' })).code, 403);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' })).code, 200);
+    assert.equal((await get(p, '/api/terminal', page)).code, 200);
+    const ended = new Promise((ok, no) => {
+      http.get({ host: '127.0.0.1', port: p, path: '/api/terminal/stream', headers: page }, (s) => {
+        s.once('data', () => post('/api/lock/now', {}));
+        s.on('end', ok).resume();
+      });
+      setTimeout(() => no(new Error('the terminals were still shown')), 5000).unref();
+    });
+    await ended;
+    for (const url of ['/api/control', '/api/terminal', '/api/terminal/stream', '/api/terminal/folders', '/api/tasks', '/api/setup', '/api/plugins', '/api/work', '/api/usage', '/api/costs', '/api/github', '/api/brief', '/api/replay', '/api/notices', '/plugin', '/api//terminal/../work'])
+      assert.equal((await get(p, url, page)).code, 423, url);
+    for (const url of ['/api/control/answer', '/api/control/say', '/api/terminal/open', '/api/tasks/add', '/api/setup/quit', '/api/lock/set', '/api/lock/here', '/api/lock/now']) assert.equal((await post(url, {})).code, 423, url);
+    const s = JSON.parse((await get(p, '/api/state')).body);
+    assert.deepEqual([s.locked, s.agents], [true, []]);
+    // tools go on, and the lock screen gets a number and no name
+    assert.equal((await post('/api/events', { type: 'input.needed', agent: 'a', text: 'May I?' }, tool)).code, 200);
+    const seen = (await get(p, '/api/lock')).body;
+    assert.equal(JSON.parse(seen).need, 1);
+    assert.ok(!/secret|May I/.test(seen));
+    const first = await new Promise((ok) => {
+      const r = http.get({ host: '127.0.0.1', port: p, path: '/api/stream' }, (s) => s.once('data', (x) => (ok(String(x)), r.destroy())));
+      r.on('error', () => {});
+    });
+    assert.ok(/"locked":true/.test(first) && !/secret|May I/.test(first));
+    // opened with the password. The key from before counts again, and the token alone never opens
+    assert.equal((await post('/api/lock/open', { password: 'no' })).code, 409);
+    assert.equal((await post('/api/lock/open', { password: 'blue door' }, tool)).code, 403);
+    assert.equal((await post('/api/lock/open', { password: 'blue door' })).code, 200);
+    assert.equal((await get(p, '/api/control', page)).code, 200);
+    // the command line: locks, and takes the lock off when the password is forgotten
+    assert.equal((await post('/api/lock/reset', {}, page)).code, 401);
+    assert.equal((await post('/api/lock/shut', {}, tool)).code, 200);
+    assert.equal((await get(p, '/api/control', page)).code, 423);
+    assert.equal((await post('/api/lock/reset', {}, tool)).code, 200);
+    assert.deepEqual(JSON.parse((await get(p, '/api/lock')).body).on, false);
+    assert.equal((await get(p, '/api/control', page)).code, 200);
+  } finally {
+    await o.close();
+  }
+});
 test('the phone gets every file that its page loads', () => {
   const at = (f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'),
     known = fs.readFileSync(new URL('../server/remote.mjs', import.meta.url), 'utf8'),

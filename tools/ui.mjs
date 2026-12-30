@@ -69,7 +69,7 @@ async function buttons(p, before) {
   out.terminal = await all('#term');
   await p.click('#termb');
   await p.click('#gear');
-  for (const b of ['yoursb', 'termsetb', 'alertsb', 'plugsb', 'pic', 'about']) {
+  for (const b of ['yoursb', 'termsetb', 'locksetb', 'alertsb', 'plugsb', 'pic', 'about']) {
     await p.click(`#${b}`);
     await p.waitForTimeout(150);
     out[b] = await all('dialog[open]');
@@ -1787,6 +1787,126 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     assert.equal(JSON.parse(j).choices['agent-office.yours'].items['project:secret-client'], 'duck');
     await p.setInputFiles('#yjson', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
     await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
+  });
+});
+const locking = {
+  /** Sets a password in Settings, Lock. */
+  async on(p) {
+    await p.evaluate(() => document.getElementById('gear').click());
+    await p.waitForSelector('dialog[open]');
+    await p.click('#locksetb');
+    await p.waitForSelector('#lsfirst', { state: 'visible' });
+    await p.fill('#lsp1', 'blue door');
+    await p.fill('#lsp2', 'blue dor');
+    await p.click('#lsnew button');
+    assert.match(await text(p, '#lssaid'), /aren’t the same/);
+    await p.fill('#lsp2', 'blue door');
+    await p.fill('#lshint0', 'the one at home');
+    await p.click('#lsnew button');
+    await p.waitForSelector('#lsset', { state: 'visible' });
+  },
+  async open(p, word = 'blue door') {
+    await p.fill('#lockp', word);
+    await p.keyboard.press('Enter');
+  },
+  shut: (p, timeout = 20000) => p.waitForFunction(() => document.getElementById('lockd').open && document.activeElement.id === 'lockp', null, { timeout }),
+  free: (p) => p.waitForFunction(() => !document.getElementById('lockd').open, null, { timeout: 20000 }),
+};
+await part('lock', { test, live: true, server: { terminal: () => true, lock: {} } }, async (p, office) => {
+  const top = () => p.evaluate(() => [[20, 20], [300, 200], [900, 300], [640, 700]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('#lockd')));
+  await check('lock: off until you set a password, in Settings', async () => {
+    assert.ok(!(await shown(p, '#lockb')));
+    await p.keyboard.press('Control+Shift+L');
+    assert.ok(!(await shown(p, '#lockd')));
+    await p.evaluate((k) => (sessionStorage.setItem('agent-office.key', k), (office.control.key = k)), office.control.key);
+    office.take([{ type: 'turn.start', agent: 'one', project: 'shop-api', source: 'codex' }]);
+    await p.waitForFunction(() => office.sim.ids.get('one'));
+    await locking.on(p);
+    assert.equal(await p.inputValue('#lsmin'), '10');
+    await p.selectOption('#lsmin', '5');
+    await p.waitForFunction(() => document.getElementById('lssaid').textContent === 'Saved.');
+    assert.equal(office.lock.set.minutes, 5);
+    await shot(p, 'lock-settings');
+  });
+  await check('lock: it covers everything, also open windows, and Esc doesn’t close it', async () => {
+    assert.ok(await shown(p, '#lockset'));
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    assert.ok(office.lock.locked && (await top()));
+    for (let i = 0; i < 4; i++) await p.keyboard.press('Escape');
+    await p.waitForTimeout(100);
+    assert.ok(await top());
+    // a window that opens later doesn't come before it
+    await p.evaluate(() => document.getElementById('alertd').showModal());
+    await p.waitForTimeout(100);
+    assert.ok(await top());
+    await p.evaluate(() => document.getElementById('alertd').close());
+    office.take([{ type: 'input.needed', agent: 'one', project: 'shop-api', source: 'codex', text: 'May I?' }]);
+    await p.waitForFunction(() => document.getElementById('lockn').textContent === '1 session needs you', null, { timeout: 8000 });
+    assert.equal(await p.title(), '(1) Agent office, locked');
+    await shot(p, 'lock');
+    await locking.open(p, 'wrong');
+    await p.waitForFunction(() => /isn’t the password/.test(document.getElementById('locksaid').textContent));
+    await locking.open(p);
+    await locking.free(p);
+    await p.evaluate(() => document.getElementById('lockset').close());
+    await p.waitForFunction(() => office.sim.ids.get('one')?.state === 'need');
+    await step(p, 1);
+    assert.equal(await text(p, '#need'), '1 agent needs you');
+  });
+  await check('lock: a terminal is back as you left it', async () => {
+    await p.click('#termb');
+    await p.waitForSelector('#termgo', { state: 'visible' });
+    await p.click('#termt >> text=Just a terminal');
+    await p.waitForFunction(() => office.terminal.at && document.querySelector('#termv .xterm'), null, { timeout: 20000 });
+    const at = await p.evaluate(() => office.terminal.at);
+    await p.evaluate(() => office.terminal.views.get(office.terminal.at).term.focus());
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    await p.waitForTimeout(2200); // long enough for the page to notice that the terminals are gone
+    assert.equal(office.terminals.running, 1, 'what runs goes on');
+    await locking.open(p);
+    await locking.free(p);
+    await p.waitForFunction((at) => office.terminal.at === at && document.querySelector('#termv').offsetParent, at, { timeout: 8000 });
+    await p.click('#termb');
+  });
+  await check('lock: by itself after a while, and a page that is loaded again shows nothing before the password', async () => {
+    office.lock.seen -= 6 * 60e3;
+    await locking.shut(p);
+    await p.reload();
+    await locking.shut(p, 60000);
+    assert.ok(!/shop-api/.test(await p.content()));
+    await locking.open(p);
+    await locking.free(p);
+    await p.waitForFunction(() => document.body.classList.contains('ready') && office.sim.ids.get('one'), null, { timeout: 100000 });
+  });
+  await check('lock: the reset opens it, and it can be switched off', async () => {
+    await p.click('#lockb');
+    await locking.shut(p);
+    office.lock.reset();
+    await locking.free(p);
+    assert.ok(!(await shown(p, '#lockb')));
+    await locking.on(p);
+    await p.fill('#lsoffp', 'nope');
+    await p.click('#lsoff button');
+    await p.waitForFunction(() => /isn’t the password/.test(document.getElementById('lssaid').textContent));
+    await p.fill('#lsoffp', 'blue door');
+    await p.click('#lsoff button');
+    await p.waitForSelector('#lsfirst', { state: 'visible' });
+    assert.equal(office.lock.on, false);
+  });
+});
+await part('lockdemo', { test, width: 390, height: 780, dark: true }, async (p) => {
+  await check('lock: works the same in the demo, and on a small screen', async () => {
+    await locking.on(p);
+    await shot(p, 'lock-settings-small');
+    await p.click('#lsnow');
+    await locking.shut(p);
+    await p.click('#lockforgot summary');
+    assert.match(await text(p, '#lockhint'), /the one at home/);
+    await shot(p, 'lock-small');
+    await locking.open(p);
+    await locking.free(p);
   });
 });
 // here the page draws by itself, as it does for you

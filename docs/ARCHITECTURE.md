@@ -65,6 +65,8 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 
 **The hook** speaks to the office through `node:net`: loading `node:http` alone took longer than all of its own code.
 
+**The lock.** `Lock` in `lock.mjs` keeps a scrypt hash and decides when it's locked: pages say `POST /api/lock/here` when they are used. While it's locked, `handle()` answers 423 to everything but `GOES_ON`, the page's files and `/api/lock`; `/api/state` and the feed have no agents, and the terminals' streams end. The page's key stays the same and counts again afterwards. `open` needs the password, `now`, `here` and `set` the page's key. `shut` and `reset` take the token, for the command line, and give nothing back.
+
 **The phone page.** `POST /api/setup/remote` needs the page's key and starts a second server: HTTPS, on one address of your own network. What it has is listed in `remote.mjs`, and nothing of the main server. `Key` in `control.mjs` gives it a key of its own for a code that works once; a second use takes the key from both. It hands answers to the same `Control.answer()` and messages to the same `say` as the page. `cert.mjs` writes the certificate, because Node can sign but not make one.
 
 **The icon** is a separate small program, because Node can't draw one. It gets one line, `number <tab> text <tab> name of Quit`, and says `open` or `quit`. It ends when its input ends. **Started with the computer**, `app --background` opens no window and prints nothing: a printed link would put the key into a log.
@@ -117,6 +119,7 @@ Your scripts ┘  (clients, "send")    │ state.mjs    who does what├──�
 | `session.js` | The conversation and the changes of one session |
 | `terminal.js` | The terminals, drawn with xterm.js, which loads on first use. At most two show at once |
 | `rest()` in `main.js` | Saver. A large terminal stops the page's drawing loop. A timer refreshes the list at the left twice a second, and moves people only while someone whose session ended is still on the way out |
+| `lock.js` | The lock screen, its button, and Settings, Lock |
 | `termlook.js`, `termset.js` | How they look: every setting with what it allows, and Settings, Terminal. `server/termconf.mjs` reads `terminal.conf` and Ghostty's settings with the same list, and sends the page only cleaned values |
 | `termlook.js` | The terminal's colours, sizes and height, and keeping them in the browser |
 | `you.js` | Your own character: walking, both cameras, what you can do with people and things |

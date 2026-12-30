@@ -853,6 +853,33 @@ body{--th:min(46vh,520px)}
 #term header #termsave{display:flex;align-items:center;gap:7px}
 #term header #termsave[hidden]{display:none}
 #term header #termsave[aria-pressed=true]{background:var(--well);color:var(--ink)}
+/* the screen lock covers everything, and nothing is seen through it */
+#lockd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;border:0;border-radius:0;box-shadow:none;background:var(--plain);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:auto}
+#lockd[open]{display:grid;place-items:center}
+#lockd::backdrop{background:var(--plain)}
+#lockd>div{width:min(380px,100%);text-align:center}
+#lockd p{margin:0}
+#lockt{font-size:64px;line-height:1.1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#lockday{color:var(--soft)}
+#lockh{display:flex;justify-content:center;align-items:center;gap:8px;margin:36px 0 0;font-size:17px;font-weight:600}
+#lockd :is(#lockn,#locksaid){min-height:24px;margin-top:6px}
+#lockn{color:var(--ask);font-weight:600}
+#lockf{display:flex;gap:8px;margin-top:14px}
+#lockp{flex:1;min-width:0;font:inherit;color:inherit;min-height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--well)}
+#lockd summary{margin-top:14px;min-height:44px;line-height:44px;color:var(--soft);cursor:pointer}
+#lockd code,#lockset code{overflow-wrap:anywhere;user-select:all}
+#lockhint:not(:empty){margin-bottom:8px!important}
+:is(#lockh,#lockb) svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#lockb{position:absolute;right:54px;top:10px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--soft)}
+#lockb[hidden]{display:none}
+#lockb:hover{background:var(--well);color:var(--ink)}
+.canlock #side header h2{padding-right:84px}
+#lockset .pick input{font:inherit;font-size:14px;color:inherit;width:min(280px,55%);min-height:44px;padding:0 12px;border:0;border-radius:14px;background:var(--well)}
+#lockset .acts{margin-top:10px}
+#lockset .box+p{margin-top:10px}
+#lssaid:empty{display:none}
+#lssaid{margin-top:14px;color:var(--ink);font-weight:550}
+@media(max-width:820px){#lockb{right:12px}}
 /* a large terminal with Saver: nothing is drawn behind it */
 .saving{background:var(--plain)}
 .saving :is(#view,#tags,#hint){visibility:hidden}
@@ -954,7 +981,7 @@ body{--th:min(46vh,520px)}
 <div id="tags" class="ui" aria-hidden="true"></div>
 <button id="rosterb" class="card ui" type="button" title="Show the sidebar (B)" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg><span>Agents</span></button>
 <section id="side" class="card ui" aria-label="Agents">
-  <header><h2>Agent office</h2><button id="sidex" type="button" title="Hide the sidebar (B)" aria-label="Hide the sidebar" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg></button><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
+  <header><h2>Agent office</h2><button id="lockb" type="button" title="Lock the office (Ctrl+Shift+L)" aria-label="Lock the office" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.500" y="11" width="13" height="8.500" rx="2.500"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg></button><button id="sidex" type="button" title="Hide the sidebar (B)" aria-label="Hide the sidebar" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></svg></button><p><i id="dot"></i><span id="mode"></span></p><div id="day" class="seg" role="group" aria-label="What the demo shows"><button id="dayo" type="button" aria-pressed="false">Off duty</button><button id="dayw" type="button" aria-pressed="false">Working day</button></div><p id="slow" hidden>This looks slow because the browser seems to be drawing without the graphics card. Turning on hardware acceleration fixes that.</p></header>
   <div id="needr"><button id="need" type="button">Nobody is waiting on you</button><button id="alert" type="button" aria-pressed="false" aria-label="Alert me when a session needs me or is finished"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg></button></div>
   <div id="pretend" class="acts"><button id="pstart" type="button">Start a pretend session</button><button id="pend" type="button">End it</button></div>
   <div id="empty" hidden><p id="emptyt"></p><button id="hook" class="btn main" type="button">Set up your AI tools</button><a href="?demo">See the demo</a></div>
@@ -1067,6 +1094,7 @@ body{--th:min(46vh,520px)}
   <button id="setupb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5M15 4v5M6.500 9h11v3a5.500 5.500 0 0 1-11 0zM12 17.500V21"/></svg>Set up</button>
   <button id="yoursb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-9l8-6 8 6v9zM10 20v-5h4v5"/></svg>Office</button>
   <button id="termsetb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.500 9.500 2.500 2.500-2.500 2.500M12.500 14.500h4"/></svg>Terminal</button>
+  <button id="locksetb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.500" y="11" width="13" height="8.500" rx="2.500"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>Lock</button>
   <button id="alertsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/></svg>Alerts</button>
   <button id="plugsb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500h3.500a2 2 0 1 1 4 0H16V13a2 2 0 1 1 0 4v3H5z"/></svg>Plugins</button>
   <button id="pic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v13H4zM4 15l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/></svg>Picture</button>
@@ -1251,6 +1279,48 @@ body{--th:min(46vh,520px)}
   <p id="tssaid" class="soft" role="status"></p>
   </div>
 </dialog>
+<dialog id="lockset" class="win set" aria-labelledby="locksett">
+  <header class="wh"><h2 id="locksett">Lock</h2><button id="locksetx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus>
+  <p id="lsno" class="note" hidden>This window can only watch. Close it and open the office again to change the lock.</p>
+  <div id="lsfirst"><h3>Set a password</h3>
+  <p class="soft">The lock is off. With a password, the office locks when you’re away. Your sessions go on.</p>
+  <form id="lsnew"><div class="box"><label class="pick">Password<input id="lsp1" type="password" autocomplete="new-password" maxlength="200"></label>
+  <label class="pick">The same again<input id="lsp2" type="password" autocomplete="new-password" maxlength="200"></label>
+  <label class="pick">Reminder, if you like<input id="lshint0" type="text" autocomplete="off" maxlength="100"></label></div>
+  <p class="soft">Everybody who sees the lock screen can read the reminder.</p>
+  <div class="acts"><button class="btn main" type="submit">Turn on the lock</button></div></form></div>
+  <div id="lsset" hidden><h3>When it locks</h3>
+  <div class="box"><label class="pick">When nobody uses the office for<select id="lsmin"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="0">Never by itself</option></select></label>
+  <label class="opt"><input type="checkbox" id="lsstart">When the office starts<small>Otherwise closing and opening the office gets around the lock</small></label></div>
+  <div class="acts"><button id="lsnow" type="button">Lock now</button></div>
+  <h3>On the lock screen</h3>
+  <div class="box"><label class="opt"><input type="checkbox" id="lscount">How many sessions need you<small>Only the number, never a name</small></label>
+  <label class="pick">Reminder<input id="lshint" type="text" autocomplete="off" maxlength="100" placeholder="None"></label></div>
+  <h3>Change the password</h3>
+  <form id="lsother"><div class="box"><label class="pick">Password now<input id="lscur" type="password" autocomplete="new-password" maxlength="200"></label>
+  <label class="pick">New password<input id="lsq1" type="password" autocomplete="new-password" maxlength="200"></label>
+  <label class="pick">The same again<input id="lsq2" type="password" autocomplete="new-password" maxlength="200"></label></div>
+  <div class="acts"><button type="submit">Change it</button></div></form>
+  <h3>Turn off the lock</h3>
+  <form id="lsoff"><div class="box"><label class="pick">Password<input id="lsoffp" type="password" autocomplete="new-password" maxlength="200"></label></div>
+  <div class="acts"><button type="submit">Turn it off</button></div></form></div>
+  <p id="lssaid" class="soft" role="status"></p>
+  <h3>If you forget the password</h3>
+  <p class="soft">On this computer, open a terminal in the office’s folder and run <code>node bin/office.mjs lock reset</code>. That takes the lock off, and you can set a new password. Sessions and terminals go on.</p>
+  <h3>What it protects</h3>
+  <p class="soft">It keeps people away from an office you left open. Somebody who can use the rest of your computer can get around it, so lock your computer as well. A phone that you connected goes on working.</p>
+  </div>
+</dialog>
+<dialog id="lockd" closedby="none" aria-labelledby="lockh"><div>
+  <p id="lockt"></p><p id="lockday"></p>
+  <h2 id="lockh"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.500" y="11" width="13" height="8.500" rx="2.500"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>The office is locked</h2>
+  <p id="lockn" role="status"></p>
+  <form id="lockf"><input id="lockp" type="password" autocomplete="new-password" maxlength="200" placeholder="Password" aria-label="Password" aria-describedby="locksaid"><button id="lockgo" class="btn main" type="submit">Unlock</button></form>
+  <p id="lockcaps" hidden>Caps Lock is on</p>
+  <p id="locksaid" role="alert"></p>
+  <details id="lockforgot"><summary>Forgot the password?</summary><p id="lockhint"></p><p class="soft">On this computer, open a terminal in the office’s folder and run <code>node bin/office.mjs lock reset</code>. That takes the lock off, and you can set a new password. Sessions and terminals go on.</p></details>
+</div></dialog>
 <dialog id="alertd" class="win set" aria-labelledby="alertt">
   <header class="wh"><h2 id="alertt">Alerts</h2><button id="alertx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>

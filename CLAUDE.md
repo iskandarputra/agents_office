@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
@@ -30,6 +30,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `site/js/termlook.js` their looks, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
+- `server/lock.mjs` and `site/js/lock.js` have the screen lock.
 - `server/plugins.mjs`, `site/plugin/` and `site/js/plugins.js` have plugins, see `docs/PLUGINS.md`.
 - `server/update.mjs` looks for a newer version, `site/js/update.js` shows it.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
@@ -63,6 +64,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
 - Listen on 127.0.0.1 only. The one exception is the phone page, on one address of the user's own network, encrypted, off at every start, and switched on only with the page's key. It answers questions and takes messages. Never give it terminals, files, conversations or settings.
+- While it's locked, the office program refuses a page everything that isn't in `GOES_ON` in `server.mjs`: never rely on the page to hide it. The lock screen gets a number and no name. The password is never kept, logged or sent back. Tools and hooks go on.
 - A plugin gets what the room shows, through `view()` in `site/js/plugins.js`, and returns text. Never give it a page, a connection, ids, questions or the key. The yes to one exact version stays in the browser, never in a file.
 - Speech goes into a text field and is never sent by itself. Say on screen when it leaves the computer.
 - The radio asks a station only after a click, with the page's key, and sends nothing but `agent-office`. A station gets built in only when its terms allow playing in other programs. All others are links to their own pages.

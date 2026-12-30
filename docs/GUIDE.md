@@ -122,6 +122,19 @@ Open that link. When somebody waves, click them: you see the whole command, file
 - **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
 - If your phone can't reach the computer, its firewall may block port 4318.
 
+## Lock the office
+
+For when you walk away and the office stays open. It's off until you set a password in **Settings**, **Lock**.
+
+- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. It also locks with the window closed, and after the computer has slept.
+- **Locked**, the page shows the time and how many sessions need you, never which. Every open window of the office is locked, and one password opens them all. Alerts say only "A session needs you".
+- **Everything goes on:** sessions, tasks and what runs in terminals. After you unlock, your terminal is back where it was.
+- **Five wrong passwords** cost half a minute, five more a minute, and so on up to five minutes.
+- **A reminder**, if you write one, shows under **Forgot the password?** Anybody at the lock screen can read it.
+- **Forgot it?** In the office's folder, run `node bin/office.mjs lock reset`. That takes the lock off without closing anything. `lock now` locks it from the command line, for example with a shortcut of your system.
+
+**What it can't do:** somebody who can use the rest of your computer can get around it, with that same command for example, and so can an agent that runs there. Lock your computer as well. A phone that you connected goes on working while the office is locked.
+
 ## Speak instead of typing
 
 **Settings**, **Office**, **Speak instead of typing** puts a microphone beside the text fields. What you say goes into the field, and you send it yourself. Chrome can do this on your computer once you let it get what it needs. Otherwise your browser sends what you say to its maker, Google or Microsoft, and the switch says so.

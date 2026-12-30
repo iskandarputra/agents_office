@@ -251,7 +251,7 @@ export function startWork(live) {
       if (r.ok) {
         now = await r.json();
         body();
-      } else $('workb').replaceChildren(el('p', 'soft', 'Restart the office program to see this. It is still running an older version.'));
+      } else if (r.status !== 423) $('workb').replaceChildren(el('p', 'soft', 'Restart the office program to see this. It is still running an older version.'));
     } catch {
       /* the header already says when the office is closed */
     }

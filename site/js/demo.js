@@ -84,6 +84,7 @@ export class DemoOffice {
       lost: '', terminal: true, autostart: { on: false }, hasTray: true, tray: true, quit: true, terminals: 0, phone: null, remote: { on: false }, computers: [], github: { repos: ['sample/shop-api', 'sample/website'], gh: 'ok' },
     };
     this.conf = { path: '~/.agent-office/terminal.conf', look: null, left: [], bad: false, ghostty: true };
+    this.lock = { on: false, locked: false, pass: '', seen: 0, minutes: 10, start: true, count: true, hint: '' };
     this.news = { on: true, version: VERSION, at: Date.now() - 4 * 60e3 };
     const T = (text, x) => ({ id: id(), text, tool: 'claude', name: 'Claude Code', dir: `${HOME}/shop-api`, folder: 'shop-api', then: [], step: 0, state: 'todo', note: '', at: Date.now(), ended: 0, copy: false, made: null, session: '', term: '', need: false, late: false, ...x });
     this.board = [
@@ -164,6 +165,7 @@ export class DemoOffice {
   }
   tick() {
     const now = Date.now();
+    if (this.lock.on && !this.lock.locked && this.lock.minutes && now - this.lock.seen >= this.lock.minutes * 60e3) this.lock.locked = true;
     for (const a of [...this.list]) {
       if (now < a.my.next || !this.list.includes(a)) continue;
       if (a.state === 'idle' && a.my.once) this.leave(a);
@@ -192,12 +194,14 @@ export class DemoOffice {
     this.send();
   }
   picture() {
+    if (this.lock.locked) return { now: Date.now(), lock: true, locked: true, agents: [] };
     const helpers = (a) => this.list.filter((b) => b.parent === a.id).length;
     return {
       now: Date.now(),
       events: 1,
       control: this.list.map((a) => (a.my.ask ? a.my.ask.id : a.state === 'idle' ? a.id : '')).join() || 'none',
       tasks: this.rev,
+      lock: this.lock.on,
       agents: this.list.map(({ my, ...a }) => ({ ...a, helpers: helpers(a), log: [...a.log] })),
     };
   }
@@ -422,6 +426,26 @@ export class DemoOffice {
     }
     return { error: NO };
   }
+  // ---- the lock. Its password is only in this page, and gone when you leave it
+  locks(what, b) {
+    const l = this.lock,
+      no = { error: 'That isn’t the password.' },
+      view = () => (l.locked ? { on: true, locked: true, need: l.count ? this.list.filter((a) => a.state === 'need').length : 0, hint: l.hint, wait: 0 } : { on: l.on, locked: false, minutes: l.minutes, start: l.start, count: l.count, hint: l.hint, wait: 0 });
+    if (what === 'here') l.seen = Date.now();
+    else if (what === 'now') l.locked = l.on;
+    else if (what === 'open') {
+      if (b.password !== l.pass) return no;
+      Object.assign(l, { locked: false, seen: Date.now() });
+    } else if (what === 'set') {
+      if (l.on && ('password' in b || b.on === false) && b.current !== l.pass) return no;
+      if (b.hint && b.hint.includes(b.password ?? l.pass)) return { error: 'The reminder contains the password. Everybody who sees the lock screen can read it.' };
+      for (const k of ['minutes', 'start', 'count', 'hint']) if (k in b) l[k] = b[k];
+      if ('password' in b) Object.assign(l, { on: true, pass: b.password, seen: Date.now() });
+      if (b.on === false) Object.assign(l, { on: false, pass: '', hint: '' });
+    }
+    if (what && what !== 'here') this.send();
+    return view();
+  }
   // ---- settings
   setup(what, b) {
     const s = this.set,
@@ -453,6 +477,8 @@ export class DemoOffice {
       post = init.method === 'POST',
       b = init.body ? JSON.parse(init.body) : {},
       say = (r) => json(r, r.error && !r.ids ? 400 : 200);
+    if (part === 'lock') return say(this.locks(what, b));
+    if (this.lock.locked) return json({ error: 'The office is locked.' }, 423);
     if (part === 'terminal') {
       if (!post) {
         if (what === 'stream') return this.stream();

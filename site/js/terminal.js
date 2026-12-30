@@ -153,6 +153,10 @@ export class Terminal {
     b.title = on ? 'Saver is on: the office isn’t drawn while the terminal is large. Click to draw it' : 'Saver is off: the office is drawn behind the terminal. Click to save power';
     this.page.rest?.(this.open && big && on);
   }
+  /** The office was locked and is open again: what was shown comes back. */
+  again() {
+    if (this.open) this.show(this.last);
+  }
   /** For a new task: the place to choose a folder and say what to do. */
   async task() {
     await this.show();
