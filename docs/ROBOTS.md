@@ -7,7 +7,7 @@ Two robots work in the office: the humanoid coffee robot and the small tray robo
 | `body.js` | `Body`: builds the robot from `site/robot.bin`, turns its joints, and solves an arm or leg to reach a place (`reach()`) |
 | `gait.js` | `Gait`: walking, standing, bending, the working hand and the head. Nothing is recorded |
 | `coffee.js` | `Coffee`: orders, trips, cups, battery, giving way |
-| `tray.js` | `Tray`: the tray robot's rounds and its charger |
+| `tray.js` | `Tray`: the tray robot's rounds, its snacks and its charger |
 | `gear.js` | `Gear`: fleet screen, charger, things on desks, cups |
 | `lab.js` | `Lab`: the displays in the electronics lab, the soldering iron, the sign on the glass, the places to stand |
 | `fleet.js` | `Simulated`: the data for the fleet screen. `drawFleet()`: the screen itself |
@@ -48,6 +48,10 @@ There are four cups and at most six orders. Your orders come before the ones peo
 **Off.** The setting is **Coffee service** under Off duty. The robot finishes the cup in its hand, collects the others, and stays at its charger.
 
 **Fault messages** on the fleet screen come from what really happens to the robot in the room: "Battery low" and "Way blocked, waiting".
+
+## The tray robot
+
+It takes nine snacks round to people who are off duty or whose session is resting, never to somebody whose session works. It stops in front of somebody who stands, and at the right hand of somebody who sits. `snack()` in `fun/fun.js` lets somebody off duty take one: bending down to it, or reaching over from the chair. Whoever is too far away or has their hands full only looks at it, so no snack disappears by itself. With one left it gets new ones from the kitchen. Somebody who gets a session leaves at once, and the robot goes on.
 
 ## A feed from real robots
 

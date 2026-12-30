@@ -605,18 +605,6 @@ export class Things {
       -0.04,
     );
     const snack = this.mat(g, { color: 0xb87434, roughness: 0.75 });
-    for (let i = 0; i < 9; i++)
-      this.add(
-        b,
-        new THREE.TorusGeometry(0.014, 0.0065, 8, 14),
-        snack,
-        0.075 + Math.cos(i * 2.4) * 0.028 * (i > 0),
-        0.52 + (i % 3) * 0.009,
-        -0.04 + Math.sin(i * 2.4) * 0.028 * (i > 0),
-        R() * 1.2 + 0.8,
-        R() * 3,
-        0,
-      );
     // face
     this.fc = document.createElement('canvas');
     this.fc.width = 256;
@@ -634,8 +622,29 @@ export class Things {
     this.add(b, new THREE.CylinderGeometry(0.1985, 0.1985, 0.115, 40, 1, true, -0.72, 1.44), face, 0, 0.205, 0);
     this.face('smile');
     this.fuse(b);
+    // keep snacks unfused so people can visibly take one off the tray and the robot can restock them
+    const sGeo = new THREE.TorusGeometry(0.014, 0.0065, 8, 14);
+    this.snacks = [];
+    for (let i = 0; i < 9; i++) {
+      const m = this.add(
+        b,
+        sGeo,
+        snack,
+        0.075 + Math.cos(i * 2.4) * 0.028 * (i > 0),
+        0.52 + (i % 3) * 0.009,
+        -0.04 + Math.sin(i * 2.4) * 0.028 * (i > 0),
+        R() * 1.2 + 0.8,
+        R() * 3,
+        0,
+      );
+      this.snacks.push(m);
+    }
     this.shade(g, 0.58, 0.58, 0.6);
     this.bpick = this.pick('robot', 9.2, 0.3, -7.2, 0.5, 0.62, 0.5);
+  }
+  setSnacks(n) {
+    if (!this.snacks) return;
+    this.snacks.forEach((m, i) => (m.visible = i < n));
   }
   face(k, blink = 0) {
     if (this.fk === k + blink) return;
@@ -643,13 +652,18 @@ export class Things {
     const c = this.fc.getContext('2d');
     c.fillStyle = '#04090a';
     c.fillRect(0, 0, 256, 96);
-    c.fillStyle = c.strokeStyle = '#7ff0dc';
+    c.fillStyle = c.strokeStyle = k === 'shy' ? '#f5b85c' : '#7ff0dc';
     c.lineWidth = 9;
     c.lineCap = 'round';
     for (const x of [78, 178]) {
       c.beginPath();
-      if (k === 'happy') c.arc(x, 56, 19, Math.PI * 1.08, Math.PI * 1.92);
-      else if (k === 'love') {
+      if (k === 'happy' || k === 'offer') c.arc(x, 56, 19, Math.PI * 1.08, Math.PI * 1.92);
+      else if (k === 'shy') {
+        const s = x < 128 ? 1 : -1;
+        c.moveTo(x - 16 * s, 40);
+        c.lineTo(x + 12 * s, 50);
+        c.lineTo(x - 16 * s, 60);
+      } else if (k === 'love') {
         c.fillStyle = '#ff8e6b';
         c.moveTo(x, 70);
         c.bezierCurveTo(x - 36, 44, x - 18, 18, x, 36);
@@ -664,6 +678,12 @@ export class Things {
         c.fill();
         c.beginPath();
       }
+      c.stroke();
+    }
+    if (k === 'offer') {
+      c.beginPath();
+      c.lineWidth = 6;
+      c.arc(128, 66, 13, 0.15 * Math.PI, 0.85 * Math.PI);
       c.stroke();
     }
     this.ft.needsUpdate = true;
