@@ -1026,6 +1026,9 @@ body{--th:min(46vh,520px)}
 @media(max-width:480px){#dock #sndq,#dock #sndq+.cut{display:none}}
 .present :is(#termb,#term,#tasks,#pdo,#plugv,#plugd),.playing #term{display:none!important}
 @media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig,#termsplit,#termsave,#termgrip{display:none!important}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
+#infoc{display:flex;flex-wrap:wrap;gap:8px}
+#infoc a{display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border-radius:18px;background:var(--well);color:inherit;font-size:14px;font-weight:550;text-decoration:none}
+#infoc a:hover{background:var(--press)}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
 </head>
@@ -1492,6 +1495,9 @@ body{--th:min(46vh,520px)}
   <h3>Moving around</h3>
   <p>Choose Walk to be in the office yourself. Click the floor or use W A S D and Shift, click people, chairs and things or press E next to them, and press V to see through your own eyes. You aren't a session and never count as one.</p>
   <p>Without that: drag to look, scroll or pinch to zoom, W A S D to walk, right-drag to slide. Click a person to follow them. B hides the sidebar and brings it back.</p>
+  <h3>Contributors</h3>
+  <p>Thank you to everyone who has made this office better.</p>
+  <p id="infoc"></p>
   <h3>Credits</h3>
   <p><b>Agent office</b> is made by <a href="https://github.com/iskandarputra/agents_office">Iskandar Putra</a>, &copy; 2026, <a href="LICENSE.txt">MIT License</a>. It also uses work by others:</p>
   <ul>

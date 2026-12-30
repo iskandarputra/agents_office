@@ -1839,7 +1839,16 @@ $('tod').oninput = (e) => {
   }
   light(+e.target.value / 100);
 };
-$('about').onclick = () => $('info').showModal();
+$('about').onclick = () => {
+  $('info').showModal();
+  contributors();
+};
+/** Everybody in contributors.json, which tools/contributors.mjs writes. Names only: a picture would have to come from GitHub. */
+async function contributors() {
+  if ($('infoc').children.length) return;
+  const l = await fetch('contributors.json').then((r) => r.json()).catch(() => []);
+  $('infoc').replaceChildren(...l.map((n) => Object.assign(el('a', '', n), { href: `https://github.com/${encodeURIComponent(n)}`, target: '_blank', rel: 'noopener' })));
+}
 $('pic').onclick = () => {
   picture(); // Automatic may have stepped down since
   $('picd').showModal();

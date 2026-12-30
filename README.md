@@ -132,6 +132,17 @@ What isn't done or tested yet is in [known gaps](docs/KNOWN-GAPS.md).
 
 [How it fits together](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Write a plugin](docs/PLUGINS.md) · [Send your own events](docs/EVENTS.md) · [All settings](docs/SETTINGS.md)
 
+## Contributors
+
+Thank you to everyone who has made this office better. You're welcome to [join in](CONTRIBUTING.md).
+
+<!-- contributors: written by tools/contributors.mjs -->
+<p>
+  <a href="https://github.com/iskandarputra"><img src="https://github.com/iskandarputra.png?size=96" width="48" height="48" alt="iskandarputra" title="iskandarputra"></a>
+  <a href="https://github.com/omnmlr"><img src="https://github.com/omnmlr.png?size=96" width="48" height="48" alt="omnmlr" title="omnmlr"></a>
+</p>
+<!-- /contributors -->
+
 ## Licence
 
 Made by [Iskandar Putra](https://github.com/iskandarputra). © 2026, [MIT License](LICENSE): use, change, share and sell it, and keep the licence text with every copy.
