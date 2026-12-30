@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/iskandarputra/agents_office/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://iskandarputra.github.io/agents_office/"><b>Try it in your browser</b></a> &nbsp;·&nbsp;
   <a href="#start">Start</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">Guide</a> &nbsp;·&nbsp;
   <a href="docs/USE-CASES.md">Use cases</a> &nbsp;·&nbsp;
@@ -63,7 +64,7 @@ All commands are in [docs/SETTINGS.md](docs/SETTINGS.md).
 
 </details>
 
-Only want to look? Click **See the demo** in the office, or make the [preview](docs/SETTINGS.md#the-preview), a website that shows it without installing anything. It works like the real one, and everyone in it is invented.
+Only want to look? [Try it in your browser](https://iskandarputra.github.io/agents_office/), without installing anything. It loads about 50 MB. In the office itself, click **See the demo**. It works like the real one, and everyone in it is invented.
 
 ## What you see
 

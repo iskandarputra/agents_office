@@ -89,7 +89,7 @@ node tools/preview.mjs some/folder # an empty folder, or an earlier preview
 
 The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 50 MB. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
 
-`.github/workflows/preview.yml` puts it on GitHub Pages with each published release. It does nothing until you switch Pages on: the repository's **Settings**, **Pages**, **Source: GitHub Actions**.
+`.github/workflows/preview.yml` puts it on GitHub Pages when a new version comes to `main`. It does nothing until you switch Pages on: the repository's **Settings**, **Pages**, **Source: GitHub Actions**.
 
 ## Environment
 
