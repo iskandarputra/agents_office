@@ -104,6 +104,8 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 | `budget.json` | Budgets, and the projects you gave to LiteLLM keys |
 | `events.jsonl` | The last 12 hours of events. Starts a new file at 8 MB and keeps one old one |
 
+If `config.json` can't be read, for example after a typo, the office keeps it as `config-broken-….json` and begins with new settings. Set up says so. To get the old ones back, correct that file, close the office and rename it to `config.json`. An office that is already running goes on with the settings it knew.
+
 To start fresh, close the office and delete `events.jsonl`.
 
 ## In the code

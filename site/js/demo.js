@@ -80,7 +80,7 @@ export class DemoOffice {
         { id: 'opencode', name: 'OpenCode', found: true, connected: true, control: true, list: [], accounts: 1 },
         { id: 'gemini', name: 'Gemini CLI', found: false, connected: false, list: [], accounts: 0 },
       ],
-      terminal: true, autostart: { on: false }, hasTray: true, tray: true, quit: true, terminals: 0, phone: null, remote: { on: false }, computers: [], github: { repos: ['sample/shop-api', 'sample/website'], gh: 'ok' },
+      lost: '', terminal: true, autostart: { on: false }, hasTray: true, tray: true, quit: true, terminals: 0, phone: null, remote: { on: false }, computers: [], github: { repos: ['sample/shop-api', 'sample/website'], gh: 'ok' },
     };
     this.news = { on: true, version: VERSION, at: Date.now() - 4 * 60e3 };
     const T = (text, x) => ({ id: id(), text, tool: 'claude', name: 'Claude Code', dir: `${HOME}/shop-api`, folder: 'shop-api', then: [], step: 0, state: 'todo', note: '', at: Date.now(), ended: 0, copy: false, made: null, session: '', term: '', need: false, late: false, ...x });

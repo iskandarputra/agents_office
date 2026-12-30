@@ -2,13 +2,14 @@
 // those only the fields below. Everything else, such as account names, is dropped here and never stored.
 // https://code.claude.com/docs/en/monitoring-usage (checked with Claude Code 2.1.358)
 import { maker } from './claude-code.mjs';
+const list = (v) => (Array.isArray(v) ? v : []);
 const value = (v) => v?.stringValue ?? v?.intValue ?? v?.doubleValue;
 export function fromTelemetry(body, now = Date.now()) {
   const out = [];
-  for (const r of body?.resourceLogs || [])
-    for (const s of r?.scopeLogs || [])
-      for (const l of s?.logRecords || []) {
-        const a = Object.fromEntries((l.attributes || []).map((x) => [x.key, value(x.value)]));
+  for (const r of list(body?.resourceLogs))
+    for (const s of list(r?.scopeLogs))
+      for (const l of list(s?.logRecords)) {
+        const a = Object.fromEntries(list(l?.attributes).map((x) => [x?.key, value(x?.value)]));
         if (a['event.name'] !== 'api_request' || !a['session.id']) continue;
         const session = String(a['session.id']),
           provider = maker(a.model),

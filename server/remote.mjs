@@ -30,7 +30,13 @@ export class Remote {
     if (!ip) return { error: 'This computer isn’t in a home or office network right now.' };
     if (this.server && this.ip !== ip) this.off();
     if (!this.server) {
-      const s = https.createServer({ ...certificate(ip), minVersion: 'TLSv1.2', requestTimeout: 15e3, headersTimeout: 10e3 }, (q, r) => this.serve(q, r));
+      const s = https.createServer({ ...certificate(ip), minVersion: 'TLSv1.2', requestTimeout: 15e3, headersTimeout: 10e3 }, (q, r) => {
+        try {
+          this.serve(q, r);
+        } catch {
+          r.destroy(); // one bad request must not close the office
+        }
+      });
       s.maxConnections = 24;
       s.on('tlsClientError', () => {}); // the phone's first look at a certificate that it doesn't know
       const listen = (p) => new Promise((a, b) => s.once('error', b).listen(p, ip, () => (s.off('error', b), a())));
