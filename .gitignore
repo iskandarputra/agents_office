@@ -3,6 +3,7 @@ node_modules/
 update.log
 __pycache__/
 tools/out/
+tools/light/
 pipeline/build/
 pipeline/source/rocketbox/
 pipeline/source/menagerie/
