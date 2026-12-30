@@ -8,8 +8,8 @@ Order matters: each step uses the results of the ones before it.
   split     thin parts                   2 min    build/bake/geo2.blend
   light     path-traced light maps      25 min    build/bake/{A,B}_{S,U,L}.npy
   denoise   cleans the light maps        under 1 min    site/tex/lm_*.jpg
-  room      packs the room               1 min    site/room.json and site/tex/*.webp
-  chair     the desk chair               1 min    site/chair.json
+  room      packs the room               1 min    site/room.bin and site/tex/*.webp
+  chair     the desk chair               1 min    site/chair.bin
   people    people and movements         2 min    needs people/fetch.sh and "npm install" in people/
 Times are from 4 processor cores without a graphics card.
 """

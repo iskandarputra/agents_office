@@ -1,9 +1,10 @@
-// Turns recorded movements into site/clips.json. To add one, add a line to L: name:[file, mode, frames per second].
-// Lines in FUN go to site/play.json, the movements for people who are off duty.
+// Turns recorded movements into site/clips.bin. To add one, add a line to L: name:[file, mode, frames per second].
+// Lines in FUN go to site/play.bin, the movements for people who are off duty.
 // Modes: loop = plays on the spot, walk = loop whose forward movement becomes a speed, trans = moves the body from one place to another.
 import { THREE, RB, SITE, load } from './fbx.mjs';
 import fs from 'fs';
 import path from 'path';
+import { save } from '../pack.mjs';
 const FACE = /MotionExtraction|Jaw|Lip|Mouth|Tongue|Eye|Masseter|Caninus|Cheek|Nose|lip|Footsteps/;
 const S = 'static/',
   X = 'xy/',
@@ -60,7 +61,9 @@ const FUN = {
 const V = THREE.Vector3,
   Q = THREE.Quaternion;
 function build(L, file) {
-  const out = {};
+  const out = {},
+    all = [];
+  let at = 0;
   for (const g of ['m', 'f']) {
     const chunks = [];
     let off = 0;
@@ -182,10 +185,12 @@ function build(L, file) {
         P[(N - 1) * 3 + 1].toFixed(1),
       );
     }
-    out[g] = { ...meta, data: Buffer.concat(chunks).toString('base64') };
+    out[g] = { ...meta, data: at }; // where its numbers start
+    all.push(...chunks);
+    at += off;
     console.log(g, off / 1e6, 'MB');
   }
-  fs.writeFileSync(path.join(SITE, file), JSON.stringify(out));
+  save(path.join(SITE, file), out, Buffer.concat(all));
 }
-if (!process.argv.includes('--fun')) build(L, 'clips.json');
-build(FUN, 'play.json');
+if (!process.argv.includes('--fun')) build(L, 'clips.bin');
+build(FUN, 'play.bin');

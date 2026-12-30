@@ -50,7 +50,7 @@ import { Things, HIFI } from './fun/things.js';
 import { Fun } from './fun/fun.js';
 import { FunUI } from './fun/ui.js';
 import { Sound } from './fun/sound.js';
-import { getJSON } from './core.js';
+import { getPack, again } from './core.js';
 import { Body } from './robot/body.js';
 import { Gear } from './robot/gear.js';
 import { Coffee } from './robot/coffee.js';
@@ -1120,8 +1120,8 @@ async function start() {
     startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
   });
   const all = firstLooks(now || demo.list);
-  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getJSON('robot.json', progress)]);
-  await addClips(l, 'play.json', progress);
+  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getPack('robot.bin', progress)]);
+  await addClips(l, 'play.bin', progress);
   // pictures of somebody who comes in later go to the graphics card one at a time, so that nothing stutters
   l.warm = async (L) => {
     for (const t of L) {
@@ -1567,10 +1567,19 @@ function aside() {
   roster();
   panel();
 }
+// The graphics card can forget everything, for example after the computer slept. three.js sends it all again, but tex() let go of the pictures
+let lost = false;
+$('view').addEventListener('webglcontextlost', () => (lost = true));
+$('view').addEventListener('webglcontextrestored', async () => {
+  await again();
+  lost = renderer.getContext().isContextLost();
+  envDirty = 1;
+  if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+});
 function loop(now) {
   if (resting) return;
   raf = requestAnimationFrame(loop);
-  if (document.hidden) {
+  if (document.hidden || lost) {
     prev = now;
     return;
   }

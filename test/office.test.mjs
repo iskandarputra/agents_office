@@ -18,6 +18,7 @@ import { fromQwen } from '../server/sources/qwen.mjs';
 import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
+import { pack } from '../pipeline/pack.mjs';
 import { merge, write as writeNames } from '../tools/contributors.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
 import { rows as teamRows, sum as teamSum } from '../site/js/team.js';
@@ -483,15 +484,32 @@ test('the page and everything it imports are in the project', () => {
   go(path.join(site, 'js/main.js'));
   assert.ok(seen.size > 20);
   for (const f of [
-    'room.json',
-    'chair.json',
-    'clips.json',
-    'play.json',
-    'robot.json',
+    'room.bin',
+    'chair.bin',
+    'clips.bin',
+    'play.bin',
+    'robot.bin',
     'tex/lm_A_D.jpg',
     'vendor/font/instrument-sans.woff2',
   ])
     assert.ok(fs.existsSync(path.join(site, f)), f);
+});
+test('the packed files: everything they point at is inside, and names keep their letters', () => {
+  const read = (b) => {
+    const j = b.readUInt32LE(0);
+    assert.equal((j + 4) % 8, 0);
+    return [JSON.parse(b.subarray(4, 4 + j).toString()), b.length - 4 - j];
+  };
+  for (const n of ['room', 'chair', 'robot']) {
+    const [j, size] = read(fs.readFileSync(path.join(here, `../site/${n}.bin`)));
+    for (const e of j.meshes) assert.ok(e.pos + e.n * 8 <= size && e.idx + e.ic * (e.i32 ? 4 : 2) <= size, `${n} ${e.name}`);
+  }
+  for (const n of ['clips', 'play']) {
+    const [j, size] = read(fs.readFileSync(path.join(here, `../site/${n}.bin`)));
+    for (const g of ['m', 'f']) for (const c of Object.values(j[g].clips)) assert.ok(j[g].data % 4 === 0 && j[g].data + c.p + c.n * 12 <= size, n);
+  }
+  const b = pack({ meshes: [], name: 'Büro' }, Buffer.from([1, 2, 3, 4]));
+  assert.deepEqual(read(b), [{ meshes: [], name: 'Büro' }, 4]);
 });
 test('every character has a name of its own and all its files, and no file is left over', () => {
   const dir = path.join(here, '..', 'site/people'),
