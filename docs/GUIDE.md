@@ -140,11 +140,18 @@ Use the office's own window, or open that private link. When somebody waves, cli
 
 ## From your phone
 
-**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn. Each session shows how it's doing and for how long.
+**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there and answer it. When a session asks to change a file, the lines that go are red and the new ones green.
+
+- **Write to a session** that has finished its turn. Tap a sentence such as "Run the tests" to put it into the field, change it if you like, then tap **Send**. **Keep what I wrote** makes your own sentence a button on this phone.
+- **What it did:** how many steps the last turn took, how many files changed and how long it was.
+- **Stop** a session that runs in the office's terminal. It asks once more before it does.
+- **New task for later** puts a task on the board, for a project that is open on your computer or already on the board. It never starts by itself: you start it on the computer. To speak instead of typing, use the microphone of your phone's keyboard.
+- **Today:** how long agents worked, your tasks, and how much of each plan's limit is used.
+- **Get told when one needs you:** switch on **Message my phone** below it and scan the second code. The message says only that a session needs you. Then open the phone page again; it stays connected while it's switched on.
 
 - Off until you switch it on, and off again when you quit the office, or after 12 hours. The code works for one phone, once, for 5 minutes.
 - Your phone has to be in the same network as the computer. If the computer is in several, choose the right one under the code. Its browser warns once about the certificate, because the office makes it itself.
-- **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
+- **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals or files, read conversations or change settings. It sees the names of your projects, never their folders' paths.
 - If your phone can't reach the computer, its firewall may block port 4318.
 
 ## Lock the office

@@ -5,6 +5,9 @@
 <meta name="theme-color" content="#eceeed" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#101416" media="(prefers-color-scheme:dark)">
 <title>Agent office</title>
+<link rel="manifest" href="app.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Office">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Ctitle%3EAgent%20office%3C%2Ftitle%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23262c30%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230e1113%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22e%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.3%22%2F%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.1%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.1%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22m%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22512%22%20height%3D%22512%22%3E%3Cpath%20d%3D%22M0%200h512v512H0z%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22339%22%20cy%3D%22256%22%20r%3D%22104%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M154%2024h204c91%200%20130%2039%20130%20130v204c0%2091-39%20130-130%20130H154c-91%200-130-39-130-130V154C24%2063%2063%2024%20154%2024z%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M154%2026h204c90%200%20128%2038%20128%20128v204c0%2090-38%20128-128%20128H154c-90%200-128-38-128-128V154C26%2064%2064%2026%20154%2026z%22%20fill%3D%22none%22%20stroke%3D%22url%28%23e%29%22%20stroke-width%3D%224%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke-width%3D%2246%22%20transform%3D%22translate%2812.800%2012.800%29%20scale%28.95%29%22%3E%3Cg%20stroke%3D%22%23f4f6f6%22%20mask%3D%22url%28%23m%29%22%3E%3Ccircle%20cx%3D%22173%22%20cy%3D%22256%22%20r%3D%2270%22%2F%3E%3Cpath%20d%3D%22M243%20163v186%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22339%22%20cy%3D%22256%22%20r%3D%2270%22%20stroke%3D%22%23f5a03a%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E%0A">
 <style>
 @font-face{font-family:"Instrument Sans";src:url(font.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -26,13 +29,12 @@ p{margin:0 0 10px}small,.soft{color:var(--soft);font-size:14px}
 .card time{flex:none;margin-left:auto;color:var(--soft);font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
 .card>small{display:block;overflow-wrap:anywhere}
 /* the sessions: rows of one box, with a dot that says how each is doing */
-#list .card+.card::before{content:"";position:absolute;left:42px;right:0;top:0;height:1px;background:var(--line)}
-#list .card:first-child{border-radius:22px 22px 0 0}#list .card:last-child{border-radius:0 0 22px 22px}#list .card:only-child{border-radius:22px}
-#list .card::after{content:"";position:absolute;left:18px;top:22px;width:10px;height:10px;border-radius:50%;background:#8d979b}
-#list .work::after{background:#22a06b}#list .think::after{background:#3f7fe0}#list .need::after{background:var(--amber)}#list .failed::after{background:#d8483b}
-#list :is(.work,.think)::after{animation:busy 1.6s infinite}
+.rows .card+.card::before{content:"";position:absolute;left:42px;right:0;top:0;height:1px;background:var(--line)}
+.rows .card:first-child{border-radius:22px 22px 0 0}.rows .card:last-child{border-radius:0 0 22px 22px}.rows .card:only-child{border-radius:22px}
+.rows .card::after{content:"";position:absolute;left:18px;top:22px;width:10px;height:10px;border-radius:50%;background:#8d979b}
+.rows .work::after{background:#22a06b}.rows .think::after{background:#3f7fe0}.rows .need::after{background:var(--amber)}.rows .failed::after{background:#d8483b}
+.rows :is(.work,.think)::after{animation:busy 1.6s infinite}
 @keyframes busy{50%{opacity:.4}}
-#list:empty+*{display:none}
 /* a question */
 #asks .card{margin:0 0 14px;padding:18px 18px 0;border-radius:26px;box-shadow:0 0 0 1.5px var(--amber),0 16px 36px -20px rgb(245 160 58/.6)}
 #asks .card>b{color:var(--need)}
@@ -41,9 +43,27 @@ p{margin:0 0 10px}small,.soft{color:var(--soft);font-size:14px}
 pre{max-height:42vh;margin:4px 0 12px;padding:13px 14px;overflow:auto;border-radius:16px;background:var(--well);font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 textarea,input[type=text]{width:100%;margin:6px 0 10px;padding:13px 15px;border:0;border-radius:16px;background:var(--well);color:inherit;font:inherit}
 ::placeholder{color:var(--soft);opacity:1}
+/* the day in numbers, and a new task */
+#sums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.n{padding:14px;border-radius:20px;background:var(--card)}.n strong{display:block;font-size:19px;line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.n small{display:block;margin-top:3px;font-size:13px;line-height:1.25}
+#limits{margin-top:8px;padding:0 16px;border-radius:20px;background:var(--card)}#limits:empty{display:none}
+.lim{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:13px 0}.lim+.lim{border-top:1px solid var(--line)}
+.lim span{font-weight:600;font-size:15px}.lim small{display:block;font-weight:400;font-size:13px}.lim b{font-variant-numeric:tabular-nums}
+.lim i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(var(--ink) 0 0) no-repeat 0/var(--used) 100% var(--well)}
+.lim.high i{background-image:linear-gradient(var(--amber) 0 0)}.lim.high b{color:var(--need)}
+#addb{display:block;width:100%;margin-top:26px;background:var(--card)}
+#add{margin-top:10px;padding:16px;border-radius:24px;background:var(--card)}
+#add .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#add .two label{display:block;min-height:0;margin:0 0 12px;padding:0;background:none;font-size:14px;color:var(--soft)}
+select{width:100%;min-height:50px;margin-top:4px;padding:0 12px;border:0;border-radius:16px;background:var(--well);color:var(--ink);font:inherit}
+#add button{width:100%}#adds{display:block;margin-top:10px}#adds:empty{display:none}
+.did:empty,.wrong:empty{display:none!important}.wrong{color:var(--need)}
+.stop{min-height:44px;margin-top:10px;padding:0 18px;border-radius:22px;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips button{min-width:0;min-height:44px;margin:0;padding:0 15px;border-radius:22px;font-size:14.5px;font-weight:500}
+.mine{display:flex}.mine button:first-child{border-radius:22px 0 0 22px;padding-right:6px}.mine button+button{border-radius:0 22px 22px 0;padding:0 14px 0 8px}
+.diff{padding:10px 0}.diff span{display:block;padding:0 14px;min-height:1.5em}.diff .out{background:light-dark(#fde4e1,#46211f);color:light-dark(#7d1d13,#ffc9c2)}.diff .in{background:light-dark(#dcf3e3,#1a3d29);color:light-dark(#0d5429,#b7f0c9)}
 fieldset{margin:6px 0 12px;padding:0;border:0}legend{margin-bottom:10px;padding:0;font-size:19px;font-weight:600;line-height:1.3}
 label{display:flex;gap:12px;align-items:flex-start;min-height:52px;margin:0 0 8px;padding:13px 15px;border-radius:16px;background:var(--well);transition:background .15s,box-shadow .15s}
-label:has(:checked){background:var(--warm);box-shadow:inset 0 0 0 1.5px var(--amber)}
+label:has(input:checked){background:var(--warm);box-shadow:inset 0 0 0 1.5px var(--amber)}
 label input{flex:none;width:20px;height:20px;margin:2px 0;accent-color:light-dark(#121619,#f5a03a)}label small{display:block}
 /* what you answer with stays where your thumb is, however long the question is */
 #asks .row{position:sticky;bottom:0;display:flex;gap:10px;margin:0 -18px;padding:12px 18px max(16px,env(safe-area-inset-bottom));border-radius:0 0 26px 26px;background:linear-gradient(transparent,var(--card) 14px)}
@@ -59,7 +79,7 @@ summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;bo
 summary::-webkit-details-marker{display:none}
 details textarea{display:block;margin-top:10px}details button{min-width:110px;margin-right:12px}
 #how{display:none;margin:0;padding:6px 20px;border-radius:24px;background:var(--card);list-style:none;counter-reset:n}
-.new #how{display:block}.new :is(#live,h2){display:none}
+.new #how{display:block}.new :is(#live,h2,main){display:none}
 #how li{display:flex;gap:14px;padding:16px 0;counter-increment:n}#how li+li{border-top:1px solid var(--line)}
 #how li::before{content:counter(n);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--on);font-size:14px;font-weight:600}
 #done{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:9px;padding:14px 22px;border-radius:28px;background:var(--ink);color:var(--on);font-weight:600;white-space:nowrap;opacity:0;transform:translateY(24px);transition:.28s cubic-bezier(.2,1.2,.4,1);pointer-events:none}
@@ -75,8 +95,15 @@ Agent office<span id="live">Connecting</span></header>
 <h1 id="said" role="status">One moment.</h1>
 <ol id="how"><li><span>On your computer, open <b>Settings</b>, <b>Set up</b>.</span></li><li><span>Switch on <b>Answer from my phone</b>.</span></li><li><span>Scan the code with this phone’s camera.</span></li></ol>
 <main><div id="asks"></div>
-<h2 id="listh" hidden>Sessions</h2>
-<div id="list"></div></main>
+<section id="gneed" hidden><h2>Needs you at your computer</h2><div class="rows"></div></section>
+<section id="gdone" hidden><h2>Finished, waiting for you</h2><div class="rows"></div></section>
+<section id="gwork" hidden><h2>Working</h2><div class="rows"></div></section>
+<section id="gquiet" hidden><h2>Quiet</h2><div class="rows"></div></section>
+<button id="addb" type="button" aria-expanded="false" aria-controls="add">New task for later</button>
+<form id="add" hidden><textarea id="addx" rows="3" maxlength="20000" aria-label="What should be done?" placeholder="What should be done?"></textarea>
+<div class="two"><label>Project<select id="addp"></select></label><label>With<select id="addt"></select></label></div>
+<button id="addgo" class="main" type="submit">Put it on the board</button><small id="adds" role="status"></small></form>
+<section id="today" hidden><h2>Today</h2><div id="sums"></div><div id="limits"></div></section></main>
 <div id="done" role="status"></div>
 <script type="module" src="phone.js"></script>
 </html>

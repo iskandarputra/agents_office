@@ -201,7 +201,10 @@ export class Setup {
     }
     $('sphone').checked = !!s.phone;
     $('sphoneo').hidden = !s.phone;
-    if (s.phone) $('sphoneu').textContent = s.phone.url;
+    if (s.phone && $('sphoneu').textContent !== s.phone.url) {
+      $('sphoneu').textContent = s.phone.url;
+      $('sphoneq').replaceChildren(...(s.phone.url.length <= 106 ? [picture(s.phone.url)] : [])); // more doesn't fit into the code
+    }
     if (document.activeElement !== $('srepos')) $('srepos').value = s.github.repos.join(', ');
     $('sgitn').textContent = s.github.gh === 'missing' ? "This needs GitHub's own program, gh. Get it from cli.github.com, sign in with it once, then open this again." : s.github.gh === 'signin' ? 'gh is installed but not signed in. In a terminal, run: gh auth login' : '';
     $('spcl').replaceChildren(...s.computers.map((n) => el('li', '', el('b', '', n), el('small', '', 'May report here'), button('Remove', () => this.send('computer-remove', { name: n }, `${n} can't report here any more.`)))));

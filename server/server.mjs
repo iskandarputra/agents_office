@@ -1,19 +1,21 @@
 // A small web server for this computer only: it takes in events, keeps the current picture, and sends it to open office pages.
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { clean } from './events.mjs';
 import { State } from './state.mjs';
 import { Usage } from './usage.mjs';
-import { Work } from './work.mjs';
+import { Work, dayOf } from './work.mjs';
 import { Machine } from './machine.mjs';
 import { Control, LIMIT, NOT_NOW } from './control.mjs';
 import { talk, TOOL } from './talk.mjs';
 import * as changes from './changes.mjs';
 import { Tasks } from './tasks.mjs';
-import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
+import { TOOLS } from './connect.mjs';
+import { Terminals, missing, find, home, folders as subfolders } from './terminal.mjs';
 import { TermConf } from './termconf.mjs';
 import { Lock } from './lock.mjs';
 import { Costs } from './costs.mjs';
@@ -23,6 +25,7 @@ import { Updates } from './update.mjs';
 import { Radio } from './radio.mjs';
 import { Phone } from './phone.mjs';
 import { Remote } from './remote.mjs';
+import { Turns } from './turns.mjs';
 import { Tray, line } from './tray.mjs';
 import { plugin, plugins, frame } from './plugins.mjs';
 import { frames, readEvents } from './replay.mjs';
@@ -93,6 +96,7 @@ export function createOffice({
 } = {}) {
   const codexDirs = typeof codex === 'function' ? codex : () => codex,
     agyOn = typeof agy === 'function' ? agy : () => agy;
+  const turns = new Turns();
   const usage = new Usage({ file: usageFile, litellm: litellm?.url });
   const machine = new Machine();
   const work = new Work({ file: workFile, rules });
@@ -259,7 +263,7 @@ export function createOffice({
       count_(e);
       if (state.feed(e)) push();
       work.feed(e, state);
-      if (!from) terminals.heard(e);
+      if (!from) (terminals.heard(e), turns.feed(e));
       if (/^(tool\.(end|error)|turn\.|agent\.leave)/.test(e.type) && !state.agents.get(e.agent)?.need) control.over(e.agent);
       if (e.type === 'agent.leave' && !e.parent && !state.agents.has(e.agent)) control.end(e.agent);
       if (e.type === 'agent.arrive' && e.term) terminals.ready(state.agents.get(e.agent), TOOL[e.source], () => free(e.agent));
@@ -397,12 +401,56 @@ export function createOffice({
     if (what === 'night') return tasks.night(j.off ? null : j);
     return null;
   };
+  /** Projects that a phone may name in a task: those that are open or on the board. It gets their names, and an id that means nothing elsewhere. */
+  const salt = crypto.randomBytes(16);
+  const places = () => {
+    const dirs = [...terminals.list().map((t) => home(t.dir)), ...[...state.agents.values()].filter((a) => !a.parent && !a.computer).map(folderOf), ...[...tasks.all.values()].map((t) => t.dir)].filter((d) => d && !which(d) && d !== os.homedir()),
+      all = [...new Set(dirs)];
+    return all.slice(0, 40).map((dir) => {
+      const name = path.basename(dir);
+      return { dir, id: crypto.createHmac('sha256', salt).update(dir).digest('hex').slice(0, 16), name: all.some((d) => d !== dir && path.basename(d) === name) ? `${path.basename(path.dirname(dir))}/${name}` : name };
+    });
+  };
+  const day = { at: 0, view: null };
   const remote = new Remote({
     control,
     agents: () => state.snapshot(),
     say: async (session, text) => {
       const x = await withSession('say', { session, text });
       return typeof x === 'string' ? x : x.error;
+    },
+    stop: async (session) => {
+      const x = await withSession('stop', { session });
+      return typeof x === 'string' ? x : x.error;
+    },
+    can(id) {
+      const a = state.agents.get(id);
+      return !!a && !a.need && ['work', 'think'].includes(state.view(a).state) && !!terminals.of(a, TOOL[a.source]);
+    },
+    did: (id) => turns.of(id),
+    today: () => {
+      if (Date.now() - day.at < 15e3) return day.view; // the phone asks every 3 seconds
+      const d = work.report().days.find((x) => x.day === dayOf(Date.now())),
+        l = [...tasks.all.values()],
+        midnight = new Date().setHours(0, 0, 0, 0);
+      day.at = Date.now();
+      return (day.view = {
+        work: d?.work || 0,
+        tasks: { todo: l.filter((t) => t.state === 'todo').length, run: l.filter((t) => t.state === 'run').length, done: l.filter((t) => t.state === 'done' && t.ended >= midnight).length },
+        limits: usage
+          .report()
+          .limits.map((x) => ({ name: TOOLS[TOOL[x.source]]?.name || x.source, account: x.account && x.account !== 'default' ? x.account : '', windows: x.windows.filter((w) => !w.over).map((w) => ({ name: w.name || '', used: Math.round(w.used), resets: w.resets || 0 })) }))
+          .filter((x) => x.windows.length),
+      });
+    },
+    form: () => ({ tools: terminal() ? terminals.tools().filter((t) => t.connected).map(({ id, name }) => ({ id, name })) : [], places: places().map(({ id, name }) => ({ id, name })) }),
+    // it only gets onto the board. What starts by itself was there when you switched that on, so this never does
+    task: async ({ text, tool, place }) => {
+      const at = places().find((x) => x.id === place);
+      if (!at) return 'Choose a project first.';
+      const r = await board('add', { text, tool, dir: at.dir });
+      day.at = 0;
+      return r.error;
     },
     ...remoteSet,
   });

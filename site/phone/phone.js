@@ -1,7 +1,10 @@
 // The page on your phone (server/remote.mjs): who needs you, the whole question, and your answer. It asks every 3 seconds while it shows.
 import { request } from './js/control.js';
+import { lines } from './js/lines.js';
 const $ = (i) => document.getElementById(i),
-  KEY = 'agent-office.phone';
+  KEY = 'agent-office.phone',
+  OWN = 'agent-office.phone.says',
+  SAYS = ['Continue', 'Run the tests', 'Explain what you did', 'Commit this'];
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -14,7 +17,8 @@ const button = (text, fn, main) => {
   b.onclick = fn;
   return b;
 };
-let key = sessionStorage.getItem(KEY) || '',
+// kept while the phone page is on, so that you can close the tab and come back. The office makes a new key each time you switch it on
+let key = localStorage.getItem(KEY) || '',
   rows = new Map(),
   shown = new Map(),
   over = false;
@@ -37,6 +41,7 @@ function paint(r) {
   document.body.className = over ? 'new' : r ? 'on' : 'away';
   $('live').textContent = r ? 'Connected' : 'Not connected';
   if (!r) return;
+  day(r.today, r.time);
   const ago = (t) => {
     const s = Math.max(0, r.time - t) / 1000;
     return !t || s < 45 ? '' : s < 3570 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.round(s / 3600)} h`;
@@ -48,11 +53,36 @@ function paint(r) {
         const e = (m.get(id)?.box || m.get(id))?.querySelector('time');
         if (e) e.textContent = ago(t);
       }
-    $('listh').hidden = !rows.size;
+    for (const g of GROUPS) $(g).hidden = !$(g).lastElementChild.childElementCount;
   });
   document.title = r.asks.length ? `(${r.asks.length}) Agent office` : 'Agent office';
   if (r.asks.length > asked) navigator.vibrate?.(60);
   asked = r.asks.length;
+}
+const GROUPS = ['gneed', 'gwork', 'gdone', 'gquiet'],
+  group = (x) => ({ need: 'gneed', work: 'gwork', think: 'gwork', idle: 'gdone', failed: 'gdone' })[x.state] || 'gquiet';
+const long = (ms) => (ms < 60e3 ? 'under a minute' : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${Math.floor(ms / 3600e3)} h ${Math.round((ms % 3600e3) / 60e3)} min`);
+/** The day in numbers. It's only made again when one has changed. */
+let days = '';
+function day(d, now) {
+  const mark = JSON.stringify(d);
+  if (mark === days) return;
+  days = mark;
+  $('today').hidden = !d;
+  if (!d) return;
+  const t = d.tasks,
+    n = (x, words) => el('div', 'n', el('strong', '', x), el('small', '', words));
+  $('sums').replaceChildren(...[n(d.work < 60e3 ? '0 min' : long(d.work), 'agents worked today'), n(String(t.done), 'tasks done today'), n(String(t.todo + t.run), t.run ? `on the board, ${t.run} running` : 'on the board')]);
+  $('limits').replaceChildren(
+    ...d.limits.flatMap((l) =>
+      l.windows.map((w) => {
+        const bar = el('i'),
+          far = w.resets * 1000 - now;
+        bar.style.setProperty('--used', `${Math.min(100, w.used)}%`);
+        return el('div', `lim${w.used >= 90 ? ' high' : ''}`, el('span', '', `${l.name}${l.account ? `, ${l.account}` : ''}`, el('small', '', `${w.name}${far > 0 ? `, new in ${far < 48 * 3600e3 ? long(far) : `${Math.round(far / 864e5)} days`}` : ''}`)), el('b', '', `${w.used}%`), bar);
+      }),
+    ),
+  );
 }
 /** Says that your answer has arrived. */
 function done(text) {
@@ -99,7 +129,9 @@ function question(a) {
     yes = button('Send answer', go(() => ({ allow: true, answers: Object.fromEntries(get.map(([k, f]) => [k, f()])) })), true);
     row.append(yes, button('Don’t answer', go(() => ({ allow: false, note: 'The user does not want to answer this.' }))));
   } else {
-    const { title, parts } = request(a.tool, a.input),
+    const { old_string: was, new_string: now, ...others } = a.input || {},
+      edit = a.tool === 'Edit' && typeof was === 'string' && typeof now === 'string',
+      { title, parts } = request(a.tool, edit ? others : a.input),
       plan = a.tool === 'ExitPlanMode',
       why = el('input');
     box.append(el('p', '', title));
@@ -110,6 +142,13 @@ function question(a) {
       p.setAttribute('role', 'region');
       p.setAttribute('aria-label', k || title);
       box.append(p);
+    }
+    if (edit) {
+      const p = el('pre', 'diff', ...lines(was, now).map(([s, t]) => el('span', s === '-' ? 'out' : s === '+' ? 'in' : '', `${s} ${t}\n`)));
+      p.tabIndex = 0;
+      p.setAttribute('role', 'region');
+      p.setAttribute('aria-label', 'What changes');
+      box.append(el('small', '', 'Lines with - go away, lines with + are new'), p);
     }
     why.type = 'text';
     why.placeholder = plan ? 'What should change?' : 'Why not, or what to do instead';
@@ -144,13 +183,38 @@ function session(a) {
         look();
       }
     }, true),
-    more = el('details', '', el('summary', '', 'Write to it'), t, send, said),
-    box = el('section', 'card', el('b', '', el('span', '', a.name), el('time')), text, more);
+    chips = el('div', 'chips'),
+    more = el('details', '', el('summary', '', 'Write to it'), chips, t, send, said),
+    did = el('small', 'did'),
+    stop = button('Stop', async () => {
+      if (!stop.sure) {
+        stop.textContent = 'Stop it now?';
+        stop.sure = setTimeout(() => ((stop.sure = 0), (stop.textContent = 'Stop')), 4000);
+        return;
+      }
+      clearTimeout(stop.sure);
+      stop.sure = 0;
+      stop.disabled = true;
+      stop.textContent = 'Stop';
+      const r = await ask('stop', { session: a.id });
+      stop.disabled = false;
+      if (r.error) wrong.textContent = r.error;
+      else (done('Stopped'), look());
+    }),
+    wrong = el('small', 'wrong'),
+    box = el('section', 'card', el('b', '', el('span', '', a.name), el('time')), text, did, stop, wrong, more);
+  stop.className = 'stop';
+  more.ontoggle = () => more.open && says(chips, t, () => edits++);
   t.oninput = () => edits++;
   t.rows = 3;
   t.maxLength = 20000;
   t.setAttribute('aria-label', `Write to ${a.name}`);
   return { box, set(x) {
+    did.textContent = x.did ? `${x.did.steps} ${x.did.steps === 1 ? 'step' : 'steps'}${x.did.files ? `, ${x.did.files} ${x.did.files === 1 ? 'file' : 'files'} changed` : ''}, ${long(x.did.ms)}` : '';
+    stop.hidden = !x.stop;
+    if (!x.stop) wrong.textContent = '';
+    const g = $(group(x)).lastElementChild;
+    if (box.parentNode !== g && !box.contains(document.activeElement)) g.append(box); // never from under your fingers
     text.textContent = STATE[x.state] ? `${STATE[x.state]}${['work'].includes(x.state) && x.text ? `: ${x.text}` : ''}` : x.text;
     box.className = `card ${STATE[x.state] ? x.state : ''}`;
     more.hidden = !x.write && !t.value;
@@ -158,6 +222,63 @@ function session(a) {
     send.disabled = sending || !writable;
   } };
 }
+/** Sentences that you often write. A tap puts one into the field, and you send it. Your own stay on this phone. */
+const own = () => {
+  try {
+    const l = JSON.parse(localStorage.getItem(OWN));
+    return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && x).slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+};
+function says(box, t, changed) {
+  const keep = (l) => (localStorage.setItem(OWN, JSON.stringify(l.slice(0, 12))), says(box, t, changed)),
+    mine = own();
+  box.replaceChildren(
+    ...[...SAYS, ...mine].map((s) => {
+      const b = button(s, () => ((t.value = t.value.trim() ? `${t.value.trimEnd()}\n${s}` : s), changed(), t.focus()));
+      if (!mine.includes(s) || SAYS.includes(s)) return b;
+      const x = button('×', () => keep(mine.filter((y) => y !== s)));
+      x.setAttribute('aria-label', `Remove “${s}”`);
+      return el('span', 'mine', b, x);
+    }),
+    button('+ Keep what I wrote', () => {
+      const s = t.value.trim();
+      if (!s || s.length > 200) return done(s ? 'That is too long to keep' : 'Write it first');
+      if (![...SAYS, ...mine].includes(s)) keep([s, ...mine]);
+    }),
+  );
+}
+/** A task for the board. It waits there until you start it on your computer. */
+$('addb').onclick = async () => {
+  const f = $('add');
+  f.hidden = !f.hidden;
+  $('addb').setAttribute('aria-expanded', !f.hidden);
+  if (f.hidden) return;
+  const r = await ask('form'),
+    had = $('addp').value,
+    no = r.error || (!r.tools.length ? 'Connect one of your AI tools on your computer first.' : !r.places.length ? 'No project is open on your computer. Open one there first.' : '');
+  $('adds').textContent = no;
+  $('addgo').disabled = !!no;
+  if (no) return;
+  for (const [id, l] of [['addp', r.places], ['addt', r.tools]]) $(id).replaceChildren(...l.map((x) => new Option(x.name, x.id)));
+  if (r.places.some((x) => x.id === had)) $('addp').value = had;
+};
+$('add').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('addx').value;
+  if (!text.trim() || $('addgo').disabled) return;
+  $('addgo').disabled = true;
+  const r = await ask('task', { text, tool: $('addt').value, place: $('addp').value });
+  $('addgo').disabled = false;
+  $('adds').textContent = r.error || '';
+  if (r.error) return;
+  $('addx').value = '';
+  $('add').hidden = true;
+  $('addb').setAttribute('aria-expanded', false);
+  done('It’s on the board');
+  look();
+};
 /** Cards stay as they are while you write in them. Only what is new or gone changes. */
 function sync(map, box, list, make) {
   for (const [id, v] of map) if (!list.some((x) => x.id === id)) (v.box || v).remove(), map.delete(id);
@@ -165,7 +286,7 @@ function sync(map, box, list, make) {
     if (!map.has(x.id)) {
       const v = make(x);
       map.set(x.id, v);
-      box.append(v.box || v);
+      if (box) box.append(v.box || v);
     }
     map.get(x.id).set?.(x);
   }
@@ -180,15 +301,16 @@ async function look() {
     if (r.error) {
       $('said').textContent = r.error;
       if (over) {
-        sessionStorage.removeItem(KEY);
+        localStorage.removeItem(KEY);
         $('asks').replaceChildren();
-        $('list').replaceChildren();
+        for (const g of GROUPS) $(g).lastElementChild.replaceChildren();
+        $('today').hidden = true;
       }
       return;
     }
     $('said').textContent = r.asks.length ? (r.asks.length === 1 ? 'One question for you.' : `${r.asks.length} questions for you.`) : r.agents.some((a) => a.state === 'need') ? 'One needs you at your computer.' : r.agents.length ? 'Nobody needs you right now.' : 'No session is running.';
     sync(shown, $('asks'), r.asks, question);
-    sync(rows, $('list'), r.agents.filter((a) => !r.asks.some((q) => q.session === a.id)), session);
+    sync(rows, null, r.agents.filter((a) => !r.asks.some((q) => q.session === a.id)), session);
   } finally {
     looking = false;
     if (lookAgain) { lookAgain = false; void look(); }
@@ -198,7 +320,7 @@ const code = location.hash.slice(1);
 if (/^[0-9a-f]{48}$/.test(code)) {
   history.replaceState(null, '', location.pathname);
   const r = await ask('open', { code });
-  if (r.key) sessionStorage.setItem(KEY, (key = r.key));
+  if (r.key) localStorage.setItem(KEY, (key = r.key));
   else {
     key = '';
     $('said').textContent = r.error;
