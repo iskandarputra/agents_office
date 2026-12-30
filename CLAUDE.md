@@ -47,6 +47,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/town.js` has the city outside, `outside.js` the building seen from there, `ground.js` the ground floor and its staff, `street.js` where things are. All of it is made by code: no pictures, no models. The staff are never agents and not in `sim.all`. The city and the terrace exist only with Surroundings on (`LOOK.outside`), and `beyond()` in `main.js` draws them only where they can be seen.
 - `pipeline/` makes `site/room.json`, `chair.json`, `clips.json`, `play.json`, `robot.json`, `tex/` and `people/`. Never edit those by hand. `tools/faces.mjs` takes the small pictures of people, `*_face.webp`. The office is in `model.py`, the electronics lab in `lab.py`, the lobby with the lift in `lobby.py`.
 - `site/icon.svg` is the logo: the letters a and o overlapping, the o in orange. `node tools/icon.mjs` makes `pack/icon*.png` from it, `server/tray-linux.js` draws a plain version for the icon near the clock.
+- `site/contributors.json` and the pictures in `README.md` are written by `tools/contributors.mjs`, after every merge by the workflow `contributors`. Never edit them by hand.
 - `clients/` and `examples/` are for people's own scripts.
 - `update/update.mjs` brings an older folder up to date. `tools/make-update.mjs` packs it.
 

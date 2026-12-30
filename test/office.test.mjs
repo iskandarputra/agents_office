@@ -18,6 +18,7 @@ import { fromQwen } from '../server/sources/qwen.mjs';
 import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
+import { merge, write as writeNames } from '../tools/contributors.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
 import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
@@ -1066,6 +1067,14 @@ test('robots: the fleet screen says its data is simulated, and the service never
   assert.match(js('robot/fleet.js'), /this\.label = 'Simulated'/);
   assert.match(js('fun/ui.js'), /Simulated, not a real robot/);
   for (const f of ['robot/coffee.js', 'robot/tray.js', 'robot/fleet.js', 'robot/gear.js']) assert.doesNotMatch(js(f), /fetch\(|\.d\.|WebSocket/, f);
+});
+test('contributors: new ones are added at the end, nobody is lost, and README and About agree', () => {
+  assert.deepEqual(merge(['b'], [{ login: 'a' }, { login: 'B' }, { login: 'x[bot]', type: 'Bot' }, { login: 'claude' }, null, { login: '"><script>' }, { login: 'a' }]), ['b', 'a']);
+  const root = path.join(here, '..'),
+    names = JSON.parse(fs.readFileSync(path.join(root, 'site/contributors.json'), 'utf8')),
+    readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.equal(readme, writeNames(readme, names));
+  assert.ok(names.includes('iskandarputra'));
 });
 test('the licence and every credit are where they have to be', () => {
   const at = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
