@@ -2834,7 +2834,7 @@ test('the terminal: what a tab shows, which two you see, and only looks it knows
   assert.deepEqual([...nums], [['a', 1], ['b', 2], ['c', 1]]);
   assert.deepEqual([...numbered([tab('b'), tab('c', 'blog'), tab('d')], nums)], [['b', 2], ['c', 1], ['d', 1]], 'a tab keeps its number');
   assert.deepEqual([beside([], '', 'a'), beside(['a'], 'a', 'b'), beside(['a', 'b'], 'b', 'c'), beside(['a', 'b'], 'b', 'a')], [['a'], ['b'], ['a', 'c'], ['a', 'b']]);
-  const usual = { theme: 'office', size: 13, font: '', line: 1, spacing: 0, cursor: 'bar', blink: true, history: 5000, copy: false, colours: {}, height: 0 };
+  const usual = { theme: 'office', size: 13, font: '', line: 1, spacing: 0, cursor: 'bar', blink: true, history: 5000, copy: false, colours: {}, saver: true, height: 0 };
   assert.deepEqual(cleanLook(), usual);
   assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x', font: 'x";}', line: 9, spacing: -1, cursor: 'x', blink: 1, history: 1e9, copy: 'yes', colours: { red: 'url(x)', __proto__: { blue: '#fff' }, other: '#fff' }, command: 'x' }), usual);
   assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { ...usual, theme: 'paper', size: 15, height: 180 });
@@ -2870,6 +2870,12 @@ test('the terminal’s settings file: Ghostty’s names, only looks, and what it
   assert.ok(!fs.readFileSync(file, 'utf8').includes('command'));
   fs.rmSync(file);
   assert.equal(c.changed().look, null);
+  // a file that came and went between two looks, but a page has seen it
+  fs.writeFileSync(file, 'font-size = 18');
+  assert.equal(c.view().look.size, 18);
+  fs.rmSync(file);
+  assert.equal(c.changed().look, null);
+  assert.equal(c.changed(), null);
   fs.mkdirSync(file);
   assert.deepEqual([c.view().look, c.view().bad], [null, true]);
   fs.rmdirSync(file);
@@ -2907,7 +2913,7 @@ test('the terminal’s settings file: only for the page with the key, and a chan
       r.on('error', no);
       setTimeout(() => no(new Error('nothing came')), 9000).unref();
     });
-    assert.equal((await post('settings', { look: { size: 18 } })).code, 200);
+    assert.equal((await post('settings', { look: { size: 18, saver: false } })).code, 200);
     assert.equal((await post('settings', { look: { size: 11 } })).code, 409);
     assert.match(await seen, /"size":18/);
     assert.equal(JSON.parse((await get(p, '/api/terminal', key)).body).conf.look.size, 18);

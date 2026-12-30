@@ -46,6 +46,7 @@ export class TermConf {
   }
   /** For the page. look: what the file decides, null without a file. */
   view() {
+    this.mark = null; // a page knows this now, so the next look has to say what is there then, even if it was the same before
     const text = this.file && read(this.file),
       there = !!this.file && fs.existsSync(this.file);
     return {
@@ -55,7 +56,7 @@ export class TermConf {
       ghostty: this.places.files.some((f) => fs.existsSync(f)),
     };
   }
-  /** What the page should know when the file has changed since the last look, otherwise null. The first look always says it: the file can have changed since the page asked. */
+  /** What the page should know when the file has changed since the last look, otherwise null. */
   changed() {
     let m = '';
     try {
@@ -64,9 +65,9 @@ export class TermConf {
     } catch {
       // no file
     }
-    const was = this.mark;
+    const now = this.mark !== m ? this.view() : null;
     this.mark = m;
-    return was !== m ? this.view() : null;
+    return now;
   }
   /** Reads Ghostty's own settings. It changes nothing there, and nothing here either: the page takes over what it gets. */
   ghostty() {
