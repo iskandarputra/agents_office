@@ -1,6 +1,6 @@
 {
   "name": "agent-office",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "A realistic 3D office that shows what your Claude Code sessions are doing. Runs on your own computer and only reads activity.",
   "license": "MIT",
   "author": "Iskandar Putra (https://github.com/iskandarputra)",
@@ -11,5 +11,5 @@
   "private": true,
   "bin": { "agent-office": "bin/office.mjs" },
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node bin/office.mjs start", "connect": "node bin/office.mjs connect", "disconnect": "node bin/office.mjs disconnect", "status": "node bin/office.mjs status", "test": "node --test" }
+  "scripts": { "start": "node bin/office.mjs start", "connect": "node bin/office.mjs connect", "disconnect": "node bin/office.mjs disconnect", "status": "node bin/office.mjs status", "preview": "node tools/preview.mjs --open", "test": "node --test" }
 }

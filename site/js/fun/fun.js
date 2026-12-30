@@ -11,7 +11,7 @@ import { damp, wrap } from '../people.js';
 import { U as UNI } from '../core.js';
 import { Tennis, END } from './tennis.js';
 import { BeanDrop } from './arcade.js';
-import { Stance, doze } from './moves.js';
+import { Stance, Untouched, doze, limb } from './moves.js';
 import { TABLE, ARCADE } from './things.js';
 import { TUNES } from './sound.js';
 import { solder, stop as leaveBench, SPOT as BENCHSPOT } from '../robot/bench.js';
@@ -37,6 +37,7 @@ export const SAYS = {
   walk: 'Wandering about',
   hello: 'Saying hello',
   treat: 'Coffee from the robot',
+  snack: 'A snack from the robot',
   bench: 'Building a little gadget',
   desk: 'Something of their own at the desk',
   meeting: 'In the meeting room',
@@ -293,6 +294,7 @@ export class Fun {
     if (a.spot) S.busy[a.spot] = false;
     a.spot = null;
     a.there = false;
+    a.snacking = false;
     a.cheer = 0;
     a.glow = null;
     a.pc = null;
@@ -641,6 +643,116 @@ export class Fun {
     a.there = true;
     const end = Math.min(a.until, this.clock + U(35, 70));
     yield* solder(S, a, () => this.clock > end);
+  }
+  /** The tray robot rolled up with snacks: turn/glance toward it, reach out with real IK, take a snack, and say thanks! */
+  snack(a, tray) {
+    if (!a.off || a.going || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'bench', 'treat', 'snack', 'nap'].includes(a.kind)) return;
+    a.trayBot = tray;
+    tray.serving = a;
+    if (a.seat) {
+      // seated on sofa/chair: stay seated, reach out cleanly and grab a snack without standing up!
+      // too far for the arm: a look is enough, and no snack disappears by itself
+      const arm = a.p.B.R_UpperArm.getWorldPosition(new V());
+      if (!a.p.typing && !(a.p.ikT > 0.1) && arm.distanceTo(new V(tray.p.x, 0.535, tray.p.z)) < 0.72) return this.seatedSnack(a, tray);
+      tray.serving = null;
+      a._trayGlance = 2.6;
+      return;
+    }
+    this.send(a, 'snack');
+  }
+  /** Somebody who sits stays there and reaches over. The arm goes back to what the movement wants, see Untouched. */
+  seatedSnack(a, tray) {
+    const p = a.p,
+      says = a.says,
+      before = p.hook,
+      still = new Untouched(p, ['R_UpperArm', 'R_Forearm', 'R_Hand']),
+      bowl = new V(),
+      hand = new V();
+    let t = 0,
+      took = false;
+    a.snacking = true;
+    a.says = SAYS.snack;
+    const mine = (p.hook = (dt) => {
+      before?.(dt);
+      still.begin();
+      t += dt;
+      if (tray.away || !a.off || a.going || !a.snacking || t > 2.4) {
+        if (p.hook === mine) p.hook = before;
+        if (a.says === SAYS.snack) a.says = says;
+        a.snacking = false;
+        if (tray.serving === a) tray.serving = null;
+        return;
+      }
+      p.look.set(tray.p.x, 0.48, tray.p.z);
+      p.lookT = 1;
+      if (!took && t > 1.0) {
+        took = true;
+        tray.takeSnack();
+      }
+      const k = t < 1.0 ? t : t < 1.5 ? 1 : Math.max(0, 1 - (t - 1.5) / 0.9),
+        s = k * k * (3 - 2 * k);
+      p.root.updateMatrixWorld(true);
+      p.B.R_Hand.getWorldPosition(hand).lerp(tray.bowlPos(bowl), s);
+      limb(p.B.R_UpperArm, p.B.R_Forearm, p.B.R_Hand, hand, new V(-Math.cos(p.yaw) * 0.4, -0.8, Math.sin(p.yaw) * 0.4));
+      still.end();
+    });
+  }
+  *do_snack(a) {
+    const S = this.sim,
+      tray = a.trayBot,
+      p = a.p;
+    a.trayBot = null;
+    // whoever had to put something down first may find that the robot has gone on
+    if (!tray || tray.away || tray.serving !== a || Math.hypot(tray.p.x - p.pos.x, tray.p.z - p.pos.z) > 0.75) return;
+    // turn smoothly to face the tray robot
+    const yaw = Math.atan2(tray.p.x - p.pos.x, tray.p.z - p.pos.z);
+    p.play('idle2', { fade: 0.35 });
+    for (let t = 0; t < 0.7; t += yield) {
+      p.setYaw(p.yaw + wrap(yaw - p.yaw) * Math.min(1, 0.18));
+      p.look.set(tray.p.x, 0.5, tray.p.z);
+      p.lookT = 1;
+    }
+    // procedural right-hand reach down onto the snack bowl using Stance IK
+    const st = (a.stance = new Stance(p, { drop: 0.3, wide: 0.24, lean: 0.95 }));
+    const bowl = tray.bowlPos(new V());
+    const fwd = new V(Math.sin(p.yaw), -0.45, Math.cos(p.yaw)).normalize();
+    const up = new V(0, 1, 0);
+    const pole = new V(-Math.cos(p.yaw) * 0.4, -0.8, Math.sin(p.yaw) * 0.4);
+    const startAt = new V(p.pos.x + Math.sin(p.yaw) * 0.35 - Math.cos(p.yaw) * 0.16, 0.96, p.pos.z + Math.cos(p.yaw) * 0.35 + Math.sin(p.yaw) * 0.16);
+    const mouthAt = new V(p.pos.x + Math.sin(p.yaw) * 0.24, 1.38, p.pos.z + Math.cos(p.yaw) * 0.24);
+    const handAt = startAt.clone();
+    st.hands.R = { at: handAt, f: fwd, up, pole };
+    // it turns to the person meanwhile, so the bowl moves
+    for (let t = 0; t < 0.85; t += yield) {
+      const k = Math.min(1, t / 0.85);
+      handAt.lerpVectors(startAt, tray.bowlPos(bowl), k * k * (3 - 2 * k));
+      st.grips.R = k * 0.65;
+      p.look.copy(bowl);
+      p.lookT = 1;
+    }
+    tray.takeSnack();
+    for (let t = 0; t < 0.35; t += yield) {
+      st.grips.R = 0.85;
+      p.look.set(tray.p.x, 0.35, tray.p.z);
+      p.lookT = 1;
+    }
+    for (let t = 0; t < 0.8; t += yield) {
+      const k = Math.min(1, t / 0.8);
+      handAt.lerpVectors(bowl, mouthAt, k * k * (3 - 2 * k));
+      p.look.set(tray.p.x, 0.42, tray.p.z);
+      p.lookT = 1;
+    }
+    st.wT = 0;
+    for (let t = 0; t < 0.45; t += yield) {
+      p.look.set(tray.p.x, 0.42, tray.p.z);
+      p.lookT = 1;
+    }
+    if (tray.serving === a) tray.serving = null; // cut off earlier: the robot notices by itself
+    // friendly little wave / nod of thanks
+    if (R() < 0.65) {
+      p.play('wave', { fade: 0.25, rate: 1.15, loop: true });
+      yield* S.wait(1.3);
+    }
   }
   /** The coffee robot has put a cup down for somebody who stands nearby: they fetch it and drink it there. */
   treat(a, c) {

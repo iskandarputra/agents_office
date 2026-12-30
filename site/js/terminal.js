@@ -5,7 +5,18 @@ import { call, place } from './office.js';
 import { SIZES, cleanLook, coloursOf, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.folders',
+  PINS = 'agent-office.pins',
+  RECIPES = 'agent-office.recipes',
   WHO = 'agent-office.who'; // who got the last task: Ctrl+Enter gives them the next
+const DEFAULT_RECIPES = [
+  { id: 'review', label: 'Review & test', text: 'Review the uncommitted changes, run the tests, and fix any issues.' },
+  { id: 'tests', label: 'Write tests', text: 'Add focused unit tests covering the recent changes and edge cases, then run the test suite.' },
+  { id: 'lint', label: 'Fix lint & types', text: 'Check for lint, formatting, or type errors and fix them cleanly.' },
+  { id: 'explain', label: 'Explain changes', text: 'Summarize the recent changes, key files touched, and any risks or follow-ups.' },
+];
+/** A path as you'd type it into a shell. Nothing in a folder's name may start anything. */
+export const quoted = (p) => (/^[\p{L}\p{N}_@%+=:,./~-]+$/u.test(p) ? p : /^[a-z]:/i.test(p) ? `"${p}"` : `'${p.replace(/'/g, "'\\''")}'`);
+const TAB = 'application/x-office-tab'; // what a dragged tab carries, so that a terminal doesn't take it for words
 const FONT = '"MesloLGSDZ Nerd Font"';
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -40,12 +51,59 @@ export const numbered = (list, nums) => {
 };
 /** The folders used last, the newest first. They stay in this browser. */
 export const recent = (l, add) => [add, ...l.filter((x) => typeof x === 'string' && x !== add)].filter(Boolean).slice(0, 5);
+/** Toggles a pinned favorite folder path (up to 8). */
+export const togglePin = (l, p) => {
+  const clean = (Array.isArray(l) ? l : []).filter((x) => typeof x === 'string' && x);
+  if (!p) return clean.slice(0, 8);
+  return clean.includes(p) ? clean.filter((x) => x !== p) : [p, ...clean].slice(0, 8);
+};
+/** Generates a compact 2-4 word label from a prompt recipe. */
+export const makeRecipeLabel = (text) => {
+  const words = (text || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  let out = '';
+  for (const w of words) {
+    if (out && out.length + 1 + w.length > 22) break;
+    out = out ? `${out} ${w}` : w;
+    if (out.split(' ').length >= 3) break;
+  }
+  return out || 'Custom recipe';
+};
 const saved = () => {
   try {
     const l = JSON.parse(localStorage.getItem(place(KEY)) || '[]');
     return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(0, 5) : [];
   } catch {
     return [];
+  }
+};
+const pinned = () => {
+  try {
+    const l = JSON.parse(localStorage.getItem(place(PINS)) || '[]');
+    return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+};
+const savePins = (l) => {
+  try {
+    localStorage.setItem(place(PINS), JSON.stringify(l.slice(0, 8)));
+  } catch {
+    // private mode
+  }
+};
+const loadRecipes = () => {
+  try {
+    const l = JSON.parse(localStorage.getItem(place(RECIPES)) || '[]');
+    return Array.isArray(l) ? l.filter((x) => x && typeof x.label === 'string' && typeof x.text === 'string').slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+};
+const saveRecipes = (l) => {
+  try {
+    localStorage.setItem(place(RECIPES), JSON.stringify(l.slice(0, 10)));
+  } catch {
+    // private mode
   }
 };
 /** An address as people write it: a file without file:// and %20. */
@@ -69,6 +127,8 @@ export class Terminal {
   constructor(page) {
     this.page = page;
     this.list = [];
+    this.order = []; // user-reordered tab ids
+    this.dragId = '';
     this.at = ''; // the one in front, '' for a new one
     this.views = new Map(); // id: { term, fit, box }
     this.panes = []; // the ones you see, at most two. "at" is the one you type in
@@ -167,7 +227,7 @@ export class Terminal {
     $('termgo').hidden = !!no;
     if (this.now.error) return this.draw();
     this.heard(this.now.conf);
-    this.list = this.now.list;
+    this.list = this.sortList(this.now.list);
     if (!this.stream) this.watch();
     this.start();
     if (id && !this.list.some((t) => t.id === id)) {
@@ -373,8 +433,88 @@ export class Terminal {
     $('termlater').onchange = $('termthen').onchange = () => (alone(), this.ways());
     $('termcopy').onchange = () => (alone(), $('termcopy').checked || ($('termalso').value = ''), this.ways());
     $('termalso').onchange = () => (alone(), $('termalso').value && ($('termcopy').checked = true), this.ways());
+    const pinBtn = $('termpin');
+    if (pinBtn) {
+      pinBtn.onclick = () => {
+        if (!this.cwd) return;
+        const next = togglePin(pinned(), this.cwd);
+        savePins(next);
+        const on = next.includes(this.cwd);
+        pinBtn.setAttribute('aria-pressed', on);
+        pinBtn.title = on ? 'Unpin this folder' : 'Pin this folder';
+        pinBtn.setAttribute('aria-label', pinBtn.title);
+        this.page.say?.(on ? 'Folder pinned.' : 'Folder unpinned.', 2400);
+        this.into(this.cwd, true);
+      };
+    }
+    this.drawRecipes();
     this.ways();
-    if (!this.cwd) this.into(saved()[0] || '~', true);
+    if (!this.cwd) this.into(pinned()[0] || saved()[0] || '~', true);
+  }
+  getPinned() {
+    return pinned();
+  }
+  getRecent() {
+    return saved();
+  }
+  /** Open terminal tabs for the Command Palette. */
+  getTabs() {
+    return this.list.map((t) => {
+      const a = this.who.get(t.id),
+        m = mood(a);
+      return {
+        id: t.id,
+        name: t.name,
+        folder: t.folder || '',
+        was: !!t.was,
+        need: m === 'need',
+        status: t.was ? 'Stopped' : m === 'need' ? 'Needs you' : m === 'busy' ? 'Working' : m === 'done' ? 'Finished' : m === 'bad' ? 'Error' : t.tool ? 'Open' : 'Shell',
+      };
+    });
+  }
+  async taskAt(path) {
+    await this.task();
+    if (path) this.into(path, true);
+  }
+  drawRecipes() {
+    const bar = $('termrec');
+    if (!bar) return;
+    const custom = loadRecipes();
+    const chip = (r, isCustom) => {
+      const wrap = el('span', `rchip${isCustom ? ' own' : ''}`);
+      const b = button('rgo', () => {
+        $('termask').value = r.text;
+        if (typeof r.copy === 'boolean') $('termcopy').checked = r.copy;
+        if (typeof r.later === 'boolean') $('termlater').checked = r.later;
+        this.ways();
+        $('termask').focus();
+      }, r.label);
+      b.title = r.text;
+      wrap.append(b);
+      if (isCustom) {
+        const x = button('rx', (e) => {
+          e.stopPropagation();
+          saveRecipes(loadRecipes().filter((q) => q.id !== r.id));
+          this.drawRecipes();
+        }, '×');
+        x.setAttribute('aria-label', `Remove recipe ${r.label}`);
+        wrap.append(x);
+      }
+      return wrap;
+    };
+    const add = button('radd', () => {
+      const text = $('termask').value.trim();
+      if (!text) return this.page.say?.('Write a prompt first, then save it as a recipe.', 2800);
+      const list = loadRecipes();
+      const label = makeRecipeLabel(text);
+      const item = { id: `r${Date.now().toString(36)}`, label, text, copy: $('termcopy').checked, later: $('termlater').checked };
+      saveRecipes([item, ...list.filter((q) => q.text !== text)]);
+      this.drawRecipes();
+      this.page.say?.(`Saved recipe: ${label}`, 2400);
+    }, '+ Save');
+    add.id = 'termrecs';
+    add.title = 'Save the current prompt as a reusable recipe';
+    bar.replaceChildren(...custom.map((r) => chip(r, true)), ...DEFAULT_RECIPES.map((r) => chip(r, false)), add);
   }
   /** Shows which ways to start are chosen, and says in words what will happen. */
   ways() {
@@ -432,9 +572,22 @@ export class Terminal {
     $('termc').replaceChildren(...crumbs);
     $('termin').textContent = r.at === '~' ? 'your home folder' : parts.filter(Boolean).at(-1) || 'Computer';
     $('termin').title = r.at;
+    const pins = pinned();
+    const isPin = pins.includes(r.at);
+    const pinBtn = $('termpin');
+    if (pinBtn) {
+      pinBtn.setAttribute('aria-pressed', isPin);
+      pinBtn.title = isPin ? 'Unpin this folder' : 'Pin this folder';
+      pinBtn.setAttribute('aria-label', pinBtn.title);
+    }
     $('termc').scrollLeft = 1e4; // a long path shows its end
     this.rows(r.list, 'No folders in here.');
-    if (last?.length) $('termd').prepend(el('h3', '', 'Used last'), ...last.map((x) => this.row({ name: x.split(/[\\/]/).pop(), path: x }, true)), el('h3', '', r.at === '~' ? 'Your folders' : 'In this folder'));
+    const showPins = pins.filter((x) => x !== r.at);
+    const showLast = (last || []).filter((x) => !pins.includes(x) && x !== r.at);
+    const pre = [];
+    if (showPins.length) pre.push(el('h3', '', 'Pinned'), ...showPins.map((x) => this.row({ name: x === '~' ? 'Home' : x.split(/[\\/]/).filter(Boolean).pop() || x, path: x }, true)));
+    if (showLast.length) pre.push(el('h3', '', 'Used last'), ...showLast.map((x) => this.row({ name: x === '~' ? 'Home' : x.split(/[\\/]/).filter(Boolean).pop() || x, path: x }, true)));
+    if (pre.length) $('termd').prepend(...pre, el('h3', '', r.at === '~' ? 'Your folders' : 'In this folder'));
     this.fresh();
   }
   /** What is new in the list comes in one after the other. */
@@ -446,10 +599,21 @@ export class Terminal {
     d.classList.add('fresh');
   }
   row(x, where) {
-    const b = button('', () => this.into(x.path), el('span', '', x.name), el('small', '', where ? x.path.replace(/[\\/][^\\/]*$/, '') || '/' : x.project ? 'Project' : ''));
+    const isPin = pinned().includes(x.path);
+    const b = button('fgo', () => this.into(x.path), el('span', '', x.name), el('small', '', where ? x.path.replace(/[\\/][^\\/]*$/, '') || '/' : x.project ? 'Project' : ''));
     b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500h6l2 2h9v10h-17z"/></svg>');
     b.title = x.path;
-    return b;
+    const star = button(`fpin${isPin ? ' on' : ''}`, (e) => {
+      e.stopPropagation();
+      const next = togglePin(pinned(), x.path);
+      savePins(next);
+      this.into(this.cwd || '~', true);
+    });
+    star.setAttribute('aria-pressed', isPin);
+    star.setAttribute('aria-label', isPin ? `Unpin ${x.name}` : `Pin ${x.name}`);
+    star.title = isPin ? 'Unpin folder' : 'Pin folder';
+    star.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.8 2.5 5.1 5.6.8-4.1 4 1 5.6L12 16.6 7 19.3l1-5.6-4.1-4 5.6-.8z"/></svg>';
+    return el('div', 'frow', b, star);
   }
   rows(list, none, where) {
     $('termd').replaceChildren(...(list.length ? list.map((x) => this.row(x, where)) : [el('p', 'soft', none)]));
@@ -505,7 +669,7 @@ export class Terminal {
   async take(m) {
     if (m.conf) return this.heard(m.conf);
     if (m.list) {
-      this.list = m.list;
+      this.list = this.sortList(m.list);
       this.count(m.list.filter((t) => t.was).length);
       for (const [id, v] of this.views)
         if (!m.list.some((t) => t.id === id)) {
@@ -768,12 +932,23 @@ export class Terminal {
       if (!has(e)) return;
       e.preventDefault();
       const all = [...e.dataTransfer.items].filter((x) => x.kind === 'file').map((x) => ({ folder: x.webkitGetAsEntry?.()?.isDirectory, file: x.getAsFile() })),
+        uris = (e.dataTransfer.getData('text/uri-list') || '')
+          .split(/\r?\n/)
+          .filter((l) => l && !l.startsWith('#'))
+          .filter((l) => /^file:/i.test(l))
+          .map((l) => readable(l.trim()))
+          .filter((p) => p && !/^file:/i.test(p)),
         words = e.dataTransfer.getData('text/plain');
       this.go(id);
       if (!all.length) return words && term.paste(words);
+      if (all.some((x) => x.folder) && uris.length) {
+        term.paste(`${uris.map(quoted).join(' ')} `);
+        term.focus();
+        return;
+      }
       for (const { folder, file } of all) {
         if (folder || !file) {
-          this.page.say('A folder can’t be dropped here. Type where it is instead.');
+          this.page.say('The browser doesn’t say where this folder is. Copy its path and paste it here.');
           continue;
         }
         if (file.size > 5e6) this.page.say(`Copying ${file.name}…`);
@@ -981,6 +1156,7 @@ export class Terminal {
     };
     $('termfp').onclick = () => this.seek(-1);
     $('termfx').onclick = () => this.finding(false);
+    grip.onmousedown = (e) => e.preventDefault(); // otherwise the browser starts to drag the tab that's under the edge
     grip.onpointerdown = (e) => {
       const from = box.offsetHeight,
         y = e.clientY;
@@ -1198,28 +1374,127 @@ export class Terminal {
     if (this.open) s === this.moods ? this.foot() : this.draw();
     this.moods = s;
   }
+  /** Keeps the user's custom tab order across live list updates. */
+  sortList(list) {
+    const by = new Map(list.map((x) => [x.id, x])),
+      next = this.order.filter((id) => by.has(id));
+    for (const x of list) if (!next.includes(x.id)) next.push(x.id);
+    this.order = next;
+    return next.map((id) => by.get(id));
+  }
+  /** Moves tab fromId before or after toId. */
+  moveTab(fromId, toId, after) {
+    if (!fromId || !toId || fromId === toId) return;
+    const ids = this.list.map((x) => x.id),
+      fi = ids.indexOf(fromId);
+    if (fi < 0) return;
+    ids.splice(fi, 1);
+    const ti = ids.indexOf(toId);
+    if (ti < 0) return;
+    ids.splice(after ? ti + 1 : ti, 0, fromId);
+    this.order = ids;
+    this.list = this.sortList(this.list);
+    this.draw();
+  }
+  /** Live animated status icon for each terminal tab. */
+  tabIcon(x, a, m) {
+    const ic = el('span', 'tic');
+    ic.setAttribute('aria-hidden', 'true');
+    if (m === 'need') {
+      ic.classList.add('is-need');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><path d="M5 10.5V7a3 3 0 0 1 6 0v3.5l1 1H4zM6.8 13h2.4"/></svg>';
+    } else if (a?.state === 'think') {
+      ic.classList.add('is-think');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><circle class="ring" cx="8" cy="8" r="5.5"/><path class="arc" d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/></svg>';
+    } else if (m === 'busy') {
+      ic.classList.add('is-work');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><rect class="b1" x="3" y="4" width="2.4" height="8" rx="1.2"/><rect class="b2" x="6.8" y="3" width="2.4" height="10" rx="1.2"/><rect class="b3" x="10.6" y="5" width="2.4" height="6" rx="1.2"/></svg>';
+    } else if (m === 'done') {
+      ic.classList.add('is-done');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><path d="m4 8.3 2.7 2.7 5.3-5.8"/></svg>';
+    } else if (m === 'bad' || x.over?.code) {
+      ic.classList.add('is-bad');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><path d="M8 4.2v4.3"/><circle cx="8" cy="11.3" r=".9" fill="currentColor" stroke="none"/></svg>';
+    } else if (x.was || x.over) {
+      ic.classList.add('is-was');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 5v6M10 5v6"/></svg>';
+    } else {
+      ic.classList.add('is-live');
+      ic.innerHTML = '<svg viewBox="0 0 16 16"><path d="m4 5.5 2.8 2.5L4 10.5"/><path class="cur" d="M8.5 10.5h3.5"/></svg>';
+    }
+    return ic;
+  }
   draw() {
+    if (this.dragId && $('termtabs').querySelector('.dragging')) return void (this.late = true); // a new row would end the drag
+    this.late = false;
     const t = this.list.find((x) => x.id === this.at);
     this.tint();
     numbered(this.list, this.nums);
+    const clearDrop = () => {
+      for (const el of $('termtabs').children) el.classList.remove('dragging', 'drop-before', 'drop-after');
+    };
     $('termtabs').replaceChildren(
-      ...this.list.map((x) => {
+      ...this.list.map((x, idx) => {
         const n = this.nums.get(x.id),
           folder = n > 1 ? `${x.folder} ${n}` : x.folder;
         const a = x.over ? null : this.who.get(x.id),
           m = mood(a),
-          b = button(m, () => this.go(x.id), el('b', '', x.name), ` ${folder}`),
+          b = button(m, () => this.go(x.id), this.tabIcon(x, a, m), el('b', '', x.name), ` ${folder}`),
           off = button('tx', () => this.shut(x));
         b.setAttribute('aria-pressed', x.id === this.at);
         const w = this.views.get(x.id);
-        b.title = w?.title ? `${w.title}\n${x.dir}` : x.dir;
+        b.title = `${w?.title ? `${w.title}\n${x.dir}` : x.dir}${this.list.length > 1 ? '\nDrag to reorder tabs (or Alt+Left / Alt+Right)' : ''}`;
         if (w?.rang) b.append(el('small', '', 'rang'));
         if (m) b.append(el('span', 'sr', `, ${DOES[a.state].toLowerCase()}`));
         if (x.over) b.append(el('small', '', x.over.code ? 'ended with an error' : 'ended'));
         if (x.was) b.append(el('small', '', 'stopped'));
         off.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8"/></svg>';
         off.setAttribute('aria-label', x.was ? `Remove ${x.name} ${folder}` : x.over ? `Close ${x.name} ${folder}` : `End ${x.name} ${folder}`);
-        const s = el('span', `ttab${x.id === this.at ? ' at' : this.panes.length > 1 && this.panes.includes(x.id) ? ' also' : ''}${x.over ? ' over' : x.was ? ' over was' : ''}`, b, off);
+        const s = el('span', `ttab${x.id === this.at ? ' at' : this.panes.length > 1 && this.panes.includes(x.id) ? ' also' : ''}${m === 'need' ? ' t-need' : ''}${x.over ? ' over' : x.was ? ' over was' : ''}`, b, off);
+        s.dataset.id = x.id;
+        if (this.list.length > 1) {
+          s.draggable = true;
+          s.addEventListener('dragstart', (e) => {
+            if (e.target.closest?.('.tx')) return e.preventDefault();
+            this.dragId = x.id;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData(TAB, x.id);
+            s.classList.add('dragging');
+          });
+          s.addEventListener('dragend', () => {
+            this.dragId = '';
+            clearDrop();
+            if (this.late) this.draw();
+          });
+          s.addEventListener('dragover', (e) => {
+            if (!this.dragId || this.dragId === x.id) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const r = s.getBoundingClientRect(),
+              after = e.clientX > r.left + r.width / 2;
+            s.classList.toggle('drop-before', !after);
+            s.classList.toggle('drop-after', after);
+          });
+          s.addEventListener('dragleave', () => s.classList.remove('drop-before', 'drop-after'));
+          s.addEventListener('drop', (e) => {
+            if (!this.dragId || this.dragId === x.id) return;
+            e.preventDefault();
+            const r = s.getBoundingClientRect(),
+              after = e.clientX > r.left + r.width / 2,
+              from = this.dragId;
+            this.dragId = '';
+            clearDrop();
+            this.moveTab(from, x.id, after);
+          });
+          b.addEventListener('keydown', (e) => {
+            if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+            const target = this.list[idx + (e.key === 'ArrowLeft' ? -1 : 1)];
+            if (!target) return;
+            e.preventDefault();
+            this.moveTab(x.id, target.id, e.key === 'ArrowRight');
+            $('termtabs').querySelector(`[data-id="${x.id}"] button`)?.focus();
+          });
+        }
         return s;
       }),
     );

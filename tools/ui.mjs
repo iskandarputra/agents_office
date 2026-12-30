@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { TOOLS } from '../server/connect.mjs';
-import { open, step, OUT } from './browser.mjs';
+import { open, step, start, OUT } from './browser.mjs';
+import { makePreview, servePreview } from './preview.mjs';
 import { crowd, gone, spend } from './crowd.mjs';
 const test = { q: 1, manual: 1, dpr: 1, samples: 0, cube: 64 },
   text = (p, s) => p.textContent(s),
@@ -1385,8 +1386,11 @@ await part('offduty', { test, day: 'off' }, async (p) => {
         },
         a = F.off().find((x) => !x.seat && !x.trip && x.kind !== 'tennis');
       F.setParty(false);
-      F.send(a, 'desk');
-      run(30);
+      // the coffee robot may call them away in between
+      for (let i = 0; i < 5 && !(a.pc && a.seat); i++) {
+        F.send(a, 'desk');
+        run(30);
+      }
       const sat = !!a.pc && a.seat?.kind === 'desk' && /game|chess|video|Drawing|trip/.test(a.says),
         s = a.seat,
         d = { id: 'x1', parent: null, name: 'web', state: 'work', kind: 'edit', text: 'Editing', log: [], tools: 0, errors: 0, since: Date.now(), order: 1 };
@@ -2836,5 +2840,195 @@ await part('calm', { test, day: 'off', calm: true, width: 390, height: 780 }, as
     await shot(p, 'phone-offduty');
   });
 });
+await part('powerups', { test }, async (p) => {
+  await check('powerups: search finds what you type, runs it, and leaves Ctrl+K to a terminal', async () => {
+    await p.keyboard.press('Control+k');
+    assert.match(await text(p, '#cmdl .cmditem'), /website/); // it needs you
+    await p.keyboard.type('rain');
+    assert.doesNotMatch(await text(p, '#cmdl'), /firmware|billing/);
+    await p.fill('#cmdi', 'keyboard short');
+    await p.keyboard.press('Enter');
+    assert.deepEqual([await shown(p, '#cmdp'), await shown(p, '#keysd')], [false, true]);
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => {
+      const t = document.createElement('div');
+      t.className = 'xterm';
+      t.tabIndex = 0;
+      t.id = 'faketerm';
+      document.body.append(t);
+      t.focus();
+    });
+    await p.keyboard.press('Control+k');
+    assert.equal(await shown(p, '#cmdp'), false);
+    await p.evaluate(() => document.getElementById('faketerm').remove());
+  });
+  await check('powerups: a quick reply never sends or loses what you were writing', async () => {
+    const said = await p.evaluate(async () => {
+      const c = office.control,
+        t = document.getElementById('sayt'),
+        go = document.getElementById('saygo'),
+        sent = [],
+        was = c.send;
+      c.send = async (w, b) => (sent.push(b.text), true);
+      c.who = 'x';
+      const tap = async (v) => {
+        go.disabled = false;
+        t.value = v;
+        document.querySelector('#saychips .sgo').click();
+        await new Promise((ok) => setTimeout(ok, 20));
+        return t.value;
+      };
+      const out = [await tap(''), await tap('Wait, first look at the log.')];
+      c.send = was;
+      t.value = '';
+      c.who = null;
+      return { out, sent };
+    });
+    assert.deepEqual(said, { out: ['', 'Wait, first look at the log. Continue'], sent: ['Continue'] });
+  });
+  await check('powerups: what you save in the demo stays in the demo', async () => {
+    await p.click('#taskb');
+    await p.waitForSelector('#termask', { state: 'visible' });
+    await p.fill('#termask', 'Look over the docs');
+    await p.click('#termrecs');
+    assert.match(await text(p, '#termrec'), /Look over the/);
+    assert.deepEqual(await p.evaluate(() => ['agent-office.recipes', 'agent-office.recipes.demo'].map((k) => !!localStorage.getItem(k))), [false, true]);
+    await p.click('#termb');
+  });
+  await check('powerups: a tab dragged over a terminal is not text', async () => {
+    const types = await p.evaluate(() => {
+      const t = office.terminal,
+        was = t.list;
+      t.list = [1, 2].map((n) => ({ id: `t${n}`, name: 'Shell', folder: 'x', dir: '~/x' }));
+      t.draw();
+      const d = new DataTransfer();
+      document.querySelector('#termtabs .ttab').dispatchEvent(new DragEvent('dragstart', { dataTransfer: d, bubbles: true }));
+      const r = [...d.types];
+      document.querySelector('#termtabs .ttab').dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+      t.moveTab('t1', 't2', true);
+      const order = t.list.map((x) => x.id);
+      t.list = was;
+      t.draw();
+      return { r, order };
+    });
+    assert.deepEqual(types, { r: ['application/x-office-tab'], order: ['t2', 't1'] });
+  });
+  await check('powerups: the feed and the timer', async () => {
+    await p.click('#feedb');
+    assert.match(await text(p, '#feeds'), /Waiting now/);
+    await p.click('#feedx');
+    await p.evaluate(() => office.focus.open());
+    await p.click('#fgo');
+    assert.equal(await text(p, '#fgo'), 'Pause');
+    assert.ok(await shown(p, '#machf'));
+    await p.click('#freset');
+    await p.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('#machd *')].every((e) => e.getBoundingClientRect().right <= innerWidth)), 'all of it fits on a phone');
+    await shot(p, 'timer-phone');
+    await p.setViewportSize({ width: 1280, height: 720 });
+  });
+});
+await part('powerups', { day: 'off', test }, async (p) => {
+  await check('powerups: a snack is taken by a hand that reaches the bowl, from a robot that is there', async () => {
+    const l = await p.evaluate(async () => {
+      const S = office.sim,
+        T = S.tray,
+        V = S.agents[0].p.pos.constructor,
+        out = [],
+        take = T.takeSnack.bind(T);
+      let look = null;
+      T.takeSnack = () => {
+        const a = T.serving;
+        look = () => {
+          a.p.root.updateMatrixWorld(true);
+          out.push({ who: a.name, sits: !!a.seat, off: !!a.off, hand: a.p.B.R_Hand.getWorldPosition(new V()).distanceTo(T.bowlPos(new V())) });
+        };
+        take();
+      };
+      const until = performance.now() + 40e3;
+      for (let i = 0; i < 24000 && out.length < 6 && performance.now() < until; i++) {
+        const f = look;
+        look = null;
+        S.update(1 / 30, office.camera.position);
+        f?.();
+        if (i % 200 === 0) await new Promise((ok) => setTimeout(ok));
+      }
+      T.restock();
+      for (let i = 0; i < 6000 && T.snacks < 9; i++) S.update(1 / 30, office.camera.position);
+      return { out, full: T.snacks };
+    });
+    assert.ok(l.out.length >= 3, `only ${l.out.length} snacks`);
+    for (const x of l.out) assert.ok(x.off && x.hand < 0.36, `${x.who}: ${x.hand.toFixed(2)} m from the bowl`);
+    assert.equal(l.full, 9);
+  });
+});
+// the preview: only files, in a subfolder of a website, and nothing that answers
+if (!only || only === 'preview') {
+  const dir = path.join(OUT, 'preview'),
+    asked = [];
+  let bytes = 0;
+  makePreview(dir);
+  const web = await servePreview(dir, { under: '/agents_office/', seen: (what, size) => (asked.push(what), (bytes += size)) }),
+    at = new URL(web.url).origin,
+    b = await start(false),
+    visit = async (o) => {
+      const p = await (await b.newContext(o)).newPage(),
+        wrong = [];
+      p.on('pageerror', (e) => wrong.push(e.message));
+      p.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
+      p.on('request', (q) => /^https?:/.test(q.url()) && !q.url().startsWith(at) && wrong.push(`went to ${q.url()}`));
+      await p.goto(web.url);
+      return { p, wrong };
+    },
+    ready = (p) => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 });
+  try {
+    const { p, wrong } = await visit({ viewport: { width: 1280, height: 720 } });
+    await check('preview: opens the working day by itself, says so, and leads to the download', async () => {
+      await ready(p);
+      await p.waitForSelector('#hello[open]');
+      assert.match(await p.innerText('#hello'), /preview with invented people/);
+      await shot(p, 'preview-hello');
+      await p.click('#hellox');
+      assert.match(await text(p, '#mode'), /^Demo, \d+ invented agents/);
+      assert.match(await p.getAttribute('#getit', 'href'), /releases\/latest$/);
+      assert.ok(await shown(p, '#getit'));
+      await shot(p, 'preview');
+    });
+    await check('preview: what can’t work there isn’t shown, the rest does', async () => {
+      await p.click('#funb');
+      assert.deepEqual([await shown(p, '#tune'), await shown(p, '#radp')], [true, false]);
+      await p.keyboard.press('Escape');
+      await p.click('#taskb');
+      await p.waitForSelector('#termask', { state: 'visible' });
+      assert.equal(await p.locator('.mic:visible').count(), 0);
+      await p.click('#termb');
+    });
+    await check('preview: needs no more than it says, asks for no office, and goes nowhere else', async () => {
+      assert.ok(bytes < 60e6, `${Math.round(bytes / 1e6)} MB`);
+      console.log(`  ${Math.round(bytes / 1e6)} MB for the first visit`);
+      assert.deepEqual(asked.filter((x) => /\/api\/|^POST/.test(x)), []);
+      assert.deepEqual(wrong, []);
+    });
+    await p.context().close();
+    bytes = 0;
+    const m = await visit({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await check('preview: a phone says how much there is, and waits', async () => {
+      await m.p.waitForSelector('#loadgo', { state: 'visible' });
+      assert.match(await text(m.p, '#loadsize'), /50 MB/);
+      await m.p.waitForTimeout(1200);
+      assert.ok(bytes < 8e6, `${bytes} before the click`);
+      await shot(m.p, 'preview-phone-asks');
+      await m.p.click('#loadgo');
+      await ready(m.p);
+      await m.p.click('#hellox');
+      await m.p.waitForTimeout(1500);
+      await shot(m.p, 'preview-phone');
+      assert.deepEqual(m.wrong, []);
+    });
+  } finally {
+    await b.close();
+    web.close();
+  }
+}
 console.log(`${ok.length} checks passed`);
 process.exit();

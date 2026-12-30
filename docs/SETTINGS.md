@@ -79,6 +79,18 @@ The office still listens on its own computer only. An SSH tunnel brings the news
 
 Its sessions show as "shop-api on laptop". Its key lets it say what its sessions do, and nothing else: no limits or token counts, and you can't answer them from the page. While the tunnel is open, whoever uses that computer can also look at this office.
 
+## The preview
+
+```bash
+npm run preview                    # makes it and opens it in your browser. Ctrl+C ends it
+node tools/preview.mjs             # only makes tools/out/preview, about 100 MB of plain files
+node tools/preview.mjs some/folder # an empty folder, or an earlier preview
+```
+
+The demo as a website, for people who want to look before they install. Put the folder on any file server, in a subfolder too. Opening `index.html` from the disk doesn't work: browsers don't allow it for such a page. It always opens the demo's working day (`?demo=off` for the evening), never asks for an office program, and loads nothing from elsewhere. A visit loads about 50 MB. The page says so, and on a phone or a slow connection it waits for a click first. The radio and speaking aren't in it, because they need more than files.
+
+`.github/workflows/preview.yml` puts it on GitHub Pages when a new version comes to `main`. It does nothing until you switch Pages on: the repository's **Settings**, **Pages**, **Source: GitHub Actions**.
+
 ## Environment
 
 | Name | For |
@@ -106,10 +118,15 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 | The character of a session's project, or a kind of helper | Click them, then Change character | yes |
 | How you look when you walk around, and through whose eyes | Walk | yes |
 | Coffee service on or off | Off duty, or click the coffee robot | yes |
-| Which record plays, volume | Off duty | yes |
+| Which record plays, volume, background sounds | Off duty | yes |
+| Light or dark panels | Settings: Office | yes |
+| Quality, weather, style, match local time | Settings: Picture | yes. It starts with Light quality and your local time |
+| Pinned folders and saved prompts | New task | yes |
+| Your own quick replies | A session's panel | yes |
+| The focus timer, and how many today | Top right | the timer until you close the window, the number for the day |
 | Your best Bean Drop score | Off duty | yes |
 | Sound on or off | the speaker button | no, it starts off |
-| Time of day | the slider | no |
+| Time of day | the slider | no. With **Match local time**, which starts on, it follows your clock |
 
 The page keeps these in the browser. **Settings**, **Office**, **Save my choices** puts them in a file for another browser. The office's own window has a browser profile of its own (`window` in the office's folder), so it keeps its own choices. A computer that asks for less motion gets no moving camera and no moving party lights.
 

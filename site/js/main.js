@@ -1,4 +1,4 @@
-import { call, pretendWith } from './office.js';
+import { call, pretendWith, PREVIEW } from './office.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -37,6 +37,9 @@ import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
 import { startClock } from './clock.js';
 import { startSide } from './side.js';
+import { Palette } from './palette.js';
+import { ActivityFeed, formatDuration } from './activity.js';
+import { FocusSprint } from './focus.js';
 import { startUpdates } from './update.js';
 import { startPulls } from './pulls.js';
 import { Brief } from './brief.js';
@@ -128,6 +131,7 @@ composer.addPass(ao);
     hide(room.country.group);
     hide(sim.blob);
     hide(ring);
+    hide(needRing);
     caps.forEach(hide);
     room.thin.forEach(hide);
     air.all.forEach(hide);
@@ -170,12 +174,12 @@ const grade = new ShaderPass(
 grade.renderToScreen = true;
 composer.addPass(grade);
 
-// ---------------------------------------------------------------- quality: starts high, steps down only if frames are slow
-const Q = { level: T.q ?? 3, auto: T.q === undefined, res: 1, mirror: true, fx: true };
+// ---------------------------------------------------------------- quality: defaults to Light, steps down in Automatic only if frames are slow
+const Q = { level: T.q ?? 1, auto: false, res: 1, mirror: true, fx: true };
 let staff = null; // the people on the ground floor (ground.js)
-/** What the person chose under Picture. Everything is on until somebody turns it off. */
+/** What the person chose under Picture. */
 const LOOK = {
-  quality: 'auto',
+  quality: 'light',
   shafts: true,
   mirrors: true,
   motion: true,
@@ -186,7 +190,7 @@ const LOOK = {
   ambience: true,
   weather: 'clear',
   theme: 'hq',
-  realtime: false,
+  realtime: true,
   director: false,
   outside: true, // the city, the street and the terrace. Off, they aren't made at all, which saves memory and graphics
   brand: '',
@@ -386,7 +390,7 @@ const bound = () => {
 };
 addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== 'Escape') return;
-  if (/BUTTON|SUMMARY/.test(e.target.tagName) && e.key !== 'Escape' && !(you.on && /^([a-z]|Arrow.*|Shift)$/i.test(e.key))) return;
+  if (/BUTTON|SUMMARY/.test(e.target.tagName) && e.key !== 'Escape' && e.key !== '?' && !(you.on && /^([a-z]|Arrow.*|Shift)$/i.test(e.key))) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
@@ -396,6 +400,15 @@ addEventListener('keydown', (e) => {
     LOOK.tags = !LOOK.tags;
     picked();
     ui.say(LOOK.tags ? 'Floating names on' : 'Floating names hidden');
+  }
+  if (!e.repeat && e.key === '?' && !e.target.closest?.('#term')) {
+    e.preventDefault();
+    $('keysd')?.showModal();
+  }
+  if (!e.repeat && e.key.toLowerCase() === 'n' && !you.on && !e.target.closest?.('#term')) {
+    const a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent))])].filter(Boolean);
+    if (a.length) select(a[(a.indexOf(sel) + 1) % a.length]);
+    else ui.say('Nobody is waiting on you.', 2200);
   }
   if (e.key === 'Escape') {
     if (performance.now() - (you.freed || -1e3) < 300) return; // this Esc gave the mouse back
@@ -608,6 +621,7 @@ function reflect(force = false) {
   hide(sim.blob);
   for (const g of room.panes) hide(g);
   hide(ring);
+  hide(needRing);
   air.all.forEach(hide);
   gear?.micro?.forEach(hide);
   renderer.setRenderTarget(mir);
@@ -639,6 +653,13 @@ const ring = new THREE.Mesh(
 ring.renderOrder = 2;
 ring.visible = false;
 scene.add(ring);
+const needRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.42, 0.48, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72, depthWrite: false }),
+);
+needRing.renderOrder = 2;
+needRing.visible = false;
+scene.add(needRing);
 const clockTod = () => {
   const d = new Date(),
     h = d.getHours() + d.getMinutes() / 60;
@@ -648,9 +669,17 @@ const clockTod = () => {
   if (h <= 16.5) return 1;
   return (20.5 - h) / 4;
 };
+function applyAppearance() {
+  const a = typeof yours !== 'undefined' ? yours.set.appearance : 'system',
+    r = document.documentElement;
+  if (a === 'light' || a === 'dark') r.dataset.theme = a;
+  else if (a === 'room') r.dataset.theme = tod < 0.45 || LOOK.theme === 'noc' ? 'dark' : 'light';
+  else delete r.dataset.theme;
+}
 function light(v) {
   // v: 1 = mid-morning, 0 = after dark
   tod = v;
+  applyAppearance();
   const w = LOOK.weather || 'clear',
     th = LOOK.theme || 'hq',
     cloud = w === 'rain' ? 0.95 : w === 'overcast' ? 0.65 : 0,
@@ -762,6 +791,7 @@ function captureEnv() {
   room.view.material.uniforms.disc.value = 0; // the sun itself would sparkle in every reflection
   for (const g of room.panes) g.visible = false;
   ring.visible = false;
+  needRing.visible = false;
   const c = ceilHidden;
   showCeil(true);
   const mo = U.uMirOn.value;
@@ -938,7 +968,7 @@ function team() {
       const li = el('li'),
         b = el('button');
       b.type = 'button';
-      b.append(el('i'), el('b'), el('span'));
+      b.append(el('i'), el('b'), el('span'), el('time', 'age'));
       b.children[0].setAttribute('aria-hidden', true);
       if (key.startsWith('team ')) {
         b.className = 'team';
@@ -991,6 +1021,14 @@ function team() {
       b.children[0].textContent = r.d.name[0]?.toUpperCase() || '';
     }
     if (b.children[2].textContent !== text) b.children[2].textContent = text;
+    const ageEl = b.children[3];
+    if (ageEl) {
+      const ms = r.d.since ? Math.max(0, Date.now() - offset - r.d.since) : 0;
+      const showAge = ms >= 5000 && (need || r.d.state === 'work' || r.d.state === 'think');
+      const txt = showAge ? formatDuration(ms) : '';
+      if (ageEl.textContent !== txt) ageEl.textContent = txt;
+      ageEl.classList.toggle('hot', need || (showAge && ms >= 120000));
+    }
     b.classList.toggle('sub', !!r.sub);
     b.classList.toggle('need', need);
     b.children[0].style.setProperty('--c', STATE[need ? 'need' : r.d.state === 'think' ? 'think' : ['idle', 'failed'].includes(r.d.state) ? (r.d.state === 'idle' ? 'rest' : 'failed') : 'work'][1]);
@@ -1032,6 +1070,15 @@ function people(L, order) {
             ? a.doing[0].toUpperCase() + a.doing.slice(1)
             : s[0];
       b.classList.toggle('need', asks(a));
+    }
+    const ageEl = b.children[3];
+    if (ageEl) {
+      const d = a.d;
+      const ms = !a.off && d?.since ? Math.max(0, Date.now() - offset - d.since) : 0;
+      const active = !a.off && (asks(a) || a.state === 'work' || a.state === 'think');
+      const txt = active && ms >= 5000 ? formatDuration(ms) : '';
+      if (ageEl.textContent !== txt) ageEl.textContent = txt;
+      ageEl.classList.toggle('hot', asks(a) || (active && ms >= 120000));
     }
   });
 }
@@ -1111,10 +1158,11 @@ async function prepare() {
 }
 let updates = null;
 async function start() {
-  const now = !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
+  if (PREVIEW) await intro.ask();
+  const now = !PREVIEW && !T.demo && !/[?&]demo\b/.test(location.search) && (await hasFeed());
   live = !!now;
   intro.known(now); // only numbers, so also while presenting
-  day = live ? 'live' : /[?&]demo=work\b/.test(location.search) ? 'work' : 'off';
+  day = live ? 'live' : /[?&]demo=work\b/.test(location.search) || (PREVIEW && !/[?&]demo=off\b/.test(location.search)) ? 'work' : 'off';
   document.body.classList.toggle('live', live);
   if (!live) {
     demo = new DemoOffice(day);
@@ -1185,7 +1233,7 @@ async function start() {
       b = el('button');
     b.type = 'button';
     b.dataset.i = a.i;
-    b.append(el('i'), el('b', '', a.name), el('span', '', a.role));
+    b.append(el('i'), el('b', '', a.name), el('span', '', a.role), el('time', 'age'));
     b.children[0].style.backgroundImage = `url(${face(a.av)})`;
     b.onclick = () => select(a);
     li.append(b);
@@ -1206,7 +1254,7 @@ async function start() {
   ray.layers.set(3);
   open();
   size();
-  const initTod = LOOK.realtime ? clockTod() : 1;
+  const initTod = LOOK.realtime && !window.__test ? clockTod() : 1;
   $('tod').value = Math.round(initTod * 100);
   light(initTod);
   sim.update(1 / 60, camera.position);
@@ -1250,6 +1298,7 @@ async function start() {
           replay.real(m.agents);
           if (!replay.on) {
             offset = Date.now() - d.now;
+            activity.take(m.agents, d.now);
             take(m);
           }
           control.take(d.control);
@@ -1285,7 +1334,11 @@ async function start() {
     brief,
     setup,
     terminal,
-    lock,
+    activity,
+    palette,
+    get focus() {
+      return focus;
+    },
     replay,
     get updates() {
       return updates;
@@ -1328,6 +1381,11 @@ async function start() {
   intro.done();
   document.body.classList.add('ready');
   const machine = startMachine({ on: () => yours.set.machine });
+  focus = new FocusSprint({
+    say: (t, ms) => ui.say(t, ms),
+    chime: () => sound.ambienceOn && sound.fx('done', null, 0.75),
+    fit: () => machine.fit(),
+  });
   startClock({ on: () => yours.set.clock && innerWidth > 820, changed: machine.fit }); // a phone shows its own
   updates = startUpdates({ live: () => true, key: () => control.key, opening: () => control.opening, say: (t) => ui.say(t) });
   setTimeout(hello, window.__test ? 0 : 1900); // the room first
@@ -1390,6 +1448,7 @@ function open() {
   sim.gear = gear;
   sim.sound = sound;
   sim.tray = new Tray(sim, things, sound);
+  sim.tray.onOffer = (who, tray) => sim.fun?.snack(who, tray);
   sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
   sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
   gear.source = new Simulated(sim);
@@ -1406,6 +1465,7 @@ function openDay(kind) {
   day = kind;
   select(null);
   ui.setFollow(false);
+  activity.reset();
   marks();
   demo.day(kind);
   if (kind === 'work') view('desks');
@@ -1490,6 +1550,7 @@ const ago = (ms) => {
         ? `${Math.floor(s / 60)} min`
         : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
   };
+let factsWere = '';
 function livePanel(a) {
   // what a real agent's card says; every word comes from the feed
   const d = a.d,
@@ -1539,7 +1600,43 @@ function livePanel(a) {
     ['Helpers', kinds(kids)],
   ].filter((x) => x[1]);
   $('facts').hidden = false;
-  $('facts').replaceChildren(...f.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
+  const told = JSON.stringify([f, yours.set.present]);
+  // only when something is new: a button that is made again under the mouse loses its click
+  if (told !== factsWere || !$('facts').childElementCount) $('facts').replaceChildren(
+    ...f.flatMap(([k, v]) => {
+      const dd = el('dd');
+      if (k === 'Folder' && !yours.set.present) {
+        const b = el('button', 'copyf', String(v));
+        b.type = 'button';
+        b.title = 'Click to copy folder name';
+        b.onclick = () => navigator.clipboard?.writeText(String(v)).then(() => ui.say('Copied folder name.', 2000), () => {});
+        dd.append(b);
+      } else dd.textContent = String(v);
+      return [el('dt', '', k), dd];
+    }),
+  );
+  factsWere = told;
+  // the last 12 minutes, one bar each, from the times in the feed
+  const sp = $('pspark');
+  if (sp) {
+    const logs = d.log || [];
+    sp.hidden = !logs.length;
+    if (logs.length) {
+      const bins = new Array(12).fill(0);
+      for (const l of logs) {
+        const minsAgo = Math.floor((now - l.ts) / 60000);
+        if (minsAgo >= 0 && minsAgo < 12) bins[11 - minsAgo]++;
+      }
+      const peak = Math.max(1, ...bins);
+      sp.replaceChildren(
+        ...bins.map((n) => {
+          const i = el('i', n ? 'on' : '');
+          i.style.height = `${Math.max(14, Math.round((n / peak) * 100))}%`;
+          return i;
+        }),
+      );
+    }
+  }
   $('plogh').textContent = 'Recent activity';
   $('plog').replaceChildren(
     ...d.log.slice(0, 8).map((l) => {
@@ -1704,7 +1801,7 @@ function frame(ms, first, dry) {
       }
     }
   }
-  if (LOOK.realtime && fc % 120 === 0) {
+  if (LOOK.realtime && !window.__test && fc % 120 === 0) {
     const ct = clockTod();
     if (Math.abs(ct - tod) > 0.01) {
       $('tod').value = Math.round(ct * 100);
@@ -1725,6 +1822,14 @@ function frame(ms, first, dry) {
   if (sel) {
     ring.position.set(sel.p.pos.x, sel.p.pos.y + 0.022, sel.p.pos.z);
     ring.material.color.set(asks(sel) ? 0xf09020 : 0x35c7a5);
+  }
+  const wave = sim.agents.find((a) => asks(a) && a !== sel);
+  needRing.visible = !!wave;
+  if (wave) {
+    needRing.position.set(wave.p.pos.x, wave.p.pos.y + 0.024, wave.p.pos.z);
+    const pulse = calm ? 1 : 0.96 + 0.14 * (0.5 + 0.5 * Math.sin(performance.now() * 0.0055));
+    needRing.scale.set(pulse, 1, pulse);
+    needRing.material.opacity = calm ? 0.72 : 0.42 + 0.42 * (0.5 + 0.5 * Math.sin(performance.now() * 0.0055));
   }
   const sunOn = room.sun.intensity > 0.05,
     shEvery = Q.level > 2 ? 2 : Q.level > 1 ? 3 : 4;
@@ -1792,6 +1897,14 @@ const ui = new FunUI(
       follow = sim.coffee.as;
       goal.d = Math.min(goal.d, 3.6);
       goal.po = 1.3;
+      cam.k = 2.6;
+      mark('');
+    },
+    followTray: () => {
+      select(null);
+      follow = sim.tray.as;
+      goal.d = Math.min(goal.d, 2.8);
+      goal.po = 1.25;
       cam.k = 2.6;
       mark('');
     },
@@ -1914,8 +2027,8 @@ function picture(fresh) {
     envDirty = 1;
   }
   if (room && sim) {
-    const v = LOOK.realtime ? clockTod() : tod;
-    if (LOOK.realtime) $('tod').value = Math.round(v * 100);
+    const v = LOOK.realtime && !window.__test ? clockTod() : tod;
+    if (LOOK.realtime && !window.__test) $('tod').value = Math.round(v * 100);
     light(v);
     room.door?.setBrand?.(brand);
     scr.brand = brand;
@@ -2005,8 +2118,67 @@ $('termwho').onclick = () => {
 $('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
 const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
 $('taskb').onclick = () => terminal.task();
-const board = new Board({ key: () => control.key, see: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), terminal: (id) => terminal.show(id), task: () => terminal.task(), changes: (t) => session.changes(t) });
+const board = new Board({
+  key: () => control.key,
+  see: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
+  terminal: (id) => terminal.show(id),
+  task: () => terminal.task(),
+  changes: (t) => session.changes(t),
+  reuse: async (t) => {
+    await terminal.taskAt(t.dir || '');
+    if ($('termask')) {
+      $('termask').value = t.text || '';
+      $('termask').focus();
+    }
+  },
+});
 const plugins = new Plugins({ key: () => control.key, opening: () => control.opening, present: () => yours.set.present });
+let focus = null;
+const activity = new ActivityFeed({
+  select: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)),
+  present: () => yours.set.present,
+  sprints: () => focus?.sprintsToday || 0,
+  say: (t, ms) => ui.say(t, ms),
+  onDone: (d, elapsedMs) => {
+    focus?.turnDone();
+    if (replay?.on || elapsedMs < 20000) return;
+    const a = sim?.ids?.get(d.id);
+    if (sound.ambienceOn) sound.fx('done', a?.p?.pos || null, 0.65);
+    if (!calm && a && things) things.burst(a.p.pos.x, 1.85, a.p.pos.z, 0.35);
+  },
+});
+const palette = new Palette({
+  agents: () => sim?.agents || [],
+  select: (a) => select(a),
+  present: () => yours.set.present,
+  hasKey: () => !!control.key,
+  tabs: () => terminal.getTabs(),
+  openTab: (id) => terminal.show(id),
+  newTask: () => terminal.task(),
+  newTaskAt: (p) => terminal.taskAt(p),
+  openBoard: () => board.show(),
+  openFeed: () => activity.open(),
+  openFocus: () => focus?.open(),
+  openFun: () => ui.open(true),
+  openKeys: () => $('keysd')?.showModal(),
+  toggleSide: () => {
+    const folded = document.body.classList.contains('folded');
+    $(folded ? 'rosterb' : 'sidex')?.click();
+  },
+  toggleTags: () => {
+    LOOK.tags = !LOOK.tags;
+    picked();
+    ui.say(LOOK.tags ? 'Floating names on' : 'Floating names hidden');
+  },
+  togglePresent: () => {
+    $('ypresent').checked = !yours.set.present;
+    $('ypresent').dispatchEvent(new Event('change'));
+  },
+  view: (id) => view(id),
+  pinnedFolders: () => terminal.getPinned(),
+  recentFolders: () => terminal.getRecent(),
+});
+$('keysx')?.addEventListener('click', () => $('keysd')?.close());
 new Voice({ say: (t, ms) => ui.say(t, ms) }, ['sayt', 'talkt', 'termask']);
 const alerts = new Alerts({
   button: $('alert'),
@@ -2027,11 +2199,14 @@ const yours = new Yours({
     ui.show();
   },
   changed(what) {
+    if (what === 'appearance') applyAppearance();
     if (!sim || !scr) return;
     if (what === 'art') scr.hang(yours.set.art);
     if (what === 'present') {
       setTimeout(() => terminal.save()); // a hidden terminal covers nothing
       if (brief.open) brief.close();
+      activity.close();
+      activity.reset();
       select(null);
       if (newest) {
         const m = shownAs(newest);
@@ -2049,6 +2224,7 @@ const yours = new Yours({
   },
 });
 startWindows({ bell: $('alert') });
+applyAppearance();
 $('pitem').replaceChildren(...Object.entries(ITEMS).map(([k, n]) => new Option(n, k)));
 $('pitem').onchange = (e) => sel && !sel.off && yours.setItem(keyOf(sel), e.target.value);
 const brief = new Brief({

@@ -88,7 +88,7 @@ const LIMBS = ['UpperArm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot'],
  * A movement that keeps a bone still doesn't write that bone again every frame, so a change made here would add up.
  * begin() puts such bones back to what the movement last gave them; end() notes what was written.
  */
-class Untouched {
+export class Untouched {
   constructor(p, names) {
     this.b = names.map((n) => p.B[n]).filter(Boolean);
     this.base = this.b.map(() => new Q());

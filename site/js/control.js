@@ -1,9 +1,26 @@
 // Answering and writing to a session from the page. It only works for sessions connected with --control, and only after you opened
 // the link that the office printed at its start: the key in that link stays in this tab. See server/control.mjs.
-import { call } from './office.js';
+import { call, place } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.key',
+  SAYS = 'agent-office.says',
+  DEFAULT_CHIPS = ['Continue', 'Run the tests', 'Explain what you did', 'Commit this'],
   WAIT = 700; // buttons that let something happen can't be hit by a click meant for something else
+const loadChips = () => {
+  try {
+    const l = JSON.parse(localStorage.getItem(place(SAYS)) || '[]');
+    return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && x.trim()).slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+};
+const saveChips = (l) => {
+  try {
+    localStorage.setItem(place(SAYS), JSON.stringify(l.slice(0, 8)));
+  } catch {
+    // private mode
+  }
+};
 const el = (t, c, x) => {
   const e = document.createElement(t);
   if (c) e.className = c;
@@ -177,6 +194,50 @@ export class Control {
       e.preventDefault();
       f.requestSubmit();
     };
+    this.drawChips();
+  }
+  drawChips() {
+    const box = $('saychips');
+    if (!box) return;
+    const custom = loadChips();
+    const mk = (text, own) => {
+      const w = el('span', `schip${own ? ' own' : ''}`);
+      const b = button(text, () => {
+        const t = $('sayt'),
+          own = t.value.trim();
+        t.value = own && own !== text ? `${own} ${text}` : text;
+        if (this.who) this.drafts.set(this.who, t.value);
+        // what you were writing yourself is never sent by this click
+        if ((!own || own === text) && !$('saygo').disabled) $('say').requestSubmit();
+        else t.focus();
+      });
+      b.className = 'sgo';
+      b.title = 'Sends this. If you have written something, it is added to that';
+      w.append(b);
+      if (own) {
+        const x = button('×', (e) => {
+          e.stopPropagation();
+          saveChips(loadChips().filter((c) => c !== text));
+          this.drawChips();
+        });
+        x.className = 'sx';
+        x.setAttribute('aria-label', `Remove quick reply ${text}`);
+        w.append(x);
+      }
+      return w;
+    };
+    const add = button('+ Save', () => {
+      const v = $('sayt').value.trim();
+      if (!v) return this.say_('Write a short reply first, then save it.');
+      if (v.length > 120) return this.say_('A quick reply can have up to 120 letters.');
+      const next = [v, ...loadChips().filter((c) => c !== v && !DEFAULT_CHIPS.includes(c))];
+      saveChips(next);
+      this.drawChips();
+      this.say_('Quick reply saved.');
+    });
+    add.className = 'sadd';
+    add.title = 'Keep what you wrote as a quick reply';
+    box.replaceChildren(...custom.map((c) => mk(c, true)), ...DEFAULT_CHIPS.map((c) => mk(c, false)), add);
   }
   /** Brings the panel of one session up to date. d: null when nobody is chosen or it isn't a real session. */
   show(d) {
@@ -281,7 +342,18 @@ export class Control {
       box.append(note);
     }
     box.append(row);
+    box.onkeydown = (e) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+      if (yes && !yes.disabled) {
+        e.preventDefault();
+        yes.click();
+      }
+    };
     yes.disabled = true;
-    setTimeout(() => (yes.disabled = false), WAIT);
+    yes.classList.add('wait');
+    setTimeout(() => {
+      yes.disabled = false;
+      yes.classList.remove('wait');
+    }, WAIT);
   }
 }

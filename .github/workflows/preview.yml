@@ -1,0 +1,32 @@
+# Puts the preview on GitHub Pages: the demo of the office, for looking around without installing it. It does nothing until Pages is
+# switched on: Settings, Pages, Source: GitHub Actions. Then it runs when a new version
+# comes to main, or by hand. Not from a tag: Pages takes only what comes from main.
+name: preview
+on:
+  push:
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
+concurrency:
+  group: preview
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  preview:
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.put.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tools/preview.mjs preview
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: preview }
+      - uses: actions/deploy-pages@v4
+        id: put
