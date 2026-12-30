@@ -279,7 +279,7 @@ export class DemoOffice {
     }
   }
   run(t, line) {
-    if (/^\s*exit\b/.test(line)) return this.over(t);
+    if (/^\s*exit\b/.test(line)) return t.tool ? this.over(t) : this.shut(t);
     if (/^\s*clear\b/.test(line)) this.out(t, '\x1b[2J\x1b[3J\x1b[H');
     else {
       const r = shell(line, t.folder);
@@ -475,7 +475,7 @@ export class DemoOffice {
     const url = new URL(to, 'http://demo/'),
       [, , part, what = ''] = url.pathname.split('/'),
       post = init.method === 'POST',
-      b = init.body ? JSON.parse(init.body) : {},
+      b = typeof init.body === 'string' ? JSON.parse(init.body) : {}, // a dropped file is only named
       say = (r) => json(r, r.error && !r.ids ? 400 : 200);
     if (part === 'lock') return say(this.locks(what, b));
     if (this.lock.locked) return json({ error: 'The office is locked.' }, 423);
@@ -495,6 +495,9 @@ export class DemoOffice {
       if (what === 'open') return say(this.open(b));
       if (what === 'write') this.write(t, String(b.text || ''));
       if (what === 'close') this.shut(t);
+      if (what === 'drop') return json({ text: `~/dropped/${url.searchParams.get('name').replace(/[^\p{L}\p{N}._-]+/gu, '-')}` });
+      if (what === 'files') return json({ list: [] });
+      if (what === 'show') return say({ error: 'The demo has no real files to open.' });
       return json({});
     }
     if (part === 'tasks') {

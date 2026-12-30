@@ -7,7 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { PEOPLE, GROUPS, cast, keyOf } from '../site/js/cast.js';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { clean } from '../server/events.mjs';
 import { State } from '../server/state.mjs';
 import { createOffice } from '../server/server.mjs';
@@ -21,10 +21,11 @@ import { Updates, newer, fileFor } from '../server/update.mjs';
 import { pace } from '../site/js/pace.js';
 import { pack } from '../pipeline/pack.mjs';
 import { merge, write as writeNames } from '../tools/contributors.mjs';
-import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
+import { missing, find, surroundings, folders as subfolders, tidyName, typed, Switches, LIMIT as TERM } from '../server/terminal.mjs';
 import { rows as teamRows, sum as teamSum } from '../site/js/team.js';
 import { Kept } from '../server/kept.mjs';
 import { recent, mood, beside, numbered } from '../site/js/terminal.js';
+import { Keys, coded, shortcut, maybeFiles } from '../site/js/termkeys.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
 import * as changes from '../server/changes.mjs';
 import { Tasks, slug } from '../server/tasks.mjs';
@@ -39,7 +40,7 @@ import { Phone, phoneUrl, hours } from '../server/phone.mjs';
 import { GitHub, checks, isRepo } from '../server/github.mjs';
 import { weekly, weeklyText, weeklyCsv } from '../site/js/work.js';
 import * as S from '../server/setup.mjs';
-import { browser, openWeb } from '../server/window.mjs';
+import { browser, openWeb, place } from '../server/window.mjs';
 import { settle } from '../server/runtime.mjs';
 import { Machine, memLinux, memMac, gpuNvidia, gpuMac } from '../server/machine.mjs';
 import { rows } from '../site/js/machine.js';
@@ -3281,4 +3282,147 @@ test('the phone gets every file that its page loads', () => {
   look('js/control.js');
   assert.ok(seen.has('js/office.js'));
   for (const f of seen) assert.ok(known.includes(`'/${f}'`), `${f} isn't in the list in remote.mjs`);
+});
+
+test('a link to a file: shows files and folders, never starts a program', () => {
+  const d = fs.realpathSync(tmp()),
+    at = (n) => new URL(`file://${pathToFileURL(path.join(d, n)).pathname}`).href,
+    on = (n, platform = 'linux') => place(at(n), { platform, host: 'Mine', editor: () => editor }),
+    text = ['run.sh', 'page.html', 'LICENSE'];
+  let editor = '';
+  for (const n of ['a b.png', 'run.sh', 'x.desktop', 'page.html', 'LICENSE']) fs.writeFileSync(path.join(d, n), 'words');
+  fs.writeFileSync(path.join(d, 'program'), Buffer.from([127, 69, 76, 70, 0, 1]));
+  for (const n of ['folder', 'Some.app']) fs.mkdirSync(path.join(d, n));
+  assert.deepEqual(on('a b.png'), { cmd: 'xdg-open', args: [path.join(d, 'a b.png')], folder: false });
+  assert.deepEqual(on('folder').args, [path.join(d, 'folder')]);
+  for (const n of ['run.sh', 'x.desktop', 'page.html', 'LICENSE']) assert.deepEqual([on(n).args, on(n).folder], [[d], true], n);
+  assert.deepEqual(on('run.sh', 'win32'), { cmd: 'notepad.exe', args: [path.join(d, 'run.sh')], folder: false });
+  assert.deepEqual(on('run.sh', 'darwin').args, ['-t', path.join(d, 'run.sh')], 'as text, never run');
+  editor = 'my.desktop';
+  for (const n of text) assert.deepEqual(on(n), { cmd: 'gtk-launch', args: ['my.desktop', path.join(d, n)], folder: false }, n);
+  for (const p of ['linux', 'win32', 'darwin']) for (const n of ['program', 'x.desktop']) assert.equal(on(n, p).folder, true, `${n} on ${p}`);
+  assert.deepEqual(on('Some.app', 'darwin').args, ['-R', path.join(d, 'Some.app')]);
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(path.join(d, 'run.sh'), path.join(d, 'nice.png'));
+    assert.equal(on('nice.png').cmd, 'gtk-launch', 'a name can’t hide what it is');
+    assert.equal(place(at('folder').replace('file://', 'file://mine'), { platform: 'linux', host: 'Mine' }).folder, false);
+  }
+  assert.match(on('gone.png').error, /isn’t there/);
+  assert.match(place('file://server/share/x.png', { host: 'Mine' }).error, /another computer/);
+  for (const u of ['javascript:alert(1)', 'https://example.com', '', null]) assert.ok(place(u).error, String(u));
+});
+test('a file dropped on a terminal: a copy with a harmless name, only with the key, gone with the terminal', async (t) => {
+  assert.equal(tidyName('../../etc/My photo $(rm).PNG'), 'My-photo-rm-.PNG');
+  assert.equal(tidyName('C:\\x\\-rf.png'), 'rf.png');
+  assert.equal(tidyName('..'), 'file');
+  assert.equal(tidyName('猫.png'), '猫.png');
+  assert.equal(typed("/a b/it's.png", false), "/a\\ b/it\\'s.png");
+  assert.equal(typed('C:\\a b\\x.png', true), '"C:\\a b\\x.png"');
+  if (missing()) return t.skip(missing());
+  const d = tmp(),
+    dropDir = path.join(d, 'dropped'),
+    old = path.join(dropDir, 'a'.repeat(12)),
+    seen = [],
+    o = createOffice({ token: 't', terminal: () => true, dropDir, show: (u) => (seen.push(u), { folder: true }) }),
+    url = `http://127.0.0.1:${await o.listen(0)}/api/terminal`,
+    put = async (q, body, key = o.control.key) => {
+      const r = await fetch(`${url}/drop?${q}`, { method: 'POST', headers: { 'x-office-key': key, 'content-type': 'application/octet-stream' }, body });
+      return [r.status, await r.json()];
+    },
+    most = TERM.drop;
+  try {
+    fs.mkdirSync(old, { recursive: true });
+    const { id } = o.terminals.open({ cwd: d }),
+      dir = path.join(dropDir, id),
+      body = Buffer.alloc(3e5, 7);
+    assert.equal((await put(`id=${id}&name=a.png`, body, 't'))[0], 401);
+    assert.equal((await put('id=../..&name=a.png', body))[0], 409);
+    assert.ok(!fs.existsSync(dir));
+    assert.deepEqual(await put(`id=${id}&name=a%20b.png`, body), [200, { text: typed(path.join(dir, 'a-b.png')) }]);
+    assert.deepEqual(await put(`id=${id}&name=a%20b.png`, 'x'), [200, { text: typed(path.join(dir, 'a-b-2.png')) }]);
+    assert.ok(fs.readFileSync(path.join(dir, 'a-b.png')).equals(body));
+    if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'a-b.png')).mode & 0o777, 0o600);
+    assert.ok(!fs.existsSync(old), 'left by an office that was killed');
+    TERM.drop = 1000;
+    assert.match((await put(`id=${id}&name=big.png`, body).catch(() => [0, { error: 'too large' }]))[1].error, /too large/);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['a-b-2.png', 'a-b.png']);
+    const show = (key) => fetch(`${url}/show`, { method: 'POST', headers: { 'x-office-key': key, 'content-type': 'application/json' }, body: '{"url":"file:///x"}' });
+    assert.equal((await show('t')).status, 401);
+    assert.deepEqual([await (await show(o.control.key)).json(), seen], [{ folder: true }, ['file:///x']]);
+    o.terminals.do('close', { id });
+    assert.ok(!fs.existsSync(dir));
+  } finally {
+    TERM.drop = most;
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('the terminal’s keys: Enter and Shift+Enter differ when a program asks, and shortcuts are those of Ghostty', () => {
+  const key = (k, code = '', mods = '') => ({ key: k, code, ctrlKey: mods.includes('c'), altKey: mods.includes('a'), shiftKey: mods.includes('s'), metaKey: mods.includes('m') });
+  assert.equal(coded(key('Enter')), '');
+  assert.equal(coded(key('Enter', 'Enter', 's')), '\x1b[13;2u');
+  assert.equal(coded(key('Escape')), '\x1b[27u');
+  assert.equal(coded(key('c', 'KeyC', 'c')), '\x1b[99;5u');
+  assert.equal(coded(key('?', 'Slash', 'cs')), '\x1b[47;6u');
+  assert.equal(coded(key('å', 'KeyA', 'a')), '\x1b[97;3u', 'Option on a Mac');
+  for (const e of [key('a', 'KeyA'), key('A', 'KeyA', 's'), key('ArrowUp', 'ArrowUp', 'c'), key('Shift', 'ShiftLeft', 's'), { ...key('q', 'KeyQ', 'ca'), getModifierState: () => true }]) assert.equal(coded(e), '');
+  const k = new Keys();
+  k.push('normal', 5);
+  assert.equal(k.now('normal'), 1, 'only what it can do');
+  assert.equal(k.now('alternate'), 0);
+  k.push('normal', 0);
+  k.pop('normal', 1);
+  assert.equal(k.now('normal'), 1);
+  k.pop('normal', 9);
+  assert.equal(k.now('normal'), 0);
+  const cut = (...x) => shortcut(key(...x), { tabs: 3, two: true });
+  assert.deepEqual(cut('Tab', 'Tab', 'c'), ['tab', 1]);
+  assert.deepEqual(cut('T', 'KeyT', 'cs'), ['new']);
+  assert.deepEqual(cut('2', 'Digit2', 'a'), ['go', 2]);
+  assert.deepEqual(cut('9', 'Digit9', 'a'), ['go', 3]);
+  assert.equal(cut('5', 'Digit5', 'a'), null);
+  assert.equal(shortcut(key('2', 'Digit2', 'a')), null, 'one tab: the shell gets it');
+  for (const c of 'abcdefghijklmnopqrstuvwxyz') assert.equal(cut(c, `Key${c.toUpperCase()}`, 'c'), null, 'Ctrl and a letter belong to the shell');
+  assert.deepEqual(maybeFiles('at site/js/a.js:12:3, see https://x.example/y (README.md) 1.18.0 and.').map((x) => x.text), ['site/js/a.js', 'README.md']);
+});
+test('a long session: what a program switched on still counts after its old output is gone', () => {
+  const w = new Switches(),
+    take = (s) => w.take(Buffer.from(s, 'latin1')).toString('latin1');
+  assert.equal(take('hi\x1b[?2004h\x1b[?1049;1006h\x1b[>5u\x1b[?25l\x1b]0;my title\x07\x1b[?2026h'), '');
+  assert.equal(w.again().toString(), '\x1b[?2004h\x1b[?1049h\x1b[?1006h\x1b[?25l\x1b[>5u\x1b]2;my title\x07');
+  assert.equal(take('text\x1b[?10'), '\x1b[?10', 'half a code goes to what comes next');
+  assert.equal(take('text\xe7\x8c'), '\xe7\x8c', 'half a letter too');
+  take('\x1b[?1049l\x1b[?1006l\x1b[?25h\x1b[<u');
+  assert.equal(w.again().toString(), '\x1b[?2004h\x1b]2;my title\x07');
+  take('\x1bc');
+  assert.equal(w.again().length, 0);
+});
+test('a shell: the folder follows cd, names of files are found there, and exit takes its tab along', async (t) => {
+  if (missing() || process.platform !== 'linux') return t.skip('only Linux tells the folder');
+  const d = fs.realpathSync(tmp()),
+    o = createOffice({ token: 't', terminal: () => true }),
+    until = async (f, what) => {
+      for (let i = 0; i < 100; i++) {
+        if (f()) return;
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      assert.fail(what);
+    };
+  fs.mkdirSync(path.join(d, 'sub'));
+  fs.writeFileSync(path.join(d, 'sub', 'a.js'), '');
+  try {
+    const { id } = o.terminals.open({ cwd: d }),
+      type = (text) => o.terminals.do('write', { id, text });
+    await until(() => o.terminals.all.get(id).pid, 'it starts');
+    type('cd sub\n');
+    await until(() => o.terminals.list()[0].folder === 'sub', 'the folder');
+    assert.deepEqual(o.terminals.do('files', { id, words: ['a.js', 'b.js', '../sub', 7, '//server/x'] }).list, [pathToFileURL(path.join(d, 'sub/a.js')).href, null, pathToFileURL(path.join(d, 'sub')).href, null, null]);
+    await new Promise((ok) => setTimeout(ok, 1000));
+    type('exit\n');
+    await until(() => !o.terminals.all.size, 'the tab goes');
+  } finally {
+    await o.close();
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });

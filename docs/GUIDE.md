@@ -64,10 +64,27 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 
 - **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
-- **Links** open with a click, in your usual browser. When other words stand over an address, you see first where they lead, and can open or copy it. Ctrl+click (Cmd on a Mac) opens those at once.
+- **Links** open with a click, in your usual browser. When other words stand over an address, you see first where they lead, and can open or copy it. Ctrl+click (Cmd on a Mac) opens those at once. Names of files that are really there, such as `site/app.js:12`, open with Ctrl+click, and so do the links to files that some shells print. Texts and code open in your text editor. For a program you get its folder, so a click never starts one.
+- **Drop a picture or another file** on a terminal, and its place is typed there, for Claude Code and others to read. You press Enter. It's a copy, up to 200 MB, deleted when you close that terminal or the office.
 - **Size:** drag the upper edge, double-click it for the usual height. Ctrl with the mouse wheel, or with + and -, changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
 - **Larger:** the button with two arrows. While the terminal is large, **Saver** is on: the office behind it isn't drawn at all, which leaves the computer more power for your work. The list at the left goes on as always. Click **Saver** to see the office behind it again; the office remembers what you chose.
-- **Next tab:** Alt+Shift with the left or right arrow.
+- **Shift+Enter** starts a new line in Claude Code and other programs that can tell it from Enter.
+- **The right mouse button** has copy, paste, find and more. When a program uses the mouse itself, hold Shift.
+- **Shortcuts**, as in Ghostty:
+
+  | Keys | What they do |
+  | --- | --- |
+  | Ctrl+Tab, Ctrl+PageDown, Ctrl+Shift+Right | Next tab. Alt+Shift+Right works too |
+  | Alt+1 to Alt+8, Alt+9 | That tab, the last one |
+  | Ctrl+Shift+T, Ctrl+Shift+W | New, End |
+  | Ctrl+Shift+O, Ctrl+Alt+arrow | Two next to each other, go to the other one |
+  | Ctrl+Shift+Enter | Larger |
+  | Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+Shift+A | Copy, paste, mark everything |
+  | Shift+PageUp, Shift+Home, Shift+End | Scroll, to the top, to the end |
+
+  In a tab of your usual browser, the browser keeps some of them for itself. Use the office's own window.
+- **The folder** on a tab follows `cd` on Linux, and a second terminal opens there. `exit` closes a plain terminal.
+- A program can copy something for you, and the office says so. It can't read what you copied.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it.

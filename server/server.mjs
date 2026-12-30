@@ -79,6 +79,8 @@ export function createOffice({
   termconf = {}, // { file }: the terminal's settings file, see termconf.mjs
   terminal = () => false, // whether the page may open terminals
   web = null, // opens a website in the usual browser
+  show = null, // opens a file or folder of this computer, see window.mjs
+  dropDir = null, // where files that you drop on a terminal are, until it's closed
   window: openAgain = null, // opens another window of this office, with a code for it
   codex = [],
   codexCommand,
@@ -196,6 +198,7 @@ export function createOffice({
   const terminals = new Terminals({
     on: terminal,
     file: openFile,
+    dropDir,
     // a session can't say goodbye when its terminal is closed
     ended: (id) => {
       for (const a of state.snapshot()) if (a.term === id && !a.parent) tell(a.id, 'agent.leave');
@@ -479,6 +482,11 @@ export function createOffice({
       }
       return send(r, 404, { error: 'Not found' });
     }
+    if (q.method === 'POST' && what === 'drop' && !onBoard && q.headers['content-type'] === 'application/octet-stream')
+      return void terminals.drop(url.searchParams.get('id'), url.searchParams.get('name'), q).then((x) => {
+        q.resume();
+        send(r, x.error ? 409 : 200, x);
+      });
     if (q.method !== 'POST' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
       q.resume();
       return send(r, 405, { error: 'Post JSON only' });
@@ -503,6 +511,11 @@ export function createOffice({
         );
       if (what === 'carry')
         return void terminals.carry(j).then(
+          (x) => send(r, x.error ? 409 : 200, x),
+          () => send(r, 500, { error: 'That didn’t work.' }),
+        );
+      if (what === 'show')
+        return void Promise.resolve(show ? show(j.url) : { error: 'I couldn’t open that.' }).then(
           (x) => send(r, x.error ? 409 : 200, x),
           () => send(r, 500, { error: 'That didn’t work.' }),
         );

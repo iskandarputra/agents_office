@@ -1,5 +1,6 @@
 // The terminal at the bottom: your own shell, or one of your AI tools in a folder you choose. The server runs it (server/terminal.mjs),
 // and only for the page with the key. It goes on when it's hidden or the window is closed. Drawn by xterm.js, loaded on first use.
+import { Keys, coded, shortcut, maybeFiles } from './termkeys.js';
 import { call, place } from './office.js';
 import { SIZES, cleanLook, coloursOf, readLook, keepLook } from './termlook.js';
 const $ = (i) => document.getElementById(i),
@@ -47,6 +48,22 @@ const saved = () => {
     return [];
   }
 };
+/** An address as people write it: a file without file:// and %20. */
+export const readable = (url) => {
+  if (!/^file:/i.test(url)) return url;
+  try {
+    return decodeURIComponent(new URL(url).pathname).replace(/^\/(?=[a-z]:)/i, '').replace(/[\p{Cc}\p{Cf}]/gu, '');
+  } catch {
+    return url;
+  }
+};
+// a file that misses the terminal would open in place of the office
+if (typeof document !== 'undefined')
+  document.addEventListener('dragover', (e) => {
+    if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  });
 export class Terminal {
   /** page: what main.js lends: { key(), opening(), say, find(term): the person who works in that terminal } */
   constructor(page) {
@@ -121,8 +138,8 @@ export class Terminal {
     try {
       const r = await call(`api/terminal${path}`, {
         method: body ? 'POST' : 'GET',
-        headers: { 'x-office-key': this.page.key() || '', ...(body ? { 'content-type': 'application/json' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        headers: { 'x-office-key': this.page.key() || '', ...(body ? { 'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json' } : {}) },
+        ...(body ? { body: body instanceof Blob ? body : JSON.stringify(body) } : {}),
         cache: 'no-store',
       });
       if (r.status === 401 && this.page.key()) this.page.lost?.(); // the office has started again and made a new key
@@ -478,6 +495,7 @@ export class Terminal {
   /** Nothing that a terminal showed stays in the page. */
   clear() {
     for (const v of this.views.values()) {
+      this.flat(v);
       v.term.dispose();
       v.box.remove();
     }
@@ -491,6 +509,7 @@ export class Terminal {
       this.count(m.list.filter((t) => t.was).length);
       for (const [id, v] of this.views)
         if (!m.list.some((t) => t.id === id)) {
+          this.flat(v);
           v.term.dispose();
           v.box.remove();
           this.views.delete(id);
@@ -518,8 +537,8 @@ export class Terminal {
   async view(id) {
     if (this.views.has(id)) return this.views.get(id);
     // the letters first: xterm measures them once, when it starts
-    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs'), import('../vendor/xterm/addon-search.mjs'), import('../vendor/xterm/addon-web-links.mjs'), document.fonts.load(`700 13px ${FONT}`).catch(() => {})]);
-    const [X, F, S, L] = await this.lib;
+    this.lib ||= Promise.all([import('../vendor/xterm/xterm.mjs'), import('../vendor/xterm/addon-fit.mjs'), import('../vendor/xterm/addon-search.mjs'), import('../vendor/xterm/addon-web-links.mjs'), import('../vendor/xterm/addon-unicode-graphemes.mjs'), document.fonts.load(`700 13px ${FONT}`).catch(() => {})]);
+    const [X, F, S, L, U] = await this.lib;
     if (this.views.has(id)) return this.views.get(id);
     const box = el('div', 'tscreen'),
       term = new X.Terminal({
@@ -527,19 +546,25 @@ export class Terminal {
         cursorWidth: 2,
         minimumContrastRatio: 4.5, // some tools choose colours for another background
         allowProposedApi: true, // marks what a search finds
-        linkHandler: { activate: (e, url) => this.follow(e, url, true), hover: (e, url) => this.hint(url, true), leave: () => this.hint('') },
+        windowOptions: { getWinSizePixels: true, getCellSizePixels: true, getWinSizeChars: true },
+        linkHandler: { allowNonHttpProtocols: true, activate: (e, url) => this.follow(e, url, true), hover: (e, url) => this.hint(url, true), leave: () => this.hint('') },
       }),
       fit = new F.FitAddon(),
       find = new S.SearchAddon(),
-      v = { term, fit, find, box, still: false };
+      v = { id, term, fit, find, box, still: false, keys: new Keys(), title: '', rang: false };
     this.views.set(id, v);
     box.hidden = !this.panes.includes(id);
     $('termv').append(box);
     term.loadAddon(fit);
     term.loadAddon(find);
+    term.loadAddon(new U.UnicodeGraphemesAddon()); // how wide emoji are, as in other terminals
     term.loadAddon(new L.WebLinksAddon((e, url) => this.follow(e, url), { hover: (e, url) => this.hint(url), leave: () => this.hint('') }));
     find.onDidChangeResults(({ resultIndex: i, resultCount: n }) => id === this.at && ($('termfn').textContent = !$('termfi').value ? '' : n ? `${i + 1 || '?'} of ${n}` : 'Nothing found'));
     term.open(box);
+    this.catches(id, box, term);
+    this.speaks(v);
+    box.addEventListener('contextmenu', (e) => this.menu(e, v), true);
+    this.finds(v);
     // a shell or a tool may choose its own background. xterm paints it after this, and the frame follows
     for (const n of [11, 111]) term.parser.registerOscHandler(n, () => (setTimeout(() => this.tint(), 60), false));
     box.addEventListener('focusin', () => this.at !== id && this.panes.includes(id) && this.go(id));
@@ -559,6 +584,8 @@ export class Terminal {
       addEventListener('pointerup', () => setTimeout(() => term.getSelection() && term.getSelection() !== was && navigator.clipboard?.writeText(term.getSelection()).catch(() => this.page.say("The browser didn't allow copying."))), { once: true });
     });
     term.onData((d) => v.still || this.write(id, d));
+    term.onKey(() => box.classList.add('typing')); // the mouse is in the way while you type
+    box.addEventListener('pointermove', () => box.classList.remove('typing'));
     term.onBinary((d) => v.still || this.write(id, d));
     term.onResize(({ cols, rows }) => this.ask('/size', { id, cols, rows }));
     term.attachCustomKeyEventHandler((e) => {
@@ -577,6 +604,13 @@ export class Terminal {
         return false;
       }
       if (cmd && k === 'v') return false; // the browser pastes
+      if (e.shiftKey && k === 'insert') return false; // so it does here
+      const s = v.keys.now(term.buffer.active.type) ? coded(e) : e.ctrlKey && !e.altKey && (k === '/' || k === '_') ? '\x1f' : '';
+      if (s) {
+        e.preventDefault();
+        if (e.type === 'keydown') term.input(s);
+        return false;
+      }
       return true;
     });
     // a picture can't be typed, but tools such as Claude Code fetch it themselves when they get Ctrl+V
@@ -593,6 +627,195 @@ export class Terminal {
     );
     setTimeout(() => this.tint(), 60);
     return v;
+  }
+  /** What a program says to the terminal itself, and not to you. Nothing is answered or copied when old output is only shown again. */
+  speaks(v) {
+    const { term, keys } = v,
+      p = term.parser,
+      screen = () => term.buffer.active.type,
+      say = (s) => v.still || this.write(v.id, s),
+      n = (x) => (Array.isArray(x[0]) ? x[0][0] : x[0]) || 0;
+    p.registerCsiHandler({ prefix: '>', final: 'u' }, (x) => (keys.push(screen(), n(x)), true));
+    p.registerCsiHandler({ prefix: '<', final: 'u' }, (x) => (keys.pop(screen(), n(x)), true));
+    p.registerCsiHandler({ prefix: '=', final: 'u' }, (x) => (keys.set(screen(), n(x), x[1] || 1), true));
+    p.registerCsiHandler({ prefix: '?', final: 'u' }, () => (say(`\x1b[?${keys.now(screen())}u`), true));
+    p.registerCsiHandler({ prefix: '>', final: 'q' }, () => (say('\x1bP>|xterm.js(6.0.0)\x1b\\'), true));
+    p.registerCsiHandler({ prefix: '?', final: 'n' }, (x) => n(x) === 996 && (say(`\x1b[?997;${coloursOf(this.looks()).light ? 2 : 1}n`), true));
+    p.registerEscHandler({ final: 'c' }, () => (keys.reset(), false));
+    // a program may copy for you, as in other terminals, while you look at it. It never gets to read what you copied
+    p.registerOscHandler(52, (d) => {
+      const s = d.slice(d.indexOf(';') + 1);
+      if (v.still || !s || s === '?' || s.length > 1.4e6 || v.box.hidden || !document.hasFocus()) return true;
+      try {
+        navigator.clipboard?.writeText(new TextDecoder().decode(bytes(s))).then(() => this.page.say('Copied by the program in the terminal.'), () => {});
+      } catch {
+        // not what it should be
+      }
+      return true;
+    });
+    const ring = () => {
+      if (v.still || (!v.box.hidden && this.open && document.hasFocus())) return;
+      v.rang = true;
+      this.draw();
+    };
+    term.onBell(ring);
+    for (const c of [9, 777]) p.registerOscHandler(c, (d) => (/^4;/.test(d) || ring(), true)); // a notification. Its words stay here
+    term.onTitleChange((t) => {
+      v.title = t.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 200);
+      this.titled ||= setTimeout(() => ((this.titled = 0), this.draw()), 200);
+    });
+  }
+  /** Names of files in what is shown, such as "site/js/terminal.js:12", open with Ctrl+click. Only those that are really there. */
+  finds(v) {
+    const { term } = v;
+    term.registerLinkProvider({
+      provideLinks: async (y, done) => {
+        const l = term.buffer.active.getLine(y - 1),
+          at = []; // the column of each letter: some take two
+        let line = '';
+        for (let x = 0; l && x < l.length; x++) {
+          const c = l.getCell(x);
+          if (!c.getWidth()) continue;
+          const s = c.getChars() || ' ';
+          for (let i = 0; i < s.length; i++) at.push(x);
+          line += s;
+        }
+        const w = maybeFiles(line),
+          r = w.length ? await this.ask('/files', { id: v.id, words: w.map((x) => x.text) }) : {},
+          hits = w.flatMap(({ at: i, text }, k) => (r.list?.[k] ? [{ i, text, url: r.list[k] }] : []));
+        done(
+          hits.length
+            ? hits.map(({ i, text, url }) => ({
+                range: { start: { x: at[i] + 1, y }, end: { x: at[i + text.length - 1] + 1, y } },
+                text,
+                activate: (e) => (e.ctrlKey || e.metaKey) && this.follow(e, url),
+                hover: () => this.hint(url, false, true),
+                leave: () => this.hint(''),
+              }))
+            : undefined,
+        );
+      },
+    });
+  }
+  /** The right mouse button. A program that uses the mouse gets it, and with Shift you do. */
+  menu(e, v) {
+    e.preventDefault();
+    if (v.term.modes.mouseTrackingMode !== 'none' && !e.shiftKey) return;
+    e.stopPropagation();
+    if (this.at !== v.id) this.go(v.id);
+    const box = $('termmenu'),
+      { term } = v,
+      url = this.link,
+      marked = term.getSelection(),
+      copy = (s) => navigator.clipboard?.writeText(s).catch(() => this.page.say("The browser didn't allow copying.")),
+      shut = () => {
+        box.hidden = true;
+        for (const t of ['pointerdown', 'keydown', 'blur', 'wheel']) removeEventListener(t, away, true);
+      },
+      away = (x) => {
+        if (x.type === 'keydown' && ['ArrowUp', 'ArrowDown'].includes(x.key)) {
+          const l = [...box.children],
+            i = l.indexOf(document.activeElement);
+          x.preventDefault();
+          x.stopPropagation();
+          return l.at((i + (x.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length).focus();
+        }
+        if (x.type === 'keydown' ? x.key !== 'Escape' && x.key !== 'Tab' : x.target instanceof Node && box.contains(x.target)) return;
+        if (x.type === 'keydown') (x.preventDefault(), x.stopPropagation(), term.focus());
+        shut();
+      },
+      item = (name, keys, fn) => button('', () => (shut(), term.focus(), fn()), name, keys && el('small', '', keys));
+    box.replaceChildren(
+      ...[
+        url && item('Open link', '', () => this.web(url)),
+        url && item('Copy link', '', () => copy(readable(url))),
+        marked && item('Copy', 'Ctrl+Shift+C', () => (copy(marked), term.clearSelection())),
+        item('Paste', 'Ctrl+V', () => this.paste(v)),
+        item('Select all', 'Ctrl+Shift+A', () => term.selectAll()),
+        item('Find', 'Ctrl+Shift+F', () => this.finding(true)),
+        item('Clear what is above', '', () => term.clear()),
+        item(this.panes.length > 1 ? 'Show only this one' : 'Two next to each other', 'Ctrl+Shift+O', () => this.split()),
+      ].filter(Boolean),
+    );
+    box.hidden = false;
+    box.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - box.offsetHeight - 8))}px`;
+    box.firstElementChild.focus({ preventScroll: true });
+    for (const t of ['pointerdown', 'keydown', 'blur', 'wheel']) addEventListener(t, away, true);
+  }
+  async paste(v) {
+    try {
+      const l = await navigator.clipboard.read();
+      if (!l.some((x) => x.types.includes('text/plain'))) return l.some((x) => x.types.some((t) => t.startsWith('image/'))) && this.write(v.id, '\x16'); // see "paste" above
+      v.term.paste(await navigator.clipboard.readText());
+    } catch {
+      this.page.say('The browser didn’t allow that. Press Ctrl+V.');
+    }
+  }
+  /** Files and words that you drag onto a terminal. A file is copied for it, and the place of the copy is typed. Nothing is sent. */
+  catches(id, box, term) {
+    const has = (e) => ['Files', 'text/plain'].some((x) => e.dataTransfer?.types.includes(x)),
+      off = () => box.classList.remove('drop');
+    box.addEventListener('dragover', (e) => {
+      if (!has(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      box.classList.add('drop');
+    });
+    box.addEventListener('dragleave', (e) => box.contains(e.relatedTarget) || off());
+    box.addEventListener('drop', async (e) => {
+      off();
+      if (!has(e)) return;
+      e.preventDefault();
+      const all = [...e.dataTransfer.items].filter((x) => x.kind === 'file').map((x) => ({ folder: x.webkitGetAsEntry?.()?.isDirectory, file: x.getAsFile() })),
+        words = e.dataTransfer.getData('text/plain');
+      this.go(id);
+      if (!all.length) return words && term.paste(words);
+      for (const { folder, file } of all) {
+        if (folder || !file) {
+          this.page.say('A folder can’t be dropped here. Type where it is instead.');
+          continue;
+        }
+        if (file.size > 5e6) this.page.say(`Copying ${file.name}…`);
+        const r = await this.ask(`/drop?id=${encodeURIComponent(id)}&name=${encodeURIComponent(file.name)}`, file);
+        if (r.error) this.page.say(r.error);
+        else if (this.views.get(id)?.term === term) term.paste(`${r.text} `);
+      }
+      term.focus();
+    });
+  }
+  /**
+   * Lines taller or wider than the letters leave gaps in tables and coloured labels, because those are letters too. The graphics card draws
+   * them as shapes that fill their place. Only for such a look and what you see: a browser allows few pictures of that kind, and the room is one.
+   */
+  async shapes(v) {
+    const l = this.looks(),
+      want = () => !v.box.hidden && this.views.get(v.id) === v && (l.line > 1 || l.spacing > 0);
+    if (!want()) return this.flat(v);
+    if (v.gl || v.making) return;
+    v.making = true;
+    try {
+      const { WebglAddon } = await import('../vendor/xterm/addon-webgl.mjs');
+      if (!want()) return;
+      const gl = new WebglAddon();
+      gl.onContextLoss(() => v.gl === gl && this.flat(v));
+      v.term.loadAddon(gl);
+      v.gl = gl;
+      this.fit();
+    } catch {
+      // no graphics card for it: letters, as before
+    } finally {
+      v.making = false;
+    }
+  }
+  /** Back to letters, and the graphics card gets its memory back at once. */
+  flat(v) {
+    if (!v.gl) return;
+    const l = [...v.box.querySelectorAll('.xterm-screen canvas')].map((c) => c.getContext('webgl2'));
+    v.gl.dispose();
+    v.gl = null;
+    for (const c of l) c?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!v.box.hidden && this.views.get(v.id) === v) this.fit();
   }
   /** Keys go out one after the other, however long each takes. */
   write(id, d) {
@@ -633,6 +856,7 @@ export class Terminal {
     else if (id) this.panes = beside(this.panes.filter((x) => this.list.some((t) => t.id === x) || x === id), this.at, id);
     this.at = id;
     this.sure = false;
+    if (this.views.has(id)) this.views.get(id).rang = false;
     this.draw();
     const t = this.list.find((x) => x.id === id);
     if (!id || t?.was) return;
@@ -647,6 +871,7 @@ export class Terminal {
       x.box.hidden = !this.panes.includes(k);
       x.box.style.order = this.panes.indexOf(k);
       x.box.classList.toggle('at', k === this.at);
+      this.shapes(x);
     }
     $('termv').classList.toggle('two', this.panes.length > 1);
     this.fit();
@@ -688,13 +913,33 @@ export class Terminal {
       if (down) this.size(k === '0' ? 0 : k === '-' ? -1 : 1);
       return true;
     }
-    if (e.altKey && e.shiftKey && ['arrowleft', 'arrowright'].includes(k)) {
-      const i = this.list.findIndex((t) => t.id === this.at),
-        t = this.list.at((i + (k === 'arrowleft' ? -1 : 1)) % this.list.length);
-      if (down && t) this.go(t.id);
-      return true;
+    const term = this.views.get(this.at)?.term,
+      s = shortcut(e, { tabs: this.list.length, two: this.panes.length > 1, marked: !!term?.hasSelection() });
+    if (!s) return false;
+    if (down && (!e.repeat || ['tab', 'mark'].includes(s[0]))) this.does(...s);
+    return true;
+  }
+  does(what, n) {
+    const term = this.views.get(this.at)?.term,
+      l = this.list;
+    if (what === 'tab') return l.length > 1 && this.go(l.at((l.findIndex((t) => t.id === this.at) + n) % l.length).id);
+    if (what === 'go') return l[n - 1] && this.go(l[n - 1].id);
+    if (what === 'half') return this.panes.length > 1 && this.go(this.panes[n < 0 ? 0 : 1]);
+    if (what === 'new') return $('termnew').click();
+    if (what === 'end') return this.end();
+    if (what === 'split') return this.split();
+    if (what === 'large') return $('termbig').click();
+    if (what === 'all') return term?.selectAll();
+    if (what === 'top') return term?.scrollToTop();
+    if (what === 'bottom') return term?.scrollToBottom();
+    if (what === 'copy') return term?.hasSelection() && navigator.clipboard?.writeText(term.getSelection()).then(() => term.clearSelection(), () => this.page.say("The browser didn't allow copying."));
+    if (what === 'mark') {
+      const { start, end } = term.getSelectionPosition(),
+        from = start.y * term.cols + start.x,
+        by = { left: -1, right: 1, up: -term.cols, down: term.cols }[n],
+        length = Math.max(1, end.y * term.cols + end.x - from + by);
+      term.select(start.x, start.y, length);
     }
-    return false;
   }
   /** The row above the screen, the edge you can drag, and what Settings has for it. */
   tools() {
@@ -821,6 +1066,7 @@ export class Terminal {
       mark = JSON.stringify(o);
     if (mark !== this.worn) for (const v of this.views.values()) Object.assign(v.term.options, o);
     this.worn = mark;
+    for (const v of this.views.values()) this.shapes(v);
     this.dressed?.();
     this.tint();
     setTimeout(() => this.tint(), 60); // xterm paints a little later
@@ -863,15 +1109,17 @@ export class Terminal {
   }
   /** A click opens an address that is written there. Words over an address can say anything, so then you see first where they lead. */
   follow(e, url, words) {
-    if (!/^https?:\/\//i.test(url) || this.views.get(this.at)?.term.hasSelection()) return; // you were marking text
+    if (!/^(https?|file):\/\//i.test(url) || this.views.get(this.at)?.term.hasSelection()) return; // you were marking text
     const box = $('termlink');
     box.hidden = true;
     if (!words || e.ctrlKey || e.metaKey) return this.web(url);
-    $('termlinkt').textContent = url;
-    $('termlinko').onclick = () => ((box.hidden = true), this.web(url));
+    $('termlinkt').textContent = readable(url);
+    const back = () => this.views.get(this.at)?.term.focus(); // you go on typing
+    $('termlinko').onclick = () => ((box.hidden = true), back(), this.web(url));
     $('termlinkc').onclick = () => {
       box.hidden = true;
-      navigator.clipboard?.writeText(url).then(() => this.page.say('Copied.'), () => this.page.say("The browser didn't allow copying."));
+      back();
+      navigator.clipboard?.writeText(readable(url)).then(() => this.page.say('Copied.'), () => this.page.say("The browser didn't allow copying."));
     };
     box.hidden = false;
     box.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - box.offsetWidth - 8))}px`;
@@ -884,11 +1132,17 @@ export class Terminal {
     };
     for (const t of ['pointerdown', 'keydown']) addEventListener(t, away, true);
   }
-  web(url) {
+  async web(url) {
+    if (/^file:/i.test(url)) {
+      const r = await this.ask('/show', { url });
+      if (r.error || r.folder) this.page.say(r.error || 'I opened its folder.');
+      return;
+    }
     if (!this.page.web?.(url)) window.open(url, '_blank', 'noopener,noreferrer');
   }
-  hint(url, words) {
+  hint(url, words, ctrl) {
     this.words = words;
+    this.ctrl = ctrl;
     this.link = url;
     this.foot();
   }
@@ -898,7 +1152,7 @@ export class Terminal {
       a = this.who.get(this.at);
     $('termfoot').hidden = !t;
     if (!t) return;
-    $('termdir').textContent = this.link ? `${this.words ? 'Leads to' : 'Click to open'} ${this.link}` : t.account ? `${t.dir}, account ${t.account}` : t.dir;
+    $('termdir').textContent = this.link ? `${this.words ? 'Leads to' : this.ctrl ? 'Ctrl+click opens' : 'Click to open'} ${readable(this.link)}` : t.account ? `${t.dir}, account ${t.account}` : t.dir;
     $('termdoes').textContent = t.over ? (t.over.code ? 'Ended with an error' : 'Ended') : a ? (a.state === 'work' && a.text) || DOES[a.state] || '' : '';
     $('termdoes').className = t.over ? '' : mood(a);
     $('termwho').hidden = !a;
@@ -957,7 +1211,9 @@ export class Terminal {
           b = button(m, () => this.go(x.id), el('b', '', x.name), ` ${folder}`),
           off = button('tx', () => this.shut(x));
         b.setAttribute('aria-pressed', x.id === this.at);
-        b.title = x.dir;
+        const w = this.views.get(x.id);
+        b.title = w?.title ? `${w.title}\n${x.dir}` : x.dir;
+        if (w?.rang) b.append(el('small', '', 'rang'));
         if (m) b.append(el('span', 'sr', `, ${DOES[a.state].toLowerCase()}`));
         if (x.over) b.append(el('small', '', x.over.code ? 'ended with an error' : 'ended'));
         if (x.was) b.append(el('small', '', 'stopped'));

@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, terminal, saver, lock, lockdemo (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, files, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/memory.mjs                 # how much memory the page takes, and for what
@@ -28,7 +28,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
-- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `server/kept.mjs` which ones were open when the office closed, `site/js/termlook.js` their looks, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `server/kept.mjs` which ones were open when the office closed, `site/js/termlook.js` their looks, `site/js/termkeys.js` their keys, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
 - `server/lock.mjs` and `site/js/lock.js` have the screen lock.
@@ -61,6 +61,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - A conversation and a folder's changes are read only when the user opens them, only for the page's key, and never kept, logged or put into `/api/state`. Undo goes into git's stash, never away. Undo and commit take only files that are still as the user saw them, and not while somebody works in that folder.
 - A message is typed into a terminal only when that tool was started there by the office, its turn is over and nothing is asked, checked again right before Enter: Enter would say yes to a question.
+- A link in a terminal may be printed by an agent: a click on a file never starts a program, see `place()` in `server/window.mjs`. A file dropped on a terminal is the only thing from a terminal that is written down: a copy in `dropped/`, for the user alone, deleted with that terminal.
 - `terminals.json` says which terminals were open: the tool, the account's folder, the folder, the session's id and times, never what was typed or shown. Nothing in it starts without a click, and a click opens only that tool in that folder with that session.
 - `terminal.conf` holds only looks. Never let it start a program, type a text or set a key: agents can write files. A new line in it goes into `KNOWN` and `LINES` in `termlook.js`, and is checked there.
 - The board's words are in `tasks.json`, because the user put them there. What may start by itself is only in memory, and only what was on the board when the user switched it on. A task never answers a question, and a copy or a branch with work that isn't in the project is never deleted.

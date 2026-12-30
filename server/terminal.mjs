@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFile } from 'node:child_process';
@@ -15,7 +16,7 @@ import { linked, accounts } from './setup.mjs';
 import { short } from './paths.mjs';
 import { Kept, lives } from './kept.mjs';
 import { talk } from './talk.mjs';
-export const LIMIT = { open: 12, keep: 400e3, write: 2e5, task: 20000, wait: 10e3 };
+export const LIMIT = { open: 12, keep: 1e6, write: 2e5, drop: 200e6, task: 20000, wait: 10e3 };
 const WIN = process.platform === 'win32',
   MAC = process.platform === 'darwin',
   require = createRequire(import.meta.url),
@@ -57,6 +58,14 @@ export function surroundings(id, env = process.env) {
   if (!WIN && !/UTF-?8/i.test(e.LC_ALL || e.LC_CTYPE || e.LANG || '')) e.LC_CTYPE = MAC ? 'UTF-8' : 'C.UTF-8'; // an app opened from a menu may have none
   return e;
 }
+/** A name for a dropped file that means nothing to a shell and stays in its folder. */
+export const tidyName = (n) => {
+  const s = path.posix.basename(String(n || '').replaceAll('\\', '/')).normalize('NFC').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[.-]+/, ''),
+    ext = /\.\w{1,8}$/.exec(s)?.[0] || '';
+  return (s.slice(0, s.length - ext.length).slice(0, 60) || 'file') + ext;
+};
+/** A path as you'd type it. */
+export const typed = (p, win = WIN) => (win ? (/[^\w:\\.-]/.test(p) ? `"${p}"` : p) : p.replace(/[^\p{L}\p{N}_@%+=:,./-]/gu, '\\$&'));
 export const home = (p) => {
   const s = String(p || '~').trim().replace(/^~(?=$|[\\/])/, () => os.homedir());
   return path.isAbsolute(s) ? path.normalize(s) : path.join(os.homedir(), s);
@@ -133,6 +142,47 @@ export async function find(text, root = os.homedir()) {
       .slice(0, 60)
       .map(([, x]) => x),
   };
+}
+const LASTS = new Set([1, 7, 25, 47, 1000, 1002, 1003, 1004, 1006, 1047, 1049, 2004, 2031]);
+/**
+ * What a program switched on long ago still counts, such as the mouse, or its own screen. When old output is let go, this keeps those switches,
+ * so a window that opens again shows the program right.
+ */
+export class Switches {
+  constructor() {
+    this.clear();
+  }
+  clear() {
+    this.modes = new Map();
+    this.keys = [];
+    this.says = new Map(); // title and colours
+  }
+  /** d: output that is let go. Returns its end when that is only the beginning of something: it belongs to what comes next. */
+  take(d) {
+    const s = d.toString('latin1'),
+      half = /(?:\x1b(?:\[[0-?]*[ -/]*|\][^\x07\x1b]{0,4000}\x1b?|P[^\x1b]{0,4000}|[ -/]*)?|[\xc2-\xdf]|[\xe0-\xef][\x80-\xbf]?|[\xf0-\xf4][\x80-\xbf]{0,2})$/.exec(s),
+      end = half ? half.index : s.length;
+    for (const m of s.slice(0, end).matchAll(/\x1b(?:(c)|\[\?([\d;]+)([hl])|\[([<>=])(\d*)(?:;\d*)?u|\](\d+)(?:;([^\x07\x1b]{0,500}))?(?:\x07|\x1b\\))/g)) {
+      const [, reset, modes, on, op, n, osc, text] = m;
+      if (reset) this.clear();
+      else if (modes) {
+        for (const x of modes.split(';').map(Number)) if (LASTS.has(x)) (this.modes.delete(x), this.modes.set(x, on));
+      } else if (op === '>') this.keys = [...this.keys.slice(-31), n || '0'];
+      else if (op === '<') this.keys.splice(Math.max(0, this.keys.length - (Number(n) || 1)));
+      else if (op === '=') this.keys[Math.max(0, this.keys.length - 1)] = n || '0';
+      else if (/^(0|2|10|11|12)$/.test(osc) && text && text !== '?') this.says.set(osc === '0' ? '2' : osc, text);
+      else if (/^11[012]$/.test(osc)) this.says.delete(osc.slice(1));
+    }
+    return d.subarray(end);
+  }
+  /** The same switches again, for a new window. */
+  again() {
+    const usual = (x) => (x === 7 || x === 25 ? 'h' : 'l');
+    return Buffer.from(
+      [...[...this.modes].filter(([x, on]) => on !== usual(x)).map(([x, on]) => `\x1b[?${x}${on}`), ...this.keys.map((n) => `\x1b[>${n}u`), ...[...this.says].map(([n, t]) => `\x1b]${n};${t}\x07`)].join(''),
+      'latin1',
+    );
+  }
 }
 /** Starts a real terminal. Returns { write, size, kill }. */
 function start({ id, bin, args = [], set, cwd, cols, rows, data, born = () => {}, exit }) {
@@ -224,8 +274,8 @@ const shown = (id) => {
 };
 export class Terminals {
   /** on: whether the user wants terminals. ended(id): one is over. */
-  constructor({ on = () => true, ended = () => {}, file = null, kept = new Kept({ file }) } = {}) {
-    Object.assign(this, { on, ended, kept });
+  constructor({ on = () => true, ended = () => {}, file = null, dropDir = null, kept = new Kept({ file }) } = {}) {
+    Object.assign(this, { on, ended, kept, dropDir });
     this.all = new Map();
     this.pages = new Set(); // { r, key }
     this.known = null;
@@ -250,7 +300,34 @@ export class Terminals {
     return tell();
   }
   list() {
-    return [...this.all.values()].map(({ id, tool, name, account, cwd, at, over }) => ({ id, tool, name, account, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over }));
+    return [...this.all.values()].map((t) => {
+      const { id, tool, name, account, at, over } = t,
+        cwd = this.here(t);
+      return { id, tool, name, account, folder: path.basename(cwd) || cwd, dir: short(cwd), at, over };
+    });
+  }
+  /** The folder it's in now, after every cd. Only Linux tells; elsewhere it's the one it started in. */
+  here(t) {
+    if (process.platform !== 'linux' || !t.pid || t.over) return t.now || t.cwd;
+    try {
+      const d = fs.readlinkSync(`/proc/${t.pid}/cwd`);
+      return isDir(d) ? d : t.cwd;
+    } catch {
+      return t.now || t.cwd;
+    }
+  }
+  /** Which of these words are files or folders, seen from where the terminal is: their addresses, or null. */
+  files(id, words) {
+    const t = this.all.get(id);
+    if (!t || !Array.isArray(words)) return { list: [] };
+    const at = this.here(t);
+    return {
+      list: words.slice(0, 12).map((w) => {
+        if (typeof w !== 'string' || !w || w.length > 500 || w.includes('\0')) return null;
+        const p = /^~(?=[\\/]|$)/.test(w) ? path.join(os.homedir(), w.slice(1)) : path.resolve(at, w);
+        return !/^([\\/]{2})/.test(p) && fs.existsSync(p) ? pathToFileURL(p).href : null;
+      }),
+    };
   }
   /** What the page shows: also the ones that stopped when the office closed. */
   shown() {
@@ -324,7 +401,7 @@ export class Terminals {
     // "cmd" on Windows would take parts of a text as commands. There it's typed when the tool is ready, see ready()
     const args = [...(session ? ['--resume', session] : []), ...(again ? AGAIN[tool] : []), ...(first && !WIN ? ASK[tool](first) : [])],
       id = crypto.randomBytes(6).toString('hex'),
-      t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', account: who?.name || '', cwd: dir, at: Date.now(), over: null, buf: [], n: 0 };
+      t = { id, tool, first: WIN ? first : '', name: tool ? TOOLS[tool].name : 'Terminal', account: who?.name || '', cwd: dir, at: Date.now(), over: null, buf: [], n: 0, old: new Switches(), pid: 0 };
     try {
       t.p = start({
         id,
@@ -335,10 +412,15 @@ export class Terminals {
         cols: num(cols, 100, 20, 500),
         rows: num(rows, 30, 5, 200),
         data: (d) => this.out(t, d),
-        born: (pid) => setImmediate(() => this.kept.born(id, pid)), // on Windows it's known before this returns
+        born: (pid) => setImmediate(() => ((t.pid = pid), this.kept.born(id, pid))), // on Windows it's known before this returns
         exit: (code) => {
           t.over = { code };
           this.kept.ended(id, code);
+          // a shell that you left takes its tab along, as everywhere. One that fails at once stays, so you can read why. kept forgets it too, unless the computer is shutting down
+          if (!tool && Date.now() - t.at > 500) {
+            this.all.delete(id);
+            this.undrop(id);
+          }
           this.tell({ list: this.shown() });
           this.ended(id);
         },
@@ -354,7 +436,18 @@ export class Terminals {
   out(t, d) {
     t.buf.push(d);
     t.n += d.length;
-    while (t.n > LIMIT.keep && t.buf.length > 1) t.n -= t.buf.shift().length;
+    while (t.n > LIMIT.keep && t.buf.length > 1) {
+      const rest = t.old.take(t.buf[0]);
+      t.n -= t.buf.shift().length - rest.length;
+      if (rest.length) t.buf[0] = Buffer.concat([rest, t.buf[0]]);
+    }
+    t.look ||= setTimeout(() => {
+      t.look = null;
+      const now = this.here(t);
+      if (this.all.get(t.id) !== t || now === t.now) return;
+      t.now = now;
+      this.tell({ list: this.shown() });
+    }, 400).unref();
     this.tell({ id: t.id, d: d.toString('base64') }, t);
   }
   tell(x, from) {
@@ -391,7 +484,7 @@ export class Terminals {
     const p = { r, ok };
     r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     r.write(`data: ${JSON.stringify({ list: this.shown() })}\n\n`);
-    for (const t of this.all.values()) r.write(`data: ${JSON.stringify({ id: t.id, first: true, d: Buffer.concat(t.buf).toString('base64') })}\n\n`);
+    for (const t of this.all.values()) r.write(`data: ${JSON.stringify({ id: t.id, first: true, d: Buffer.concat([t.old.again(), ...t.buf]).toString('base64') })}\n\n`);
     this.pages.add(p);
     const beat = setInterval(() => (ok() ? r.write(': still here\n\n') : r.end()), 20e3);
     beat.unref();
@@ -436,6 +529,50 @@ export class Terminals {
     t.p.write('\x1b');
     if (t.tool === 'opencode') setTimeout(() => !t.over && t.p.write('\x1b'), 250).unref();
   }
+  /**
+   * A file that you dropped on a terminal. A browser doesn't say where it was, so its copy gets a place, for you alone, until the terminal is closed.
+   * Returns { text: that place, to be typed }.
+   */
+  async drop(id, name, from) {
+    const t = this.all.get(id);
+    if (!t || t.over) return { error: 'That terminal is closed.' };
+    if (!this.dropDir) return { error: 'This office can’t take files.' };
+    const big = { error: `That file is too large. The most is ${LIMIT.drop / 1e6} MB.` };
+    if (Number(from.headers?.['content-length']) > LIMIT.drop) return big;
+    const dir = path.join(this.dropDir, t.id),
+      { name: base, ext } = path.parse(tidyName(name));
+    let f, file;
+    try {
+      if (!this.swept) for (const d of await fs.promises.readdir(this.dropDir).catch(() => [])) if (/^[0-9a-f]{12}$/.test(d) && !this.all.has(d)) this.undrop(d); // from an office that was killed
+      this.swept = true;
+      await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+      for (let i = 1; !file; i++)
+        try {
+          f = path.join(dir, `${base}${i > 1 ? `-${i}` : ''}${ext}`);
+          file = await fs.promises.open(f, 'wx', 0o600);
+        } catch (e) {
+          if (e.code !== 'EEXIST' || i > 999) throw e;
+        }
+      let n = 0;
+      for await (const d of from) {
+        if ((n += d.length) > LIMIT.drop) throw big;
+        await file.writeFile(d);
+      }
+      await file.close();
+      if (this.all.get(id) !== t) {
+        this.undrop(id);
+        return { error: 'That terminal is closed.' };
+      }
+      return { text: typed(f) };
+    } catch (e) {
+      await file?.close().catch(() => {});
+      if (file) await fs.promises.rm(f, { force: true }).catch(() => {});
+      return e === big ? big : { error: 'That file couldn’t be copied.' };
+    }
+  }
+  undrop(id) {
+    if (this.dropDir) fs.rmSync(path.join(this.dropDir, id), { recursive: true, force: true });
+  }
   /** Returns { error } or something for the page. */
   do(what, j) {
     if (what === 'open') return this.open(j);
@@ -452,6 +589,7 @@ export class Terminals {
       if (!t.over) t.p.write(j.text);
       return {};
     }
+    if (what === 'files') return this.files(j.id, j.words);
     if (what === 'size') {
       const c = num(j.cols, 0, 20, 500),
         r = num(j.rows, 0, 5, 200);
@@ -461,6 +599,7 @@ export class Terminals {
     if (what === 'close') {
       if (!t.over) t.p.kill();
       this.all.delete(t.id);
+      this.undrop(t.id);
       this.kept.drop(t.id);
       this.tell({ list: this.shown() });
       return {};
@@ -474,6 +613,7 @@ export class Terminals {
     for (const t of l) t.p.kill();
     for (let i = 0; i < 24 && l.some((t) => !t.over); i++) await new Promise((ok) => setTimeout(ok, 40));
     for (const p of this.pages) p.r.end();
+    for (const id of this.all.keys()) this.undrop(id);
     this.all.clear();
   }
 }

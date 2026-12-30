@@ -880,6 +880,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 @media(prefers-reduced-motion:reduce){.way{transition:none}.way:is(:hover,:active){transform:none}}
 #termlink{position:fixed;z-index:30;width:max-content;max-width:min(420px,calc(100% - 16px));padding:14px 16px;background:var(--sheen),var(--thick)}
 #termlink[hidden]{display:none}
+#termmenu{position:fixed;z-index:30;display:grid;min-width:230px;max-width:calc(100% - 16px);padding:6px;background:var(--sheen),var(--thick)}
+#termmenu[hidden]{display:none}
+#termmenu button{display:flex;justify-content:space-between;align-items:center;gap:24px;min-height:36px;padding:6px 12px;border-radius:10px;font-size:14px;text-align:left}
+#termmenu button:is(:hover,:focus-visible){background:var(--well)}
+#termmenu small{color:var(--soft);font-size:12px}
+.tscreen.typing,.tscreen.typing *{cursor:none!important}
 #termlink small{color:var(--soft);font-size:12.5px}
 #termlink p{margin:2px 0 12px;font-size:14px;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 #lockwarn{position:fixed;z-index:60;inset:20px auto auto 50%;margin:0;translate:-50% 0;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:24px;font-size:14px}
@@ -983,6 +989,7 @@ body{--th:min(46vh,520px)}
 #termv .xterm-rows>div{overflow:visible!important}
 .tscreen{position:relative;flex:1 1 0;min-width:0;height:100%}
 .tscreen[hidden]{display:none}
+.tscreen.drop::after{content:"Drop it here";position:absolute;z-index:8;inset:4px;display:grid;place-items:center;border:2px dashed var(--ink);border-radius:14px;background:color-mix(in srgb,var(--tbg) 82%,transparent);color:var(--ink);font-size:16px;font-weight:600;pointer-events:none}
 .two{gap:14px}
 .two .tscreen:not(.at) .xterm{opacity:.62}
 .tscreen .xterm{transition:opacity .15s}
@@ -1133,6 +1140,7 @@ body{--th:min(46vh,520px)}
 <div id="youbar" class="card" role="toolbar" aria-label="Your character" hidden><button id="youuse" class="btn main" type="button" hidden><kbd>E</kbd><span></span></button><button class="btn" type="button" data-y="wave">Wave</button><button class="btn" type="button" data-y="cheer">Cheer</button><button class="btn" type="button" data-y="dance">Dance</button><button id="youmouse" class="btn" type="button" aria-pressed="true" title="Look around by moving the mouse, as in a game (M). Esc gives the mouse back">Mouse look</button><button id="youview" class="btn" type="button" aria-pressed="false">Through your eyes</button><button id="youlook" class="btn" type="button">Your look</button><button id="youx" class="btn" type="button">Stop walking</button></div>
 <div id="replay" class="card" role="group" aria-label="Replay" hidden><b id="replayt"></b><div class="ubar"><i id="replayi"></i></div><button id="replayx" class="btn" type="button">Stop replay</button></div>
 <div id="hud" class="card" hidden><div id="huds" role="status"></div><div id="hudh"></div><button id="hudx" class="btn" type="button">Stop playing</button></div>
+<div id="termmenu" class="card" role="group" aria-label="Terminal" hidden></div>
 <div id="termlink" class="card" role="group" aria-label="Link" hidden><small>This link leads to</small><p id="termlinkt"></p><div class="acts"><button id="termlinko" class="btn main" type="button">Open</button><button id="termlinkc" class="btn" type="button">Copy</button></div></div><div id="lockwarn" class="card" role="status" popover="manual" hidden><span>Nobody is using the office. It locks in <b id="lockleft" aria-hidden="true"></b></span><button id="lockstay" class="btn" type="button">Stay</button></div><div id="toast" role="status" popover="manual"></div><div id="flash"></div><div id="cctv" hidden><i></i><span id="cctvt">CAM-01 · FL-02</span></div>
 <section id="mach" class="card ui" aria-label="Time, and how busy this computer is" hidden><button id="machb" type="button" aria-expanded="false" aria-controls="machd"><span id="machc" hidden><b id="clockt"></b><small id="clockd"></small></span><span id="machp"></span></button><div id="machd" hidden><dl id="machz" hidden></dl><dl id="machl"></dl><p id="machn"></p></div></section>
 <nav id="dock" class="card ui" aria-label="Views">
