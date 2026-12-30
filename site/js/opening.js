@@ -2,8 +2,8 @@
 // then to draw, so everything that moves is a CSS animation of opacity or transform: those go on by themselves. How long they
 // take comes from the last start in this browser. Nothing here holds the office back: once it's ready, the picture gives way.
 const $ = (i) => document.getElementById(i),
-  KEY = 'agent-office.opening',
-  began = performance.now();
+  KEY = 'agent-office.opening';
+let began = performance.now();
 const TIPS = [
   ['Someone waves? That session needs an answer from you.'],
   ['Click a person to see what they are working on.'],
@@ -36,6 +36,24 @@ export class Opening {
     this.tip = Math.floor(Math.random() * TIPS.length);
     this.timer = setInterval(() => this.next(), 7000);
     this.first = setTimeout(() => this.next(), 1500);
+    this.late = setTimeout(() => ($('msg').textContent = 'This takes longer than usual. It’s still working.'), 40e3);
+  }
+  /** On a website: says how much there is to load, and waits for a click where that may cost something. */
+  async ask() {
+    const c = navigator.connection,
+      wait = matchMedia('(pointer: coarse)').matches || c?.saveData || (c?.effectiveType && c.effectiveType !== '4g');
+    $('loadnow').textContent = 'A sample office. Everyone in it is invented.';
+    $('loadsize').textContent = 'About 50 MB to load, once.';
+    $('loadsize').hidden = false;
+    if (!wait) return;
+    clearTimeout(this.late);
+    document.body.classList.add('asking');
+    $('loadgo').textContent = 'Load the office';
+    $('loadgo').hidden = false;
+    await new Promise((ok) => ($('loadgo').onclick = ok));
+    $('loadgo').hidden = true;
+    document.body.classList.remove('asking');
+    began = performance.now();
     this.late = setTimeout(() => ($('msg').textContent = 'This takes longer than usual. It’s still working.'), 40e3);
   }
   next() {

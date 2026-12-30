@@ -50,11 +50,15 @@ const TYPE = {
 
 /** Which scripts the page may run: its own files and the few lines inside it. A name or a text from outside can never become one. */
 const policies = new Map();
+/** What a page of the office may load and run: its own scripts, and nothing from elsewhere. Also for the preview (tools/preview.mjs). */
+export const policyOf = (html) => {
+  const own = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+  return `default-src 'self'; script-src 'self' ${own.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`;
+};
 function policy(f, mark) {
   const had = policies.get(f);
   if (had?.mark === mark) return had.text;
-  const own = [...fs.readFileSync(f, 'utf8').matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`),
-    text = `default-src 'self'; script-src 'self' ${own.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`;
+  const text = policyOf(fs.readFileSync(f, 'utf8'));
   policies.set(f, { mark, text });
   return text;
 }
