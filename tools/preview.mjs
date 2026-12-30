@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { policyOf } from '../server/server.mjs';
 import { openWeb } from '../server/window.mjs';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)),
-  LIGHT = fileURLToPath(new URL('./light/', import.meta.url)), // smaller pictures, made by pipeline/light.py
+  LIGHT = fileURLToPath(new URL('./light/', import.meta.url)), // smaller pictures, made by pipeline/preview_pictures.py
   MARK = '.agent-office-preview',
   COUNTS = 'https://gateway.umami.is', // where cloud.umami.is/script.js sends to
 
@@ -87,7 +87,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     const light = makePreview(to, counter);
     const size = fs.readdirSync(to, { recursive: true, withFileTypes: true }).reduce((n, f) => n + (f.isFile() ? fs.statSync(path.join(f.parentPath, f.name)).size : 0), 0);
     console.log(`The preview is in ${to}, ${Math.round(size / 1e6)} MB. ${counter ? 'It counts visits.' : 'It counts no visits.'}`);
-    console.log(light ? `${light} pictures are the smaller ones.` : 'All pictures are the big ones, which can be too much for a phone. For smaller ones run first: python pipeline/light.py');
+    console.log(light ? `${light} pictures are the smaller ones.` : 'All pictures are the big ones, which can be too much for a phone. For smaller ones run first: python pipeline/preview_pictures.py');
     if (args.includes('--open')) {
       const { url } = await servePreview(to, { port: 4320 }).catch(() => servePreview(to)); // 4320 can be taken
       console.log(`\nLook at it here: ${url}\nCtrl+C ends it.`);

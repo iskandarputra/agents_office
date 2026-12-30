@@ -85,7 +85,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 npm run preview                    # makes it and opens it in your browser. Ctrl+C ends it
 node tools/preview.mjs             # only makes tools/out/preview, about 100 MB of plain files
 node tools/preview.mjs some/folder # an empty folder, or an earlier preview
-python pipeline/light.py           # once before, for smaller pictures. Needs Pillow
+python pipeline/preview_pictures.py # once before, for smaller pictures. Needs Pillow
 ```
 
 Without the smaller pictures the preview works too, but it loads about 15 MB more and can take too much memory for a phone. The workflow for GitHub Pages makes them by itself. The app always has the big ones.
