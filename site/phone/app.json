@@ -1,0 +1,1 @@
+{ "name": "Agent office", "short_name": "Office", "start_url": "/", "display": "standalone", "background_color": "#101416", "theme_color": "#101416", "icons": [{ "src": "icon.png", "sizes": "256x256", "type": "image/png" }] }

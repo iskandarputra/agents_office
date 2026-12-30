@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+globalThis.document ??= { activeElement: null };
+
 const source = readFileSync(new URL('../site/phone/phone.js', import.meta.url), 'utf8');
-const sessionSource = source.slice(source.indexOf('function session(a)'), source.indexOf('/** Cards stay'));
+const list = { append() {} }, page = () => ({ lastElementChild: list });
+const sessionSource = source.slice(source.indexOf('function session(a)'), source.indexOf('/** Sentences that'));
 const lookStart = source.indexOf('let looking = false, lookAgain = false;');
 const lookSource = source.slice(lookStart === -1 ? source.indexOf('async function look()') : lookStart, source.indexOf('const code ='));
-const el = (tag, cls, ...children) => ({ tag, children, value: '', disabled: false, hidden: false, setAttribute() {} });
+const el = (tag, cls, ...children) => ({ tag, children, value: '', disabled: false, hidden: false, setAttribute() {}, contains: () => false });
 const button = (label, onclick) => ({ label, onclick, disabled: false });
 const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
 
@@ -17,10 +20,10 @@ function messageFixture() {
     submitted.push(body.text);
     pending.push(resolve);
   });
-  const session = Function('el', 'button', 'ask', 'look', 'STATE', sessionSource + '\nreturn session;')(
-    el, button, ask, () => refreshes.push(true), { idle: 'Finished' });
+  const session = Function('el', 'button', 'ask', 'look', 'STATE', '$', 'group', sessionSource + '\nreturn session;')(
+    el, button, ask, () => refreshes.push(true), { idle: 'Finished' }, page, () => 'gdone');
   const view = session({ id: 'synthetic', name: 'Example', write: true });
-  const detail = view.box.children[2], t = detail.children[1], send = detail.children[2];
+  const detail = view.box.children.find(x => x.tag === 'details'), t = detail.children.find(x => x.tag === 'textarea'), send = detail.children.find(x => x.label === 'Send');
   view.set({ state: 'idle', write: true });
   const type = text => { t.value = text; t.oninput?.(); };
   return { view, t, send, type, pending, submitted, refreshes };

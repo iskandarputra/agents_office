@@ -10,7 +10,7 @@
 - **The Antigravity CLI itself.** It couldn't be downloaded where this was made. The hook follows its documentation and the changelog up to 1.6.4, and was run with messages written from them. The Antigravity desktop app wasn't tried at all.
 - **OpenCode, Gemini CLI, Copilot CLI and Qwen Code with a real login.** OpenCode 1.19.6, Gemini CLI 0.74.1, Copilot CLI 1.0.129 and Qwen Code 0.34.0 were run for real, with a stand-in model, on Linux only. Copilot asked no permission question in those runs, so its waving follows its documentation.
 - **New task on Windows.** There the text is typed once the session shows up, instead of given at the start. This was never run. It needs a connected tool.
-- **The phone page on a real phone.** It ran in Chromium with a phone's size, on one computer. Safari and Android's warning about the certificate weren't seen. A firewall can block it.
+- **The phone page on a real phone.** It ran in Chromium with a phone's size, on one computer. Safari and Android's warning about the certificate weren't seen, nor the icon on a home screen, nor whether scanning the ntfy code opens its app. On an iPhone, a page opened from the home screen may have to be connected again. People's faces aren't on the phone, because who looks like whom is kept only in the office's own window. A firewall can block it.
 - **The icon near the clock.** On Linux it was tried with a stand-in for the desktop, not on a real panel. On Windows and macOS only the build checks that it starts. Desktops without `gjs` have none.
 - **Starting with the computer.** The entries were written and taken out again. Nobody has signed in with one yet.
 - **Speaking.** The browser's part was replaced by a stand-in. No real voice was heard.

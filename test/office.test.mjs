@@ -1612,6 +1612,8 @@ import { noticeText } from '../site/js/alerts.js';
 import https from 'node:https';
 import { certificate } from '../server/cert.mjs';
 import { addresses } from '../server/remote.mjs';
+import { Turns } from '../server/turns.mjs';
+import { lines as changedLines } from '../site/js/lines.js';
 import { entry, autostart, setAutostart } from '../server/autostart.mjs';
 import { helper, line, Tray } from '../server/tray.mjs';
 import { plugin, plugins, frame } from '../server/plugins.mjs';
@@ -2966,6 +2968,29 @@ test('the phone page: encrypted, a key of its own that a code gives once, and no
     o.control.wait('s1', (x) => (text = x));
     assert.equal((await call('/api/say', { key, body: { session: 's1', text: ' go on ' } }))[0], 200);
     assert.equal(text, 'go on');
+    // stopping, the day in numbers and a task: names and numbers, never a folder's path
+    assert.match((await call('/api/stop', { key, body: { session: 's1' } }))[1].error, /only be stopped where/);
+    assert.equal((await call('/api/stop', { body: { session: 's1' } }))[0], 401);
+    assert.equal((await call('/api/stop', { key }))[0], 405);
+    assert.equal((await call('/api/form'))[0], 401);
+    const day = (await call('/api/now', { key }))[1];
+    assert.deepEqual([day.agents[0].stop, day.today.tasks], [false, { todo: 0, run: 0, done: 0 }]);
+    const work = fs.realpathSync(tmp());
+    if (!missing()) o.terminals.open({ cwd: work });
+    const form = (await call('/api/form', { key }))[1];
+    if (!missing()) {
+      assert.deepEqual(form.places.map((x) => x.name), [path.basename(work)]);
+      assert.ok(!JSON.stringify([form, day]).includes(path.dirname(work)), 'no paths');
+      o.terminals.known = { at: Date.now(), list: [] };
+      assert.match((await call('/api/task', { key, body: { text: 'x', tool: 'claude', place: form.places[0].id } }))[1].error, /Connect Claude Code/);
+      const { tools } = o.terminals;
+      o.terminals.tools = () => [{ id: 'claude', name: 'Claude Code', connected: true, accounts: [] }];
+      assert.equal((await call('/api/task', { key, body: { text: 'Try this', tool: 'claude', place: form.places[0].id, start: true, dir: '/etc' } }))[0], 200);
+      const [t] = o.tasks.all.values();
+      assert.deepEqual([t.text, t.state, t.dir, o.terminals.running], ['Try this', 'todo', work, 1], 'on the board, in that project, and not started');
+      o.terminals.tools = tools;
+    }
+    for (const place of [work, '/etc', '../..', undefined]) assert.match((await call('/api/task', { key, body: { text: 'x', tool: 'claude', place } }))[1].error, /Choose a project/);
     // the same code again: one of the two wasn't your phone, so neither may go on
     assert.equal((await call('/api/open', { body: { code } }))[0], 410);
     assert.equal((await call('/api/now', { key }))[0], 401);
@@ -3280,6 +3305,7 @@ test('the phone gets every file that its page loads', () => {
       for (const [, x] of at(f).matchAll(/^import [^'"]*['"](\.[^'"]+)['"]/gm)) look(path.posix.join(path.posix.dirname(f), x));
     };
   look('js/control.js');
+  for (const [, x] of at('phone/phone.js').matchAll(/^import [^'"]*['"]\.\/([^'"]+)['"]/gm)) look(x);
   assert.ok(seen.has('js/office.js'));
   for (const f of seen) assert.ok(known.includes(`'/${f}'`), `${f} isn't in the list in remote.mjs`);
 });
@@ -3425,4 +3451,40 @@ test('a shell: the folder follows cd, names of files are found there, and exit t
     await o.close();
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+});
+
+test('what a turn did, in numbers: each file once, no refused change, and nothing while it runs', () => {
+  const t = new Turns(),
+    ev = (type, ts, x = {}) => t.feed({ type, ts, agent: 's', ...x }),
+    edit = (n, text, ok = true) => (ev('tool.start', n, { kind: 'edit', call: `${n}`, text }), ev(ok ? 'tool.end' : 'tool.error', n + 1, { call: `${n}` }));
+  ev('turn.start', 1000);
+  edit(1010, 'Editing a.js');
+  edit(1020, 'Editing a.js');
+  edit(1030, 'Editing b.js');
+  edit(1040, 'Editing c.js', false);
+  ev('tool.start', 1050, { kind: 'run', text: 'Running npm test' });
+  ev('tool.start', 1060, { kind: 'edit', agent: 's/1', parent: 's' });
+  assert.equal(t.of('s'), null);
+  ev('turn.end', 61000);
+  assert.deepEqual(t.of('s'), { steps: 5, files: 2, ms: 60000 });
+  ev('turn.start', 62000);
+  ev('turn.end', 63000);
+  assert.equal(t.of('s'), null, 'only talked');
+  ev('agent.leave', 64000);
+  assert.equal(t.all.size, 0);
+});
+test('changed lines: every line of both texts is there, whatever their size', () => {
+  const both = (a, b) => {
+    const l = changedLines(a, b);
+    assert.equal(l.filter(([s]) => s !== '+').map(([, t]) => t).join('\n'), a);
+    assert.equal(l.filter(([s]) => s !== '-').map(([, t]) => t).join('\n'), b);
+    return l.map(([s, t]) => s + t).join('|');
+  };
+  assert.equal(both('a\nb\nc', 'a\nx\nc'), ' a|-b|+x| c');
+  assert.equal(both('a', 'a\na'), ' a|+a');
+  both('', 'new\n');
+  both('gone', '');
+  both('a\nb\na\nb', 'b\na\nb\na');
+  both('  x\n\n', '\tx\n');
+  both(Array.from({ length: 700 }, (_, i) => `a${i}`).join('\n'), Array.from({ length: 700 }, (_, i) => `b${i}`).join('\n'));
 });

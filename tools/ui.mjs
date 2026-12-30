@@ -396,6 +396,9 @@ if (!only || only === 'same') {
         assert.match(await text(p, '#sauton'), /another folder/);
         assert.ok(await p.isDisabled('#sauto'));
         assert.match(await text(p, '#sphoneu'), /^https:\/\/ntfy\.sh\/office-/);
+        assert.ok(await shown(p, '#sphoneq svg'));
+        await p.locator('#sphoneo').scrollIntoViewIfNeeded();
+        await shot(p, 'setup-alert');
         await p.fill('#srepos', 'nonsense');
         await p.click('#sgit button');
         await said(p, "doesn't look like a repository");
@@ -423,9 +426,11 @@ if (!only || only === 'same') {
         m.on('pageerror', (e) => bad.push(e.message));
         try {
           office.take([
-            { type: 'agent.arrive', agent: 'ph1', project: 'shop-api', source: 'claude-code' },
-            { type: 'agent.arrive', agent: 'ph2', project: 'website', source: 'claude-code' },
+            { type: 'agent.arrive', agent: 'ph1', project: 'shop-api', source: 'claude-code', ts: Date.now() - 500000 },
+            { type: 'agent.arrive', agent: 'ph2', project: 'website', source: 'claude-code', ts: Date.now() - 500000 },
           ]);
+          const t0 = Date.now(),
+            turn = (agent) => [['turn.start', 400], ['tool.start', 300], ['tool.end', 200], ['turn.end', 1]].map(([type, s]) => ({ type, agent, source: 'claude-code', ts: t0 - s * 1000, ...(type[1] === 'o' ? { call: '1', kind: 'edit', text: 'Editing a.js' } : {}) }));
           let got = null,
             told = '';
           const review = 'Publish the package\n' + Array.from({ length: 40 }, (_, i) => `Review detail ${i + 1}`).join('\n');
@@ -455,15 +460,59 @@ if (!only || only === 'same') {
           await m.waitForTimeout(500);
           await shot(m, 'phone-answered');
           assert.deepEqual(got, { behavior: 'allow' });
-          const c = m.locator('#list .card', { hasText: 'website' });
+          const c = m.locator('.rows .card', { hasText: 'website' });
           await c.locator('summary').click();
+          await c.locator('.chips button', { hasText: 'Run the tests' }).click();
+          assert.equal(await c.locator('textarea').inputValue(), 'Run the tests');
+          assert.equal(told, '', 'a tap only fills the field');
           await c.locator('textarea').fill('Go on');
-          await c.locator('button').click();
-          await m.waitForFunction(() => /Sent/.test(document.getElementById('list').textContent));
+          await c.locator('button', { hasText: 'Keep what I wrote' }).click();
+          assert.equal(await c.locator('.mine').count(), 1);
+          await shot(m, 'phone-says');
+          await c.locator('.mine button').nth(1).click();
+          assert.equal(await c.locator('.mine').count(), 0);
+          await c.locator('button.main').click();
+          await m.waitForFunction(() => /Sent/.test(document.querySelector('main').textContent));
           assert.equal(told, 'Go on');
+          // an edit in colours, what a session did, the day, stopping with a second tap, and a task for the board
+          const stopped = [],
+            tasks = [],
+            { can, stop, form, task, today } = office.remote;
+          Object.assign(office.remote, { can: (id) => id === 'ph1' && !stopped.length, stop: async (id) => void stopped.push(id), form: () => ({ tools: [{ id: 'claude', name: 'Claude Code' }], places: [{ id: 'x1', name: 'shop-api' }] }), task: async (j) => void tasks.push(j), today: () => ({ work: 5.2 * 3600e3, tasks: { todo: 2, run: 1, done: 4 }, limits: [{ name: 'Claude Code', account: 'work', windows: [{ name: 'Week', used: 92, resets: Date.now() / 1000 + 90000 }, { name: '5 hours', used: 31, resets: Date.now() / 1000 + 5000 }] }] }) });
+          office.take([{ type: 'turn.start', agent: 'ph1', source: 'claude-code' }, { type: 'agent.arrive', agent: 'ph3', project: 'docs', source: 'claude-code', ts: t0 - 500000 }, ...turn('ph3')]);
+          await m.waitForFunction(() => /1 step, 1 file changed, 7 min/.test(document.getElementById('gdone').textContent) && /92%/.test(document.getElementById('today').textContent));
+          await m.evaluate(() => scrollTo(0, 0));
+          await shot(m, 'phone-day');
+          const s = m.locator('#gwork .card', { hasText: 'shop-api' }).locator('.stop');
+          await s.click();
+          assert.deepEqual([await s.textContent(), stopped.length], ['Stop it now?', 0]);
+          await s.click();
+          await m.waitForFunction(() => document.getElementById('done').textContent === 'Stopped');
+          assert.deepEqual(stopped, ['ph1']);
+          await m.click('#addb');
+          await m.waitForFunction(() => document.getElementById('addp').options.length === 1);
+          await m.fill('#addx', 'Try a darker header');
+          await shot(m, 'phone-task');
+          await m.click('#addgo');
+          await m.waitForFunction(() => document.getElementById('done').textContent === 'It’s on the board');
+          assert.deepEqual(tasks, [{ text: 'Try a darker header', tool: 'claude', place: 'x1' }]);
+          office.control.ask({ session: 'ph1', tool: 'Edit', input: { file_path: '/shop/a.js', old_string: 'const a = 1;\nlet b = 2;\nrun(a);', new_string: 'const a = 1;\nlet b = 3;\nlet c = 4;\nrun(a);', replace_all: true } }, () => {});
+          await m.waitForSelector('.diff');
+          assert.equal(await m.locator('.diff').textContent(), '  const a = 1;\n- let b = 2;\n+ let b = 3;\n+ let c = 4;\n  run(a);\n');
+          assert.match(await text(m, '#asks'), /a\.js[^]*replace all/);
+          await m.evaluate(() => scrollTo(0, 0));
+          await m.waitForTimeout(1000);
+          await shot(m, 'phone-edit');
+          assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways');
+          // closed and opened again: still connected
+          const again = await ctx.newPage();
+          await again.goto(url.split('#')[0]);
+          await again.waitForFunction(() => document.body.className === 'on');
+          await again.close();
+          Object.assign(office.remote, { can, stop, form, task, today });
           await p.waitForFunction(() => /Your phone is connected/.test(document.getElementById('sremotes').textContent));
           await shot(p, 'setup-remote-on');
-          const m2 = await ctx.newPage();
+          const m2 = await (await p.context().browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, ignoreHTTPSErrors: true })).newPage();
           await m2.goto(url.split('#')[0]);
           await m2.waitForFunction(() => document.body.className === 'new');
           await shot(m2, 'phone-new');

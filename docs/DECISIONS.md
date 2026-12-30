@@ -133,7 +133,9 @@ What was chosen, why, and what would be a reason to change it.
 | A copy lies inside its project | Tools ask whether you trust a folder. One that trusts the project trusts what is in it. Elsewhere, each copy would ask again |
 | A limit or budget holds back new tasks, and stops none | Stopping in the middle leaves half-done files |
 | At night a question waits | A "yes" from the office would be one you didn't give |
-| The phone gets a server of its own | The main one can open terminals. A separate one with four calls can't, whatever goes wrong |
+| The phone gets a server of its own | The main one can open terminals. A separate one with a few calls can't, whatever goes wrong |
+| The phone's key stays in its browser while the page is on | A message on the phone opens a new tab, and scanning again each time would be a nuisance. Switching off, 12 hours or quitting the office makes it worthless |
+| A task from the phone only waits on the board | Whoever has the phone shouldn't be able to start something in a folder that nobody looks at |
 | The phone page is off at every start | A door to the network shouldn't stay open because somebody forgot it |
 | A certificate made by the office, with a warning on the phone | Without one, others in the network could read along. A real one needs a name on the internet |
 | The icon near the clock is a small program of each system | Node can't draw one, and a library for it would need `npm install` |
