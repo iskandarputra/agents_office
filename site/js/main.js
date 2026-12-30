@@ -24,6 +24,8 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
+import { rows, sum } from './team.js';
+import { Teams } from './teamsign.js';
 import { TermSettings } from './termset.js';
 import { Lock } from './lock.js';
 import { Session } from './session.js';
@@ -617,6 +619,7 @@ let room,
   cubeCam,
   tod = 1,
   envDirty = 0;
+let teams;
 const ring = new THREE.Mesh(
   new THREE.RingGeometry(0.36, 0.395, 64).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0x35c7a5, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -898,11 +901,6 @@ function offPanel(a) {
 }
 function roster() {
   header();
-  const W = sim.waiting || [];
-  $('more').hidden = !W.length;
-  if (W.length)
-    $('more').textContent =
-      `${W.length} more ${W.length > 1 ? 'are' : 'is'} working, but the room is full: ${W.map((x) => `${x.name} (${x.text})`).join(', ')}`;
   const offs = sim.agents.filter((a) => a.off);
   $('offs').hidden = !offs.length;
   $('offh').textContent = `Off duty (${offs.length})`;
@@ -914,22 +912,98 @@ function roster() {
   $('rosterb').classList.toggle('on', !!need);
   const short = need ? (need > 1 ? `${need} need you` : '1 needs you') : 'Agents';
   if ($('rosterb').lastChild.textContent !== short) $('rosterb').lastChild.textContent = short;
-  // who needs you first, then in the order they came, helpers right under their session
-  const place = (a) => (a.off ? a.i : (a.order ?? a.i)),
-    boss = (a) => sim.ids?.get(a.d?.parent) || a,
-    by = (a, b) =>
-      (asks(b) ? 1 : 0) - (asks(a) ? 1 : 0) ||
-      place(boss(a)) - place(boss(b)) ||
-      (boss(a) !== a) - (boss(b) !== b) ||
-      place(a) - place(b);
-  people($('list'), sim.agents.filter((a) => !a.off).sort(by));
-  people($('offlist'), offs.sort(by));
+  team();
+  people($('offlist'), offs.sort((a, b) => a.i - b.i));
+}
+const unfolded = new Set(), // sessions whose helpers all show
+  extra = new Map(); // rows that stand for nobody in the room: a team, or somebody without a seat
+/** The list: who needs you first, then in the order they came, helpers right under their session. A big team is folded into one row. */
+function team() {
+  const seen = new Set(),
+    own = (key, d) => {
+      seen.add(key);
+      if (extra.has(key)) return extra.get(key);
+      const li = el('li'),
+        b = el('button');
+      b.type = 'button';
+      b.append(el('i'), el('b'), el('span'));
+      b.children[0].setAttribute('aria-hidden', true);
+      if (key.startsWith('team ')) {
+        b.className = 'team';
+        b.onclick = () => {
+          unfolded.delete(d.id) || unfolded.add(d.id);
+          team();
+        };
+      } else {
+        b.className = 'away';
+        b.onclick = () => {
+          const boss = sim.ids.get(d.parent);
+          if (boss) select(boss);
+          else ui.say('There’s no free seat for this one. It works all the same.');
+        };
+      }
+      li.append(b);
+      extra.set(key, li);
+      return li;
+    };
+  const order = [],
+    shows = new Set();
+  for (const r of rows(sim.stats.agents, unfolded, sel?.d?.id)) {
+    if (r.fold) {
+      const li = own(`team ${r.fold.id}`, r.fold),
+        b = li.firstChild,
+        [i, t, s] = b.children,
+        n = String(r.kids.length);
+      b.setAttribute('aria-expanded', r.open);
+      if (i.textContent !== n) i.textContent = n;
+      if (t.textContent !== `${n} helpers`) t.textContent = `${n} helpers`;
+      const x = sum(r.fold, r.kids);
+      if (s.textContent !== x) s.textContent = x;
+      b.classList.toggle('need', r.kids.some((k) => k.state === 'need'));
+      order.push(li);
+      continue;
+    }
+    const a = sim.ids.get(r.d.id);
+    if (a) {
+      shows.add(a);
+      order.push(a.btn.parentNode);
+      people(null, [a]);
+      continue;
+    }
+    const li = own(r.d.id, r.d),
+      b = li.firstChild,
+      need = r.d.state === 'need',
+      text = need ? 'Needs you' : r.d.text || 'Working';
+    if (b.children[1].textContent !== r.d.name) b.children[1].textContent = r.d.name;
+    if (b.children[2].textContent !== text) b.children[2].textContent = text;
+    b.classList.toggle('sub', !!r.sub);
+    b.classList.toggle('need', need);
+    b.children[0].style.setProperty('--c', STATE[need ? 'need' : r.d.state === 'think' ? 'think' : ['idle', 'failed'].includes(r.d.state) ? (r.d.state === 'idle' ? 'rest' : 'failed') : 'work'][1]);
+    order.push(li);
+  }
+  for (const [k, li] of extra)
+    if (!seen.has(k)) {
+      li.remove();
+      extra.delete(k);
+    }
+  // somebody who is just leaving has no session any more. In a folded team nobody sees them go
+  for (const a of sim.agents)
+    if (!a.off && !shows.has(a)) {
+      const folded = sim.stats.agents.some((d) => d.id === a.d?.id) || extra.has(`team ${a.d?.parent}`);
+      a.btn.parentNode.hidden = folded;
+      order.push(a.btn.parentNode);
+      people(null, [a]);
+    } else if (!a.off) a.btn.parentNode.hidden = false;
+  order.forEach((li, i) => $('list').children[i] !== li && $('list').insertBefore(li, $('list').children[i] || null));
+  const all = (sim.waiting || []).length;
+  $('more').hidden = !all;
+  if (all) $('more').textContent = `${all} ${all > 1 ? 'work' : 'works'} without a seat in the room.`;
 }
 function people(L, order) {
   order.forEach((a, i) => {
     const b = a.btn,
       s = STATE[a.state];
-    if (L.children[i] !== b.parentNode) L.insertBefore(b.parentNode, L.children[i]);
+    if (L && L.children[i] !== b.parentNode) L.insertBefore(b.parentNode, L.children[i]);
     if (b._s !== a.state + a.doing + a.name + a.says) {
       b._s = a.state + a.doing + a.name + a.says;
       b.children[1].textContent = a.name;
@@ -1279,6 +1353,7 @@ function firstLooks(agents) {
 function open() {
   staff ||= new Staff(lib, room, scene, () => sim.looks());
   sim = new Live(lib, room, scene);
+  teams = new Teams(scene);
   sim.onJoin = join;
   sim.onLeave = gone;
   sim.onEvent = () => {};
@@ -1613,6 +1688,7 @@ function frame(ms, first, dry) {
   }
   scr.theme = LOOK.theme || 'hq';
   scr.update(first ? 1 : dt, sim);
+  teams.update(sim, sel, first ? 1 : dt);
   const hi = !cam.out && !indoors(camera.position);
   if (hi !== ceilHidden) showCeil(!hi);
   beyond(hi);

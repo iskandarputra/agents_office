@@ -64,6 +64,7 @@ export class State {
       fails: null, // { text, n }: a step that keeps failing
       tasks: 0,
       done: 0,
+      helped: 0, // helpers that finished since you last gave it something to do
       log: [],
     };
     if (e.parent) a.turn = true;
@@ -82,6 +83,8 @@ export class State {
       if (!a) return false;
       if (e.ts < a.first) return false;
       if (e.term && a.term && e.term !== a.term) return this.gone.delete(e.agent), false; // it goes on in another terminal
+      const boss = this.agents.get(a.parent);
+      if (boss) boss.helped++;
       this.drop(a);
       return true;
     }
@@ -130,7 +133,10 @@ export class State {
         a.failed = a.stopped = a.tidy = false;
         a.run.clear();
         clear();
-        if (e.role !== 'auto') a.ask = e.text || '';
+        if (e.role !== 'auto') {
+          a.ask = e.text || '';
+          a.helped = 0;
+        }
         this.note(
           a,
           e,

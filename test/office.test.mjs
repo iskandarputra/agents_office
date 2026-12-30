@@ -19,6 +19,7 @@ import { fromCopilot } from '../server/sources/copilot.mjs';
 import { OpenCode } from '../server/sources/opencode.mjs';
 import { Updates, newer, fileFor } from '../server/update.mjs';
 import { missing, find, surroundings, folders as subfolders } from '../server/terminal.mjs';
+import { rows as teamRows, sum as teamSum } from '../site/js/team.js';
 import { Kept } from '../server/kept.mjs';
 import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { talk, lines, tidy } from '../server/talk.mjs';
@@ -2208,6 +2209,26 @@ test('terminal: only with the key of the page, really a terminal, nothing kept, 
   }
 });
 
+test('a big team: one row that unfolds, who needs you always shows, and the finished ones are counted', () => {
+  const kid = (i, state = 'work') => ({ id: `s/${i}`, parent: 's', name: i % 2 ? 'Explore' : 'reviewer', state }),
+    all = [{ id: 'q', parent: null, name: 'quiet one', state: 'work' }, { id: 's', parent: null, name: 'shop', state: 'work', helped: 2 }, ...Array.from({ length: 20 }, (_, i) => kid(i, i === 7 ? 'need' : 'work'))],
+    ids = (l) => l.map((r) => r.d?.id || `fold ${r.fold.id} ${r.kids.length}`);
+  assert.deepEqual(ids(teamRows(all)), ['s', 'fold s 20', 's/7', 'q']);
+  assert.deepEqual(ids(teamRows(all, new Set(), 's/4')), ['s', 'fold s 20', 's/7', 's/4', 'q'], 'the one you chose stays');
+  assert.equal(teamRows(all, new Set(['s'])).length, 23);
+  assert.deepEqual(ids(teamRows(all.slice(0, 5))), ['q', 's', 's/0', 's/1', 's/2'], 'a few just stand there');
+  assert.equal(teamSum(all[1], all.slice(2)), '1 needs you, 19 working, 2 done');
+  const st = new State(),
+    t = Date.now() - 9000,
+    ev = (type, ms, x = {}) => st.feed({ v: 1, type, agent: 's', source: 'claude-code', ts: t + ms, ...x });
+  ev('turn.start', 0);
+  ev('agent.arrive', 10, { agent: 's/1', parent: 's', name: 'Explore' });
+  ev('agent.leave', 20, { agent: 's/1', parent: 's' });
+  ev('turn.start', 30, { role: 'auto' });
+  assert.equal(st.snapshot()[0].helped, 1);
+  ev('turn.start', 40);
+  assert.equal(st.snapshot()[0].helped, 0);
+});
 test('one session in two terminals: it belongs to the newer one, and a late goodbye from the old one changes nothing', () => {
   const s = new State(),
     t = Date.now() - 60e3,
