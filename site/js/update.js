@@ -3,7 +3,7 @@ import { call } from './office.js';
 const $ = (i) => document.getElementById(i),
   KEY = 'agent-office.later';
 /** The version of this page. After an update the page is new already, while the program that runs can still be the old one. */
-export const VERSION = '1.16.0';
+export const VERSION = '1.17.0';
 const newer = (a, b) => !!a && !!b && a.localeCompare(b, 'en', { numeric: true }) > 0;
 /** The version that is installed but doesn't run yet, or ''. */
 export const waiting = (now) => (now?.installed ? now.installed : newer(VERSION, now?.version) ? VERSION : '');
