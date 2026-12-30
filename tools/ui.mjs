@@ -451,6 +451,9 @@ if (!only || only === 'same') {
           await shot(m, 'phone-page');
           await m.click('.need button.main');
           await m.waitForSelector('.need', { state: 'detached' });
+          assert.equal(await text(m, '#done'), 'Allowed');
+          await m.waitForTimeout(500);
+          await shot(m, 'phone-answered');
           assert.deepEqual(got, { behavior: 'allow' });
           const c = m.locator('#list .card', { hasText: 'website' });
           await c.locator('summary').click();
@@ -459,6 +462,12 @@ if (!only || only === 'same') {
           await m.waitForFunction(() => /Sent/.test(document.getElementById('list').textContent));
           assert.equal(told, 'Go on');
           await p.waitForFunction(() => /Your phone is connected/.test(document.getElementById('sremotes').textContent));
+          await shot(p, 'setup-remote-on');
+          const m2 = await ctx.newPage();
+          await m2.goto(url.split('#')[0]);
+          await m2.waitForFunction(() => document.body.className === 'new');
+          await shot(m2, 'phone-new');
+          await m2.close();
           await p.uncheck('#sremote');
           await p.waitForSelector('#sremoteo', { state: 'hidden' });
           await m.waitForFunction(() => /can’t be reached/.test(document.getElementById('said').textContent), null, { timeout: 15000 });

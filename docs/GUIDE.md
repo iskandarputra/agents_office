@@ -123,10 +123,10 @@ Use the office's own window, or open that private link. When somebody waves, cli
 
 ## From your phone
 
-**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn.
+**Settings**, **Set up**, **Answer from my phone**: scan the code, and a small page on your phone shows who needs you. You see the whole question there, answer it, or write to a session that has finished its turn. Each session shows how it's doing and for how long.
 
 - Off until you switch it on, and off again when you quit the office, or after 12 hours. The code works for one phone, once, for 5 minutes.
-- Your phone has to be in the same network as the computer. Its browser warns once about the certificate, because the office makes it itself.
+- Your phone has to be in the same network as the computer. If the computer is in several, choose the right one under the code. Its browser warns once about the certificate, because the office makes it itself.
 - **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
 - If your phone can't reach the computer, its firewall may block port 4318.
 

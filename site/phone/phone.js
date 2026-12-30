@@ -24,19 +24,53 @@ async function ask(what, body) {
     const r = await fetch(`api/${what}`, { method: body ? 'POST' : 'GET', headers: { 'x-office-key': key, ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store' }),
       j = await r.json();
     if (r.status === 401 || r.status === 410) over = true;
+    if (what === 'now') paint(r.ok ? j : null);
     return r.ok ? j : { error: j.error || 'That didn’t work.' };
   } catch {
+    if (what === 'now') paint(null);
     return { error: 'Your computer can’t be reached. Is it on, in the same network, and is the phone page still switched on?', away: true };
   }
 }
+/** Everything around the cards: whether the computer answers, how long each has been like this, and the number in the tab. */
+let asked = 0;
+function paint(r) {
+  document.body.className = over ? 'new' : r ? 'on' : 'away';
+  $('live').textContent = r ? 'Connected' : 'Not connected';
+  if (!r) return;
+  const ago = (t) => {
+    const s = Math.max(0, r.time - t) / 1000;
+    return !t || s < 45 ? '' : s < 3570 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.round(s / 3600)} h`;
+  };
+  // the cards of this answer are made right after this
+  setTimeout(() => {
+    for (const [l, m] of [[r.asks.map((a) => [a.id, a.at]), shown], [r.agents.map((a) => [a.id, a.since]), rows]])
+      for (const [id, t] of l) {
+        const e = (m.get(id)?.box || m.get(id))?.querySelector('time');
+        if (e) e.textContent = ago(t);
+      }
+    $('listh').hidden = !rows.size;
+  });
+  document.title = r.asks.length ? `(${r.asks.length}) Agent office` : 'Agent office';
+  if (r.asks.length > asked) navigator.vibrate?.(60);
+  asked = r.asks.length;
+}
+/** Says that your answer has arrived. */
+function done(text) {
+  $('done').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>';
+  $('done').append(text);
+  $('done').classList.add('show');
+  clearTimeout(done.t);
+  done.t = setTimeout(() => $('done').classList.remove('show'), 2200);
+}
 function question(a) {
-  const box = el('section', 'card need', el('b', '', `${a.name} needs you`)),
+  const box = el('section', 'card need', el('b', '', el('span', '', `${a.name} needs you`), el('time'))),
     row = el('div', 'row'),
     note = el('small'),
     go = (body) => async () => {
       for (const b of row.children) b.disabled = true;
-      const r = await ask('answer', { id: a.id, ...body() });
-      if (!r.error) return look();
+      const x = body(),
+        r = await ask('answer', { id: a.id, ...x });
+      if (!r.error) return done(x.answers ? 'Answer sent' : x.allow ? 'Allowed' : 'Not allowed'), look();
       note.textContent = r.error;
       for (const b of row.children) b.disabled = false;
     };
@@ -86,7 +120,8 @@ function question(a) {
   }
   box.append(row, note);
   yes.disabled = true; // not by a tap that was meant for something else
-  setTimeout(() => (yes.disabled = false), 900);
+  yes.classList.add('wait');
+  setTimeout(() => (yes.classList.remove('wait'), (yes.disabled = false)), 900);
   return box;
 }
 function session(a) {
@@ -110,13 +145,14 @@ function session(a) {
       }
     }, true),
     more = el('details', '', el('summary', '', 'Write to it'), t, send, said),
-    box = el('section', 'card', el('b', '', a.name), text, more);
+    box = el('section', 'card', el('b', '', el('span', '', a.name), el('time')), text, more);
   t.oninput = () => edits++;
   t.rows = 3;
   t.maxLength = 20000;
   t.setAttribute('aria-label', `Write to ${a.name}`);
   return { box, set(x) {
     text.textContent = STATE[x.state] ? `${STATE[x.state]}${['work'].includes(x.state) && x.text ? `: ${x.text}` : ''}` : x.text;
+    box.className = `card ${STATE[x.state] ? x.state : ''}`;
     more.hidden = !x.write && !t.value;
     writable = !!x.write;
     send.disabled = sending || !writable;
@@ -167,7 +203,11 @@ if (/^[0-9a-f]{48}$/.test(code)) {
     key = '';
     $('said').textContent = r.error;
   }
-} else if (!key) $('said').textContent = 'Scan the code on your computer: Settings, Set up, Answer from my phone.';
+}
+if (!key) {
+  document.body.className = 'new';
+  if (!code) $('said').textContent = 'Connect this phone.';
+}
 addEventListener('hashchange', () => location.reload()); // another code, in the same tab
 await look();
 setInterval(() => document.hidden || look(), 3000);

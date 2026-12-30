@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Key, LIMIT } from './control.mjs';
 import { certificate } from './cert.mjs';
 const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site'),
-  FILES = { '/': ['phone/index.html', 'text/html; charset=utf-8'], '/phone.js': ['phone/phone.js', 'text/javascript; charset=utf-8'], '/js/control.js': ['js/control.js', 'text/javascript; charset=utf-8'], '/js/office.js': ['js/office.js', 'text/javascript; charset=utf-8'] },
+  FILES = { '/': ['phone/index.html', 'text/html; charset=utf-8'], '/phone.js': ['phone/phone.js', 'text/javascript; charset=utf-8'], '/font.woff2': ['vendor/font/instrument-sans.woff2', 'font/woff2'], '/js/control.js': ['js/control.js', 'text/javascript; charset=utf-8'], '/js/office.js': ['js/office.js', 'text/javascript; charset=utf-8'] },
   HOURS = 12;
 const OWN = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/, // private networks, and the range that Tailscale uses
   MADE_UP = /^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|cni|flannel|utun)|vEthernet|VirtualBox|VMware/i;
@@ -76,10 +76,11 @@ export class Remote {
       { asks, open } = this.control.view(),
       name = (id) => l.find((a) => a.id === id)?.name || 'A session';
     return {
+      time: Date.now(),
       asks: asks.map((a) => ({ id: a.id, name: name(a.agent), session: a.session, tool: a.tool, input: a.input, at: a.at })),
       agents: l
         .filter((a) => !a.parent && !a.computer)
-        .map((a) => ({ id: a.id, name: a.name, state: a.state, text: a.text, write: open.includes(a.id) || (!!a.term && !a.need && ['idle', 'failed'].includes(a.state)) })),
+        .map((a) => ({ id: a.id, name: a.name, state: a.state, since: a.since, text: a.text, write: open.includes(a.id) || (!!a.term && !a.need && ['idle', 'failed'].includes(a.state)) })),
     };
   }
   serve(q, r) {
@@ -91,7 +92,7 @@ export class Remote {
         'referrer-policy': 'no-referrer',
         'x-frame-options': 'DENY',
         'cross-origin-resource-policy': 'same-origin',
-        'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       });
       r.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
     };

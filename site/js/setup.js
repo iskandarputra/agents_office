@@ -44,6 +44,7 @@ export class Setup {
     $('stray').onchange = (e) => this.send('tray', { on: e.target.checked });
     $('sremote').onchange = (e) => this.remote(e.target.checked);
     $('sremoten').onclick = () => this.remote(true);
+    $('sremotew').onchange = (e) => this.remote(true, e.target.value);
     $('sphonet').onclick = () => this.send('phone-test', {}, 'Sent. Look at your phone.');
     $('sphonec').onclick = async () => {
       try {
@@ -97,13 +98,27 @@ export class Setup {
     }
   }
   /** The page for a phone. The code shows once and is good for five minutes. */
-  async remote(on) {
+  async remote(on, ip) {
     clearInterval(this.pairing);
-    const r = await this.send('remote', { on });
+    const r = await this.send('remote', { on, ip });
     if (!r) return;
     $('sremoteq').replaceChildren(...(r.url ? [picture(r.url)] : []));
+    this.until = r.url ? Date.now() + 5 * 60e3 : 0;
     this.draw();
-    if (r.url) this.pairing = setInterval(() => ($('setup').open ? this.load().then(() => this.draw()) : clearInterval(this.pairing)), 2000);
+    let n = 0;
+    if (r.url)
+      this.pairing = setInterval(() => {
+        if (!$('setup').open) return clearInterval(this.pairing);
+        this.left();
+        if (++n % 2 === 0) this.load().then(() => this.draw());
+      }, 1000);
+  }
+  /** How long the code can still be scanned. */
+  left() {
+    const s = Math.max(0, Math.ceil(((this.until || 0) - Date.now()) / 1000)),
+      there = !!$('sremoteq').firstChild;
+    $('sremoteq').classList.toggle('old', there && !s);
+    $('sremotec').textContent = !there ? '' : s ? `The code works once, for another ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'This code is too old. Show a new one.';
   }
   async show() {
     $('sremoteq').replaceChildren();
@@ -173,7 +188,17 @@ export class Setup {
     $('sremote').checked = m.on;
     $('sremoteo').hidden = !m.on;
     if (!m.on || m.paired) $('sremoteq').replaceChildren();
-    $('sremotes').textContent = m.paired ? 'Your phone is connected. For another one, show a new code.' : $('sremoteq').firstChild ? 'Scan this with the camera of your phone. The code works once, for 5 minutes.' : `Switched on at ${m.at}.`;
+    $('sremotes').textContent = m.paired ? 'Your phone is connected. For another one, show a new code.' : $('sremoteq').firstChild ? 'Scan this with your phone' : `Switched on at ${m.at}.`;
+    $('sremotep').classList.toggle('paired', !!m.paired);
+    $('sremotel').hidden = !$('sremoteq').firstChild;
+    this.left();
+    // a computer can be in several networks, and only one of them is the phone's
+    const nets = m.networks || [];
+    $('sremotei').hidden = nets.length < 2 || !!m.paired;
+    if (document.activeElement !== $('sremotew')) {
+      $('sremotew').replaceChildren(...nets.map((x) => new Option(x, x)));
+      $('sremotew').value = (m.at || '').split(':')[0];
+    }
     $('sphone').checked = !!s.phone;
     $('sphoneo').hidden = !s.phone;
     if (s.phone) $('sphoneu').textContent = s.phone.url;
