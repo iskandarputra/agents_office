@@ -13,6 +13,12 @@ export function sum(boss, kids) {
     rest = kids.length - need - work;
   return [need && `${need} ${need > 1 ? 'need' : 'needs'} you`, work && `${work} working`, rest && `${rest} waiting`, boss.helped && `${boss.helped} done`].filter(Boolean).join(', ');
 }
+/** "Explore 7, reviewer 6" */
+export function kinds(kids) {
+  const n = new Map();
+  for (const k of kids) n.set(k.name, (n.get(k.name) || 0) + 1);
+  return [...n].map(([k, x]) => (x > 1 ? `${k} ${x}` : k)).join(', ');
+}
 /** The rows of the list, from the feed: [{ d }] or [{ fold: session, kids }]. Who needs you comes first, with the whole team. open: the unfolded ones. */
 export function rows(agents, open = new Set(), chosen = '') {
   const ids = new Set(agents.map((a) => a.id)),

@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, stopped, terminal, saver, lock, lockdemo (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, team, stopped, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
@@ -37,6 +37,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/opening.js` and `#load` in `index.html` have the opening, `tools/opening.mjs` takes its two pictures (again after the room, light or first view changed). `server/machine.mjs` and `site/js/machine.js` show how busy the computer is.
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
+- `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
 - `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).

@@ -1982,6 +1982,48 @@ const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'office-conf-')),
   places = ghosttyPlaces({}, conf, 'linux');
 fs.mkdirSync(path.dirname(places.files[0]), { recursive: true });
 fs.writeFileSync(places.files[0], 'font-size = 12\ncursor-style = underline\nbackground = #101820\nbackground-opacity = 0.9\n');
+await part('team', { test, live: true }, async (p, office) => {
+  const e = (x) => ({ source: 'claude-code', account: 'default', project: 'shop-api', ts: Date.now(), ...x }),
+    k = (i, x) => e({ agent: `s1/h${i}`, parent: 's1', name: ['Explore', 'test-runner', 'reviewer'][i % 3], ...x }),
+    rowsNow = () => p.evaluate(() => [...document.querySelectorAll('#list>li')].filter((x) => !x.hidden).length);
+  office.take([e({ type: 'agent.arrive', agent: 's1' }), e({ type: 'turn.start', agent: 's1' })]);
+  office.take(Array.from({ length: 22 }, (_, i) => [k(i, { type: 'agent.arrive' }), k(i, { type: 'tool.start', kind: 'read', text: `Reading file${i}.ts`, call: `c${i}` })]).flat());
+  office.take([20, 21].map((i) => k(i, { type: 'agent.leave' })));
+  await p.waitForFunction(() => office.sim.stats.agents.length === 21);
+  await step(p, 1);
+  await check('team: twenty helpers are one row, and leave seats for others', async () => {
+    assert.equal(await rowsNow(), 2);
+    assert.match(await text(p, '#list .team'), /20 helpers\s*20 working, 2 done/);
+    assert.equal(await p.evaluate(() => office.sim.real.length), 7);
+    assert.match(await text(p, '#more'), /14 work without a seat/);
+  });
+  await check('team: it unfolds to all of them, and folds again', async () => {
+    await p.click('#list .team');
+    assert.equal(await rowsNow(), 22);
+    assert.equal(await p.getAttribute('#list .team', 'aria-expanded'), 'true');
+    await shot(p, 'team');
+    await p.click('#list .team');
+    assert.equal(await rowsNow(), 2);
+  });
+  await check('team: one without a seat that needs you shows, and its question is at its session', async () => {
+    const id = await p.evaluate(() => office.sim.waiting[0].id);
+    office.take([k(Number(id.split('h')[1]), { agent: id, type: 'input.needed', text: 'Needs permission: running git', tool: 'Bash' })]);
+    await p.waitForFunction(() => office.sim.waiting.some((d) => d.state === 'need'));
+    await step(p, 1);
+    assert.equal(await rowsNow(), 3);
+    await p.click('#need');
+    await step(p, 1);
+    assert.equal(await text(p, '#pname'), 'shop-api');
+    assert.match(await text(p, '#ptask'), /: Needs permission: running git/);
+    assert.ok(await shown(p, '#ask'));
+  });
+  await check('team: when the session goes, nothing of it stays', async () => {
+    office.take([e({ type: 'agent.leave', agent: 's1' })]);
+    await p.waitForFunction(() => !office.sim.stats.agents.length);
+    await step(p, 1);
+    assert.equal(await p.locator('#list .team, #list .away').count(), 0);
+  });
+});
 {
   // what stopped with the office: tabs that are still there, and nothing that starts by itself
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-stopped-')),

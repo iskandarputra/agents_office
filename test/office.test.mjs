@@ -970,7 +970,8 @@ test('off duty: agents are counted without the people who relax', () => {
   const main = fs.readFileSync(path.join(here, '..', 'site/js/main.js'), 'utf8'),
     fun = fs.readFileSync(path.join(here, '..', 'site/js/fun/fun.js'), 'utf8'),
     live = fs.readFileSync(path.join(here, '..', 'site/js/live.js'), 'utf8');
-  assert.match(main, /people\(\s*\$\('list'\),\s*sim\.agents\.filter\(\(a\) => !a\.off\)/);
+  assert.match(main, /rows\(sim\.stats\.agents/, 'the list comes from the feed');
+  assert.match(main, /if \(!a\.off && !shows\.has\(a\)\)/);
   assert.match(live, /if \(this\.real\.length >= ROOM_FOR\)/);
   assert.doesNotMatch(fun, /stats\.agents|fetch\(/, 'the off-duty office neither writes to the feed nor calls anyone');
 });

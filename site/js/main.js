@@ -24,7 +24,7 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
-import { rows, sum } from './team.js';
+import { kinds, rows, sum } from './team.js';
 import { Teams } from './teamsign.js';
 import { TermSettings } from './termset.js';
 import { Lock } from './lock.js';
@@ -974,7 +974,10 @@ function team() {
       b = li.firstChild,
       need = r.d.state === 'need',
       text = need ? 'Needs you' : r.d.text || 'Working';
-    if (b.children[1].textContent !== r.d.name) b.children[1].textContent = r.d.name;
+    if (b.children[1].textContent !== r.d.name) {
+      b.children[1].textContent = r.d.name;
+      b.children[0].textContent = r.d.name[0]?.toUpperCase() || '';
+    }
     if (b.children[2].textContent !== text) b.children[2].textContent = text;
     b.classList.toggle('sub', !!r.sub);
     b.classList.toggle('need', need);
@@ -1497,7 +1500,8 @@ function livePanel(a) {
   $('pstate').textContent = `${st[0]} for ${lasted(now - d.since)}`;
   $('pstate').style.setProperty('--c', st[1]);
   $('pth').textContent = 'Now';
-  $('ptask').textContent = d.text;
+  const asker = (!d.need && (sim.waiting || []).find((k) => k.parent === d.id && k.state === 'need')) || d; // a helper without a seat
+  $('ptask').textContent = asker === d ? d.text : `${asker.name}: ${asker.text}`;
   $('pdoing').textContent = d.ask ? `You asked: ${d.ask}` : '';
   $('prog').hidden = !d.tasks;
   if (d.tasks) {
@@ -1506,7 +1510,7 @@ function livePanel(a) {
     $('ppc').textContent = `${d.done} of ${d.tasks}`;
   }
   const mine = !replay.on && !yours.set.present; // answering needs the real session and the whole request on screen
-  control.show(mine ? d : null);
+  control.show(mine ? asker : null);
   session.card(mine ? d : null);
   if (!mine) $('ask').hidden = true;
   const f = [
@@ -1519,7 +1523,7 @@ function livePanel(a) {
     ['Tokens', used && `${short(used.in + used.write)} in, ${short(used.out)} out`],
     ['Steps taken', d.tools],
     ['Failed steps', d.errors],
-    ['Helpers', kids.map((k) => k.name).join(', ')],
+    ['Helpers', kinds(kids)],
   ].filter((x) => x[1]);
   $('facts').hidden = false;
   $('facts').replaceChildren(...f.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', String(v))]));
@@ -1822,7 +1826,8 @@ $('follow').onclick = () => {
   followed();
 };
 $('need').onclick = () => {
-  const a = sim.agents.filter(asks),
+  // a helper without a seat is answered at its session's desk
+  const a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent))])].filter(Boolean),
     b = a[(a.indexOf(sel) + 1) % a.length];
   if (b) select(b);
 };

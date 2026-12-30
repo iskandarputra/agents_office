@@ -66,7 +66,8 @@ What was chosen, why, and what would be a reason to change it.
 - **Work counts the agents' time and says so.** No hourly rate and no invoice total: agents' hours aren't the user's hours, and a ready-made amount would invite billing them as such. Where time is uncertain it's left out, so the number is rather too low than too high.
 - **Uniforms only come when you choose them.** A pilot at a desk is fun if you wanted one, and puzzling if you didn't.
 - **Ten people in total off duty and working, thirteen at most when all have work.** A fuller room costs frames. The 65 characters take turns: each day starts with others, and now and then one goes home and another comes in.
-- **Thirteen places.** That's eight desks and five meeting chairs. More agents are listed by name as waiting for a place. A second floor would be the way to grow.
+- **Thirteen places.** That's eight desks and five meeting chairs. More agents are in the list without a person. A second floor would be the way to grow.
+- **At most six helpers of one session get a person.** Otherwise one session with twenty helpers takes every seat, and a full room costs frames. A sign over its desk lists all of them, so nobody is left out.
 
 ## Live feed
 

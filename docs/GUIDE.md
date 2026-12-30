@@ -20,6 +20,9 @@ Everything the office can do, one part at a time. New here? Start with the [READ
 | A dark tag that says it's finished, and the person relaxes with the others | The session is open and waiting for your next message |
 | A light tag with a first name | Off duty. Not a session |
 | A second person near a desk | A helper (subagent) of that session. It hands over its result, then leaves |
+| Dots between people | Click a session or a helper: they lead from one to the other |
+| A sign over a desk | A session with more than 6 helpers. Six have a person, the sign and the list at the left show all of them |
+| **20 helpers** in the list | More than 4 helpers are one row. Click it to see each. One that needs you always shows |
 
 Desk monitors display live project status and activity telemetry, the wall Operations Board tracks active sessions with a live event ticker, and the dry-erase whiteboard updates dynamically as work progresses.
 
