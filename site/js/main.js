@@ -24,6 +24,8 @@ import { startWork, openWork } from './work.js';
 import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
+import { TermSettings } from './termset.js';
+import { Lock } from './lock.js';
 import { Session } from './session.js';
 import { Board } from './board.js';
 import { Plugins } from './plugins.js';
@@ -1031,11 +1033,15 @@ async function start() {
     await control.pretend();
     alerts.pretend();
   }
+  await lock.start(); // before anything of a session is on the page
   header();
-  startUsage(live);
-  startWork(live);
-  startCosts(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)));
-  startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
+  // what these ask for comes only when it isn't locked
+  lock.clear().then(() => {
+    startUsage(live);
+    startWork(live);
+    startCosts(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)));
+    startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
+  });
   const all = firstLooks(now || demo.list);
   const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getJSON('robot.json', progress)]);
   await addClips(l, 'play.json', progress);
@@ -1132,6 +1138,7 @@ async function start() {
   }
   await intro.step(3);
   tour = T.view ? 0 : 1;
+  await lock.clear();
   {
     const first = new Promise((ok) => {
       stopFeed = (live ? officeFeed() : demo).start({
@@ -1142,6 +1149,7 @@ async function start() {
           }
         },
         onData: (d) => {
+          if (lock.take(d)) return ok();
           newest = d;
           const m = shownAs(d);
           alerts.take(m.agents);
@@ -1187,6 +1195,7 @@ async function start() {
     brief,
     setup,
     terminal,
+    lock,
     replay,
     get updates() {
       return updates;
@@ -1242,7 +1251,8 @@ async function start() {
     setInterval(told, 60e3);
     setTimeout(told, 6000);
   }
-  if (!T.manual) requestAnimationFrame(loop);
+  ready = true;
+  if (!T.manual) raf = requestAnimationFrame(loop);
 }
 let lib,
   air,
@@ -1453,18 +1463,44 @@ let prev = 0,
   ft = [],
   fn = 0;
 const stats = { fps: 0, ms: 0 };
+let raf = 0,
+  ready = false, // the room has loaded
+  resting = 0;
+const covers = new Set(); // what hides the room now
+/** Saver: a large terminal or the lock covers the room. Nothing is drawn and nobody moves, only the list at the left goes on. */
+function rest(cover, by = 'terminal') {
+  cover ? covers.add(by) : covers.delete(by);
+  const on = covers.size > 0;
+  if (on === !!resting) return;
+  document.body.classList.toggle('saving', on);
+  clearInterval(resting);
+  resting = on ? setInterval(aside, 500) : 0;
+  cancelAnimationFrame(raf);
+  if (on || !ready) return;
+  prev = 0;
+  ft = [];
+  if (!T.manual) loop(performance.now());
+}
+function aside() {
+  if (!ready || document.hidden) return;
+  // whoever's session has ended is in the list until they're out of the door, so they go on, unseen and a little faster
+  for (let i = 0; i < 20 && sim.agents.some((a) => a.leaving); i++) sim.update(0.05, camera.position);
+  roster();
+  panel();
+}
 function loop(now) {
-  requestAnimationFrame(loop);
+  if (resting) return;
+  raf = requestAnimationFrame(loop);
   if (document.hidden) {
     prev = now;
     return;
   }
   const raw = now - (prev || now - 16),
-    aside = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
+    away = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
   // you work in another window: half as many pictures are enough, and your computer keeps its power for your work
-  if (aside && raw < 30) return;
+  if (away && raw < 30) return;
   prev = now;
-  if (!aside) tune(raw);
+  if (!away) tune(raw);
   let r = Math.min(raw, 500);
   while (r > 60) {
     frame(50, false, true);
@@ -1830,7 +1866,24 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]');
   if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
 });
-const terminal = new Terminal({ web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+new TermSettings(terminal);
+const lock = new Lock({
+  key: () => control.key,
+  say: (t) => ui.say(t),
+  shut() {
+    rest(true, 'lock');
+    terminal.last = terminal.at;
+    alerts.hush(true);
+  },
+  need: () => alerts.nameless(),
+  opened() {
+    rest(false, 'lock');
+    alerts.hush(false);
+    if (control.key) control.load();
+    terminal.again();
+  },
+});
 $('termwho').onclick = () => {
   const a = terminal.who.get(terminal.at);
   if (a && sim?.ids?.get(a.id)) select(sim.ids.get(a.id));

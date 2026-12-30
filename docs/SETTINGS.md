@@ -13,6 +13,7 @@
 | `github OWNER/NAME ...` | Repositories whose pull requests show. `github off` stops it |
 | `computers [add\|remove NAME]` | Other computers whose sessions show here |
 | `join NAME`, `leave` | On such a computer: `--key` and `--port`, as `computers add` prints them |
+| `lock [now\|reset]` | Whether the screen lock is on. `now` locks the running office, `reset` takes the lock and its password off |
 | `roles` | Makes `roles.json`, or lists the roles in it |
 | `status` | |
 | `settings [claude\|codex\|opencode\|gemini\|copilot\|qwen\|agy]` | Prints the hook entries without changing a file, to add by hand. Takes `--account` and `--detail` |
@@ -31,6 +32,26 @@ Other accounts of Claude Code and Codex are found by their folder's name, such a
 ## Terminal
 
 Terminals in the office are on, for the page with the key only. **Settings**, **Set up** switches them off; that is `"terminal": false` in `config.json`. The folders you used last stay in the browser. Click through the folders, type a path, or write a name to search under your home folder. The letters are MesloLGSDZ Nerd Font Bold, which comes with the office. Ctrl+Shift+C or Ctrl+C with a selection copies, Ctrl+V pastes. The other keys are in the [guide](GUIDE.md#terminal).
+
+### terminal.conf
+
+How the terminals look is in **Settings**, **Terminal**, and stays in the browser. A file named `terminal.conf` in the office's folder counts before that, line by line. **Make the file** writes one with what you chose. An open page follows a change within a few seconds. The names are Ghostty's:
+
+| Line | What |
+|---|---|
+| `theme = midnight` | `office`, `midnight`, `forest`, `paper`, or the name of a Ghostty theme if Ghostty is on this computer |
+| `font-family = "JetBrains Mono"` | A font on this computer. The first one counts |
+| `font-size = 14` | 8 to 32, in pixels. Ghostty counts in points, so its 12 is 16 here, except on a Mac |
+| `adjust-cell-height = 15%` | Higher lines, 0% to 100% |
+| `adjust-cell-width = 0.5` | Pixels between letters, 0 to 10 |
+| `cursor-style = bar` | `bar`, `block` or `underline` |
+| `cursor-style-blink = true` | Never blinks on a computer that asks for less motion |
+| `copy-on-select = true` | Copies what you mark |
+| `scrollback-limit-lines = 5000` | At most 50000, for each terminal |
+| `background`, `foreground`, `cursor-color`, `cursor-text`, `selection-background`, `selection-foreground` | Colours like `#1d1f21` |
+| `palette = 1=#cc6666` | The 16 colours that programs use, 0 to 15 |
+
+Every other line is left out, and Settings names it. The file can't start a program, type a text or set keys: your agents can write files, and it must not become a way to run something. Text that would be hard to read on its background is still made clearer.
 
 ## New versions
 
@@ -75,7 +96,9 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
 | How busy the computer is, mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
-| The terminal's colours and size of letters. Its height: drag the upper edge | Settings: Office | yes |
+| The screen lock: password, after how long, at the start, the number on the lock screen, a reminder | Settings: Lock | yes, in `lock.json`. It starts off |
+| Saver: whether the office stops being drawn while the terminal is large | the Saver button in a large terminal | yes, it starts on |
+| The terminal's font, colours, cursor and more. Its height: drag the upper edge | Settings: Terminal | yes, or in `terminal.conf` |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |
 | Alerts when a session needs you or is finished | the bell next to "Nobody is waiting on you" | yes |
@@ -95,6 +118,8 @@ The page keeps these in the browser. **Settings**, **Office**, **Save my choices
 | File | Holds |
 |---|---|
 | `config.json` | Port, whether terminals are on, whether to look for new versions, private tokens, what is connected, other computers and their keys, the phone's address, repositories |
+| `terminal.conf` | How the terminals look, only if you made it |
+| `lock.json` | The screen lock, only while it's on: its settings, your reminder, and a scrypt hash of the password, never the password. If it can't be read, the office stays locked until `lock reset` |
 | `roles.json` | The role you chose for each project folder, see `docs/ROBOTS.md` |
 | `usage.jsonl` | Limits of the last 8 days, token counts of the last 100 |
 | `work.jsonl` | How long agents worked and waited per project and when requests ended, last 100 days. Times, project names and session ids, no text |

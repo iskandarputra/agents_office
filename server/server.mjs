@@ -14,6 +14,8 @@ import { talk, TOOL } from './talk.mjs';
 import * as changes from './changes.mjs';
 import { Tasks } from './tasks.mjs';
 import { Terminals, missing, find, folders as subfolders } from './terminal.mjs';
+import { TermConf } from './termconf.mjs';
+import { Lock } from './lock.mjs';
 import { Costs } from './costs.mjs';
 import { brief } from './brief.mjs';
 import { GitHub } from './github.mjs';
@@ -72,6 +74,8 @@ export function createOffice({
   setup = null, // setup.mjs, when the page may set things up
   quit = null, // closes the office program
   restart = null, // closes it and starts the installed one
+  lock: lockSet = {}, // { file }: the screen lock, see lock.mjs
+  termconf = {}, // { file }: the terminal's settings file, see termconf.mjs
   terminal = () => false, // whether the page may open terminals
   web = null, // opens a website in the usual browser
   window: openAgain = null, // opens another window of this office, with a code for it
@@ -131,7 +135,11 @@ export function createOffice({
     state.tick();
   }
   const msg = () =>
-    `id: ${++ver}\ndata: ${JSON.stringify({ now: Date.now(), events: count, lastEvent, control: control.rev, tasks: tasks.rev, agents: state.snapshot() })}\n\n`;
+    `id: ${++ver}\ndata: ${JSON.stringify(
+      lock.locked
+        ? { now: Date.now(), lock: true, locked: true, agents: [] }
+        : { now: Date.now(), events: count, lastEvent, control: control.rev, tasks: tasks.rev, lock: lock.on, agents: state.snapshot() },
+    )}\n\n`;
   const push = () => {
     if (timer) return;
     timer = setTimeout(() => {
@@ -160,6 +168,15 @@ export function createOffice({
     told: (session) => tell(session, 'turn.start'),
     changed: () => push(),
   });
+  const lock = new Lock({
+    ...lockSet,
+    need: () => state.snapshot().filter((a) => a.state === 'need').length,
+    changed: () => {
+      if (lock.locked) terminals.leave(); // what they show goes to nobody until you're back
+      push();
+    },
+  });
+  const conf = new TermConf(termconf);
   const terminals = new Terminals({
     on: terminal,
     // a session can't say goodbye when its terminal is closed
@@ -433,11 +450,12 @@ export function createOffice({
     const onBoard = url.pathname.startsWith('/api/tasks');
     if (q.method === 'GET') {
       if (onBoard) return what === '' ? board('').then((x) => send(r, 200, x)) : send(r, 404, { error: 'Not found' });
-      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list() });
+      if (what === '') return send(r, 200, { on: terminal(), missing: missing(), tools: terminal() ? terminals.tools() : [], list: terminals.list(), conf: conf.view() });
+      if (what === 'settings') return send(r, 200, conf.view());
       if (what === 'folders') return url.searchParams.has('find') ? find(url.searchParams.get('find').slice(0, 200)).then((x) => send(r, 200, x)) : send(r, 200, subfolders(url.searchParams.get('at')));
       if (what === 'stream') {
         const key = control.key;
-        return terminals.watch(r, () => control.key === key);
+        return terminals.watch(r, () => control.key === key && !lock.locked);
       }
       return send(r, 404, { error: 'Not found' });
     }
@@ -463,7 +481,7 @@ export function createOffice({
           (x) => send(r, !x ? 404 : x.error && !x.ids ? 409 : 200, x || { error: 'Not found' }),
           () => send(r, 500, { error: 'That didn’t work.' }),
         );
-      const got = terminals.do(what, j);
+      const got = what === 'ghostty' ? conf.ghostty() : what === 'settings' ? conf.make(j.look) : terminals.do(what, j);
       send(r, !got ? 404 : got.error ? 409 : 200, got || { error: 'Not found' });
     }));
   };
@@ -536,6 +554,50 @@ export function createOffice({
     }));
   };
 
+  /** The lock: anybody at the page may look whether it's locked and try the password. The rest needs the page's key. */
+  const locks = (q, r, what) => {
+    if (what === '' && q.method === 'GET') {
+      lock.check();
+      return send(r, 200, lock.view());
+    }
+    if (q.method !== 'POST') return send(r, 405, { error: 'Post only' });
+    // the command line. It gets no key, so whoever uses it can still answer nothing
+    if (['reset', 'shut'].includes(what)) {
+      q.resume();
+      if (!ok(q.headers.authorization)) return send(r, 401, { error: 'Wrong or missing token' });
+      const x = lock[what]();
+      return send(r, x.error ? 409 : 200, x);
+    }
+    if (q.headers['sec-fetch-site'] !== 'same-origin' || !/^application\/json\b/.test(q.headers['content-type'] || '')) {
+      q.resume();
+      return send(r, 403, { error: 'Only the office page can do this' });
+    }
+    let b = '';
+    q.setEncoding('utf8');
+    q.on('data', (d) => {
+      if (b.length <= 8192) b += d;
+    });
+    q.on('end', () => guard(r, async () => {
+      if (b.length > 8192) return send(r, 413, { error: 'Too large' });
+      let j;
+      try {
+        j = JSON.parse(b || '{}');
+      } catch {
+        return send(r, 400, { error: 'Not JSON' });
+      }
+      j = j && typeof j === 'object' ? j : {};
+      let x;
+      if (what === 'open') x = await lock.open(j.password);
+      else if (!['here', 'now', 'set'].includes(what)) return send(r, 404, { error: 'Not found' });
+      else if (!control.ok(q.headers['x-office-key'])) return send(r, 401, { error: OPEN });
+      else if (lock.check()) return send(r, 423, { error: SHUT });
+      else x = what === 'here' ? lock.here() : what === 'now' ? lock.shut() : await lock.change(j);
+      send(r, x.error ? 409 : 200, x);
+    }));
+  };
+  const SHUT = 'The office is locked.',
+    // what goes on while it's locked: what the tools tell the office, their questions, and closing it from the command line
+    GOES_ON = ['/api/events', '/api/usage/telemetry', '/api/usage/limits', '/api/control/ask', '/api/control/wait', '/api/quit', '/api/open', '/api/stream', '/api/state'];
   const handle = (q, r) => {
     r.setHeader('x-content-type-options', 'nosniff');
     r.setHeader('referrer-policy', 'no-referrer');
@@ -553,6 +615,11 @@ export function createOffice({
     }
     if (sf && sf !== 'same-origin' && sf !== 'none' && url.pathname.startsWith('/api/'))
       return send(r, 403, { error: 'Not allowed from another site' });
+    if (url.pathname === '/api/lock' || url.pathname.startsWith('/api/lock/')) return locks(q, r, url.pathname.slice(10));
+    if (lock.check() && (url.pathname.startsWith('/api/') || url.pathname === '/plugin') && !GOES_ON.includes(url.pathname)) {
+      q.resume();
+      return send(r, 423, { error: SHUT });
+    }
     const known = (a) => computers().find((c) => c?.token && c.name && ok(a, c.token))?.name || '';
     const telemetry = url.pathname === '/api/usage/telemetry',
       limits = url.pathname === '/api/usage/limits';
@@ -614,7 +681,7 @@ export function createOffice({
     if (url.pathname.startsWith('/api/control')) return controls(q, r, url.pathname.slice(12));
     if (q.method !== 'GET' && q.method !== 'HEAD') return send(r, 405, { error: 'Read only' });
     if (url.pathname === '/api/state')
-      return send(r, 200, { now: Date.now(), events: count, lastEvent, pages: clients.size, agents: state.snapshot() });
+      return send(r, 200, lock.locked ? { now: Date.now(), pages: clients.size, locked: true, agents: [] } : { now: Date.now(), events: count, lastEvent, pages: clients.size, agents: state.snapshot() });
     if (url.pathname === '/api/usage') {
       ask.forEach((f) => f());
       return send(r, 200, usage.report());
@@ -702,7 +769,10 @@ export function createOffice({
   }, 15e3);
   tick.unref();
   const steady = setInterval(() => {
+    lock.check();
     tasks.look().catch(() => {});
+    const c = terminals.pages.size ? conf.changed() : null;
+    if (c) terminals.tell({ conf: c });
     if (tray?.on) tray.tell(line(state.snapshot(), terminals.running));
   }, 2000);
   steady.unref();
@@ -716,6 +786,7 @@ export function createOffice({
     terminals,
     tasks,
     costs,
+    lock,
     pulls,
     phone: pocket,
     remote,

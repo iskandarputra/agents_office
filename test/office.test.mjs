@@ -1537,7 +1537,9 @@ import { helper, line, Tray } from '../server/tray.mjs';
 import { plugin, plugins, frame } from '../server/plugins.mjs';
 import { view as forPlugins } from '../site/js/plugins.js';
 import { insert } from '../site/js/voice.js';
-import { THEMES, cleanLook } from '../site/js/termlook.js';
+import { THEMES, COLOURS, cleanLook, coloursOf, parseLook, writeLook } from '../site/js/termlook.js';
+import { Lock } from '../server/lock.mjs';
+import { TermConf, ghosttyPlaces } from '../server/termconf.mjs';
 import { qr } from '../site/js/qr.js';
 import { nextAt, state as boardState } from '../site/js/board.js';
 test('choices: a file from somewhere else brings in only what the office knows', () => {
@@ -2833,14 +2835,201 @@ test('the terminal: what a tab shows, which two you see, and only looks it knows
   assert.deepEqual([...nums], [['a', 1], ['b', 2], ['c', 1]]);
   assert.deepEqual([...numbered([tab('b'), tab('c', 'blog'), tab('d')], nums)], [['b', 2], ['c', 1], ['d', 1]], 'a tab keeps its number');
   assert.deepEqual([beside([], '', 'a'), beside(['a'], 'a', 'b'), beside(['a', 'b'], 'b', 'c'), beside(['a', 'b'], 'b', 'a')], [['a'], ['b'], ['a', 'c'], ['a', 'b']]);
-  assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x' }), { theme: 'office', size: 13, height: 0 });
-  assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { theme: 'paper', size: 15, height: 180 });
+  const usual = { theme: 'office', size: 13, font: '', line: 1, spacing: 0, cursor: 'bar', blink: true, history: 5000, copy: false, colours: {}, saver: true, height: 0 };
+  assert.deepEqual(cleanLook(), usual);
+  assert.deepEqual(cleanLook({ theme: '__proto__', size: 99, height: 'x', font: 'x";}', line: 9, spacing: -1, cursor: 'x', blink: 1, history: 1e9, copy: 'yes', colours: { red: 'url(x)', __proto__: { blue: '#fff' }, other: '#fff' }, command: 'x' }), usual);
+  assert.deepEqual(cleanLook({ theme: 'paper', size: 15, height: 1 }), { ...usual, theme: 'paper', size: 15, height: 180 });
   // every colour can be read on its background
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0),
     contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   for (const [name, { colours: c }] of Object.entries(THEMES)) for (const k of ['foreground', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightBlack']) assert.ok(contrast(c[k], c.background) >= (k === 'brightBlack' ? 3 : 4.5), `${name} ${k}: ${contrast(c[k], c.background).toFixed(1)}`);
 });
 
+test('the terminal’s settings file: Ghostty’s names, only looks, and what it can’t use is said', () => {
+  const all = { theme: 'forest', size: 16, font: 'JetBrains Mono', line: 1.15, spacing: 0.5, cursor: 'block', blink: false, history: 20000, copy: true, colours: Object.fromEntries(COLOURS.map((k, i) => [k, `#0000${(i + 16).toString(16)}`])), height: 0 };
+  assert.deepEqual(parseLook(writeLook(all)), { look: Object.fromEntries(Object.entries(all).filter(([k]) => k !== 'height')), left: [], theme: '' }, 'written and read again it is the same');
+  assert.deepEqual(parseLook(writeLook()).left, []);
+  // nothing that runs or types something, whatever the file says. Agents can write files
+  const r = parseLook('\ufeff# x\r\ncommand = rm -rf /\r\nkeybind = ctrl+t=text:rm\\n\r\nfont-size = 14\r\ninitial-command=x\nfont-family = a"; x\ncursor-style = block_hollow\npalette = 200=#fff\npalette = 1=#F00\nbackground = red\nforeground = abc\n<b>x</b> = 1\n__proto__ = 1\nfont-size = 900');
+  assert.deepEqual(r, { look: { size: 14, colours: { red: '#ff0000', foreground: '#aabbcc' } }, left: ['command', 'keybind', 'initial-command', 'font-family', 'cursor-style', 'palette', 'background', 'a line that isn’t a setting', 'font-size'], theme: '' });
+  assert.deepEqual(parseLook('font-family = A\nfont-family = B\nfont-size = 14\nfont-size =').look, { font: 'A' }, 'the first font counts, and an empty value is as usual');
+  assert.deepEqual(parseLook('font-family = A\nfont-family = ""\nfont-family = "B C"').look, { font: 'B C' });
+  assert.deepEqual([coloursOf(cleanLook({ colours: { background: '#ffffff' } })).light, coloursOf(cleanLook()).light], [true, false]);
+
+  const d = tmp(),
+    file = path.join(d, 'terminal.conf'),
+    places = ghosttyPlaces({}, d, 'linux'),
+    c = new TermConf({ file, places });
+  places.themes.splice(1); // not those of this computer
+  assert.deepEqual([c.view().look, c.view().ghostty, c.changed().look, c.changed()], [null, false, null, null]);
+  assert.match(c.ghostty().error, /no Ghostty/);
+  // what is made is private, and never written over one that is there
+  assert.equal(c.make({ size: 15, font: 'A', command: 'x' }).look.size, 15);
+  onlyMine(file);
+  assert.equal(c.changed().look.font, 'A');
+  assert.match(c.make({ size: 20 }).error, /already/);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('command'));
+  fs.rmSync(file);
+  assert.equal(c.changed().look, null);
+  // a file that came and went between two looks, but a page has seen it
+  fs.writeFileSync(file, 'font-size = 18');
+  assert.equal(c.view().look.size, 18);
+  fs.rmSync(file);
+  assert.equal(c.changed().look, null);
+  assert.equal(c.changed(), null);
+  fs.mkdirSync(file);
+  assert.deepEqual([c.view().look, c.view().bad], [null, true]);
+  fs.rmdirSync(file);
+  // Ghostty: its sizes are points, the later file counts, a theme gives colours, and its files stay as they are
+  fs.mkdirSync(places.themes[0], { recursive: true });
+  fs.writeFileSync(places.files[0], 'font-size = 9\ntheme = light:Day,dark:Night\nbackground = #111111');
+  fs.writeFileSync(places.files[1], 'font-size = 12\nwindow-padding-x = 4');
+  fs.writeFileSync(path.join(places.themes[0], 'Night'), 'background = #000000\nforeground = #eeeeee\ncommand = x\nfont-size = 30');
+  assert.deepEqual(c.ghostty(), { look: { size: 16, colours: { background: '#111111', foreground: '#eeeeee' } }, left: ['window-padding-x'] });
+  assert.equal(new TermConf({ places: ghosttyPlaces({}, d, 'darwin') }).ghostty().look.size, 12);
+  // a theme is a name, never a way to another file
+  fs.writeFileSync(path.join(d, 'secret'), 'background = #123456');
+  for (const t of ['../../../secret', path.join(d, 'secret'), '..', 'Nobody']) {
+    fs.writeFileSync(file, `theme = ${t}`);
+    assert.deepEqual([c.view().look, c.view().left], [{}, ['theme']], t);
+  }
+});
+test('the terminal’s settings file: only for the page with the key, and a change reaches an open page', async () => {
+  const d = tmp(),
+    file = path.join(d, 'terminal.conf'),
+    o = createOffice({ token: 'tok', terminal: () => true, termconf: { file, places: ghosttyPlaces({}, d, 'linux') } }),
+    p = await o.listen(0),
+    key = { 'x-office-key': o.control.key, 'content-type': 'application/json' },
+    post = (what, body, h = key) => get(p, `/api/terminal/${what}`, h, { method: 'POST', body: JSON.stringify(body) });
+  try {
+    for (const h of [{}, { 'x-office-key': 'tok' }, { authorization: 'Bearer tok' }]) assert.equal((await get(p, '/api/terminal/settings', h)).code, 401);
+    assert.equal((await post('settings', { look: {} }, { authorization: 'Bearer tok', 'content-type': 'application/json' })).code, 401);
+    assert.equal((await post('ghostty', {})).code, 409);
+    assert.ok(!fs.existsSync(file));
+    const seen = new Promise((ok, no) => {
+      const r = http.get({ host: '127.0.0.1', port: p, path: '/api/terminal/stream', headers: key }, (s) => {
+        let b = '';
+        s.on('data', (x) => (b += x) && b.includes('"size":18') && (ok(b), r.destroy()));
+      });
+      r.on('error', no);
+      setTimeout(() => no(new Error('nothing came')), 9000).unref();
+    });
+    assert.equal((await post('settings', { look: { size: 18, saver: false } })).code, 200);
+    assert.equal((await post('settings', { look: { size: 11 } })).code, 409);
+    assert.match(await seen, /"size":18/);
+    assert.equal(JSON.parse((await get(p, '/api/terminal', key)).body).conf.look.size, 18);
+  } finally {
+    await o.close();
+  }
+});
+
+test('the screen lock: off at first, a password that is kept only as a hash, waiting after wrong ones, and a restart doesn’t open it', async () => {
+  const file = path.join(tmp(), 'lock.json');
+  let now = 1e12;
+  const make = () => new Lock({ file, now: () => now }),
+    l = make();
+  assert.deepEqual([l.on, l.locked, l.check()], [false, false, false]);
+  assert.ok(l.shut().error && !l.locked, 'without a password nobody could open it again');
+  assert.ok((await l.change({ minutes: 5 })).error);
+  assert.ok((await l.change({ password: 'abc' })).error);
+  assert.match((await l.change({ password: 'blue door', hint: 'the Blue Door' })).error, /reminder/);
+  assert.equal((await l.change({ password: 'blue door', minutes: 5, hint: 'at home' })).on, true);
+  const raw = fs.readFileSync(file, 'utf8');
+  assert.ok(!raw.includes('blue'));
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.match((await l.change({ hint: 'blue door' })).error, /password/);
+  // nobody uses it for five minutes
+  now += 4 * 60e3;
+  l.here();
+  now += 4 * 60e3;
+  assert.equal(l.check(), false);
+  now += 60e3;
+  l.here(); // too late: the computer was asleep, for example
+  assert.equal(l.locked, true);
+  assert.deepEqual(Object.keys(l.view()).sort(), ['broken', 'hint', 'locked', 'need', 'on', 'wait']);
+  assert.equal(make().locked, true);
+  // wrong ones, also many at once
+  const r = await Promise.all(Array.from({ length: 12 }, () => l.open('no')));
+  assert.equal(r.filter((x) => /Too many/.test(x.error)).length, 7);
+  assert.match((await l.open('blue door')).error, /Too many/, 'the right one has to wait as well');
+  now += 30e3;
+  assert.equal((await l.open('blue door')).locked, false);
+  // by hand only, and not at the start: it stays as you left it
+  await l.change({ minutes: 0, start: false });
+  now += 1e9;
+  assert.equal(l.check(), false);
+  assert.equal(make().locked, false);
+  l.shut();
+  assert.equal(make().locked, true);
+  await l.open('blue door');
+  // another password, and off, need the one from before
+  assert.ok((await l.change({ password: 'green' })).error);
+  assert.ok((await l.change({ on: false })).error);
+  assert.equal((await l.change({ password: 'green', current: 'blue door' })).on, true);
+  l.shut();
+  assert.ok((await l.open('blue door')).error);
+  assert.equal((await l.open('green')).locked, false);
+  assert.equal((await l.change({ on: false, current: 'green' })).on, false);
+  assert.ok(!fs.existsSync(file));
+  // a file that says nothing is locked, not open
+  fs.writeFileSync(file, '{');
+  const b = make();
+  assert.ok(b.locked && (await b.open('x')).error);
+  b.reset();
+  assert.ok(!b.locked && !make().on);
+});
+test('the screen lock: the office program itself refuses a page everything, and the tools go on', async () => {
+  const o = createOffice({ token: 'tok', terminal: () => true, lock: { file: path.join(tmp(), 'lock.json') } }),
+    p = await o.listen(0),
+    page = { 'x-office-key': o.control.key, 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+    tool = { authorization: 'Bearer tok', 'content-type': 'application/json' },
+    post = (url, body, h = page) => get(p, url, h, { method: 'POST', body: JSON.stringify(body) });
+  try {
+    await post('/api/events', { type: 'turn.start', agent: 'a', project: 'secret-shop' }, tool);
+    assert.match((await get(p, '/api/state')).body, /secret-shop/);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' }, { ...page, 'x-office-key': 'tok' })).code, 401);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' }, { ...page, 'sec-fetch-site': 'cross-site' })).code, 403);
+    assert.equal((await post('/api/lock/set', { password: 'blue door' })).code, 200);
+    assert.equal((await get(p, '/api/terminal', page)).code, 200);
+    const ended = new Promise((ok, no) => {
+      http.get({ host: '127.0.0.1', port: p, path: '/api/terminal/stream', headers: page }, (s) => {
+        s.once('data', () => post('/api/lock/now', {}));
+        s.on('end', ok).resume();
+      });
+      setTimeout(() => no(new Error('the terminals were still shown')), 5000).unref();
+    });
+    await ended;
+    for (const url of ['/api/control', '/api/terminal', '/api/terminal/stream', '/api/terminal/folders', '/api/tasks', '/api/setup', '/api/plugins', '/api/work', '/api/usage', '/api/costs', '/api/github', '/api/brief', '/api/replay', '/api/notices', '/plugin', '/api//terminal/../work'])
+      assert.equal((await get(p, url, page)).code, 423, url);
+    for (const url of ['/api/control/answer', '/api/control/say', '/api/terminal/open', '/api/tasks/add', '/api/setup/quit', '/api/lock/set', '/api/lock/here', '/api/lock/now']) assert.equal((await post(url, {})).code, 423, url);
+    const s = JSON.parse((await get(p, '/api/state')).body);
+    assert.deepEqual([s.locked, s.agents], [true, []]);
+    // tools go on, and the lock screen gets a number and no name
+    assert.equal((await post('/api/events', { type: 'input.needed', agent: 'a', text: 'May I?' }, tool)).code, 200);
+    const seen = (await get(p, '/api/lock')).body;
+    assert.equal(JSON.parse(seen).need, 1);
+    assert.ok(!/secret|May I/.test(seen));
+    const first = await new Promise((ok) => {
+      const r = http.get({ host: '127.0.0.1', port: p, path: '/api/stream' }, (s) => s.once('data', (x) => (ok(String(x)), r.destroy())));
+      r.on('error', () => {});
+    });
+    assert.ok(/"locked":true/.test(first) && !/secret|May I/.test(first));
+    // opened with the password. The key from before counts again, and the token alone never opens
+    assert.equal((await post('/api/lock/open', { password: 'no' })).code, 409);
+    assert.equal((await post('/api/lock/open', { password: 'blue door' }, tool)).code, 403);
+    assert.equal((await post('/api/lock/open', { password: 'blue door' })).code, 200);
+    assert.equal((await get(p, '/api/control', page)).code, 200);
+    // the command line: locks, and takes the lock off when the password is forgotten
+    assert.equal((await post('/api/lock/reset', {}, page)).code, 401);
+    assert.equal((await post('/api/lock/shut', {}, tool)).code, 200);
+    assert.equal((await get(p, '/api/control', page)).code, 423);
+    assert.equal((await post('/api/lock/reset', {}, tool)).code, 200);
+    assert.deepEqual(JSON.parse((await get(p, '/api/lock')).body).on, false);
+    assert.equal((await get(p, '/api/control', page)).code, 200);
+  } finally {
+    await o.close();
+  }
+});
 test('the phone gets every file that its page loads', () => {
   const at = (f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'),
     known = fs.readFileSync(new URL('../server/remote.mjs', import.meta.url), 'utf8'),

@@ -11,6 +11,7 @@ import { canSeeSteps } from '../server/sources/antigravity.mjs';
 import * as S from '../server/setup.mjs';
 import { openWindow, openWeb } from '../server/window.mjs';
 import { packed, settle } from '../server/runtime.mjs';
+import { Lock } from '../server/lock.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
 const [cmd = 'app', ...rest] = process.argv.slice(2),
   all = (n) => rest.flatMap((x, i) => (x === n && rest[i + 1] ? [rest[i + 1]] : [])),
@@ -43,6 +44,7 @@ const VALUE = [
     settings: ['--account', '--detail'],
     send: VALUE.slice(3, -2),
     roles: [],
+    lock: [],
     computers: [],
     join: ['--key', '--port'],
     leave: [],
@@ -106,6 +108,8 @@ const make = async (quit, restart = null) => {
     setup: S,
     quit,
     restart,
+    lock: { file: path.join(ensureDir(), 'lock.json') },
+    termconf: { file: path.join(dataDir(), 'terminal.conf') },
     terminal: () => config().terminal !== false,
     tray: () => config().tray !== false && !has('--no-window'),
     pluginDir: path.join(dataDir(), 'plugins'),
@@ -319,11 +323,37 @@ try {
     try {
       const s = await (await fetch(`http://127.0.0.1:${c.port}/api/state`, { signal: AbortSignal.timeout(1500) })).json();
       console.log(
-        `The office is running at http://127.0.0.1:${c.port} with ${s.agents.length} agent${s.agents.length === 1 ? '' : 's'}.`,
+        s.locked
+          ? `The office is running at http://127.0.0.1:${c.port}, and it's locked.`
+          : `The office is running at http://127.0.0.1:${c.port} with ${s.agents.length} agent${s.agents.length === 1 ? '' : 's'}.`,
       );
       for (const a of s.agents) console.log(`  ${a.name}: ${a.text}`);
     } catch {
       console.log("The office isn't running. Start it with: node bin/office.mjs start");
+    }
+  } else if (cmd === 'lock') {
+    const what = words[0] || '',
+      port = config().port,
+      file = path.join(dataDir(), 'lock.json'),
+      ask = async (path, init) => {
+        const r = await fetch(`http://127.0.0.1:${port}/api/lock${path}`, { signal: AbortSignal.timeout(3000), ...init }),
+          j = await r.json();
+        if (!r.ok) fail(r.status === 404 ? 'The office that is running is older than the lock. Close it, then try again.' : j.error);
+        return j;
+      },
+      send = (path) => ask(path, { method: 'POST', headers: { authorization: `Bearer ${config().token}` } }),
+      runs = (await there(port)) === 'office';
+    if (!['', 'now', 'reset'].includes(what)) fail('Use lock, lock now or lock reset.');
+    if (what === 'now') {
+      if (!runs) fail("The office isn't running.");
+      await send('/shut');
+      console.log('The office is locked.');
+    } else if (what === 'reset') {
+      const { was } = runs ? await send('/reset') : new Lock({ file }).reset();
+      console.log(was ? 'The lock is off and its password is gone. You can set a new one in Settings, Lock.' : 'The lock is off already.');
+    } else {
+      const v = runs ? await ask('') : new Lock({ file });
+      console.log(!v.on ? 'The lock is off. To use it, set a password in Settings, Lock.' : `The lock is on${runs ? (v.locked ? ', and the office is locked' : ', and the office is open') : ''}.\nIf you have forgotten the password: node bin/office.mjs lock reset`);
     }
   } else if (cmd === 'computers') {
     const l = config().computers || [],
@@ -468,6 +498,7 @@ All of this also works without the window:
           [--no-usage]         Leave out plan limits and token counts
   disconnect [TOOL]            Remove the office from its settings. Without a name from all of them
   roles                        Choose a role for each project folder
+  lock [now|reset]             Whether the screen lock is on. Lock now, or take it off when you forgot the password
   status                       Check what is connected and running
   settings [TOOL]              Print the settings instead of changing any file
   github OWNER/NAME [...]      Show pull requests of these repositories (needs gh). "github off" stops it

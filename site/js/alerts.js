@@ -124,7 +124,21 @@ export class Alerts {
       return; // one at a time
     }
   }
+  /** Locked: what is on screen goes, and nothing with a name comes. */
+  hush(on) {
+    this.quiet = on;
+    if (on) for (const id of [...this.shown.keys()]) this.close(id);
+  }
+  /** Locked, and one more session waits. */
+  nameless() {
+    if (!this.rules().need) return;
+    this.quiet = false;
+    this.close('lock');
+    this.tell('lock', 'A session needs you', 'Unlock the office to see which.');
+    this.quiet = true;
+  }
   tell(id, title, body, stay = false) {
+    if (this.quiet) return;
     if (!this.on || document.hasFocus() || quietNow(this.rules())) return;
     try {
       const n = new Notification(title, { body, tag: `agent-office ${id}`, requireInteraction: stay });

@@ -10,7 +10,7 @@ node bin/office.mjs                   # opens the office in its own window, with
 node bin/office.mjs start             # http://127.0.0.1:4317, add /?demo or /?demo=work for the demo
 node tools/crowd.mjs                  # sends made-up agents to the running office (--gone removes them)
 cd tools && npm install               # once, for the browser checks below
-node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal (name one to run only that)
+node tools/ui.mjs                     # clicks through the page: demo, same, live, outside, people, robots, offduty, phone, calm, you, yours, setup, terminal, saver, lock, lockdemo (name one to run only that)
 node tools/soak.mjs --live            # ten simulated minutes; also run it with --off, and with neither
 node tools/shots.mjs --live --ui      # pictures in tools/out/, look at them after any visual change
 node tools/gpu.mjs                    # what the opening and each effect cost on your graphics card
@@ -27,9 +27,10 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
-- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `site/js/termlook.js` their colours and sizes. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
+- `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `site/js/termlook.js` their looks, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
 - `server/remote.mjs`, `server/cert.mjs` and `site/phone/` have the page for a phone. `server/tray.mjs` has the icon near the clock, `server/autostart.mjs` starting with the computer, `site/js/voice.js` speaking.
+- `server/lock.mjs` and `site/js/lock.js` have the screen lock.
 - `server/plugins.mjs`, `site/plugin/` and `site/js/plugins.js` have plugins, see `docs/PLUGINS.md`.
 - `server/update.mjs` looks for a newer version, `site/js/update.js` shows it.
 - `server/setup.mjs` and `site/js/setup.js` have Set up, for the page and the commands. `server/window.mjs` opens the window, `server/runtime.mjs` keeps the installed app's hooks in a place that stays, `pack/` builds the installers.
@@ -57,11 +58,13 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Messages, code, answers and command arguments must not leave the hook unless `--detail` is on (or, for an open question, `--control`). A new source needs a test for that.
 - A conversation and a folder's changes are read only when the user opens them, only for the page's key, and never kept, logged or put into `/api/state`. Undo goes into git's stash, never away. Undo and commit take only files that are still as the user saw them, and not while somebody works in that folder.
 - A message is typed into a terminal only when that tool was started there by the office, its turn is over and nothing is asked, checked again right before Enter: Enter would say yes to a question.
+- `terminal.conf` holds only looks. Never let it start a program, type a text or set a key: agents can write files. A new line in it goes into `KNOWN` and `LINES` in `termlook.js`, and is checked there.
 - The board's words are in `tasks.json`, because the user put them there. What may start by itself is only in memory, and only what was on the board when the user switched it on. A task never answers a question, and a copy or a branch with work that isn't in the project is never deleted.
 - A terminal opens only for the page's key, never for the token. What is typed and shown stays in memory and goes to that page only. The page runs only its own scripts (`policy()` in `server.mjs`): don't loosen that.
 - Never add subscription usage and API usage together. Show a missing number as missing, not as 0, and call every cost an estimate.
 - Work time is the agents' time, never called yours. Leave uncertain time out. A summary or file for one project never names another one. An alert names the session and nothing else: it can show on a shared screen. An alert about costs or limits names no project and no amount.
 - Listen on 127.0.0.1 only. The one exception is the phone page, on one address of the user's own network, encrypted, off at every start, and switched on only with the page's key. It answers questions and takes messages. Never give it terminals, files, conversations or settings.
+- While it's locked, the office program refuses a page everything that isn't in `GOES_ON` in `server.mjs`: never rely on the page to hide it. The lock screen gets a number and no name. The password is never kept, logged or sent back. Tools and hooks go on.
 - A plugin gets what the room shows, through `view()` in `site/js/plugins.js`, and returns text. Never give it a page, a connection, ids, questions or the key. The yes to one exact version stays in the browser, never in a file.
 - Speech goes into a text field and is never sent by itself. Say on screen when it leaves the computer.
 - The radio asks a station only after a click, with the page's key, and sends nothing but `agent-office`. A station gets built in only when its terms allow playing in other programs. All others are links to their own pages.
@@ -93,6 +96,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.
+- With Saver (`rest()` in `main.js`) `frame()` doesn't run. Whatever the list at the left needs must come from the feed or from `aside()`, not from a frame.
 - An activity can be cut off at any `yield`. Clean up in `tidy()` in `fun/fun.js`, not at the end of the activity.
 - A movement that keeps a bone still doesn't write it again each frame. Changes made to bones after it add up unless they're undone, see `Untouched` in `fun/moves.js`.
 - The shoulders hang from the neck in the people's skeleton. Turning the neck after the hands were placed moves the hands; `aim()` in `people.js` turns only the head then.

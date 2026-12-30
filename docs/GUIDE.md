@@ -61,13 +61,24 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - **Two next to each other:** the button with two halves. It takes the terminal you were in before, or opens a shell in the same folder. Click one to type in it.
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
 - **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
-- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Four sets of colours are in **Settings**, **Office**.
+- **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
+- **Larger:** the button with two arrows. While the terminal is large, **Saver** is on: the office behind it isn't drawn at all, which leaves the computer more power for your work. The list at the left goes on as always. Click **Saver** to see the office behind it again; the office remembers what you chose.
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.
 - Closing the terminal or the window ends nothing: it goes on and is there when you open it again. **End** ends it. Quitting the office ends all of them, and asks first if you do it on the page.
 - It needs the office's own window, or the link with `#key=`. **Whoever has that link can use your terminals.** What is typed and shown is never written to a file.
 - To switch it off: **Settings**, **Set up**.
+
+### How the terminal looks
+
+**Settings**, **Terminal** has a sample that shows each change at once:
+
+- **Letters:** any font that is on this computer, its size, the height of a line and the space between letters. It says when it can't find a font.
+- **Colours:** four sets, and your own on top of them.
+- **Cursor**, how many lines you can scroll back, and copying what you mark without Ctrl+C.
+- **Take over from Ghostty** reads your Ghostty settings and its theme, and says what it left out. It changes nothing in Ghostty.
+- **Make the file** puts all of it into `terminal.conf`, if you'd rather write it. Then the file decides, and a change shows within a few seconds. The lines are in [SETTINGS.md](SETTINGS.md#terminalconf).
 - Linux and macOS have what it needs. On Windows it comes with the installed app.
 
 ## Work
@@ -112,6 +123,19 @@ Use the office's own window, or open that private link. When somebody waves, cli
 - Your phone has to be in the same network as the computer. Its browser warns once about the certificate, because the office makes it itself.
 - **Whoever has your phone's page can let your agents run commands.** Switch it on only in a network you trust. It can't open terminals, read conversations or change settings.
 - If your phone can't reach the computer, its firewall may block port 4318.
+
+## Lock the office
+
+For when you walk away and the office stays open. It's off until you set a password in **Settings**, **Lock**.
+
+- **It locks** when nobody has used the office for a while (10 minutes, or what you choose), when the office starts, and when you click the lock in the sidebar or press Ctrl+Shift+L. It also locks with the window closed, and after the computer has slept.
+- **Locked**, the page shows the time and how many sessions need you, never which. Every open window of the office is locked, and one password opens them all. Alerts say only "A session needs you".
+- **Everything goes on:** sessions, tasks and what runs in terminals. After you unlock, your terminal is back where it was.
+- **Five wrong passwords** cost half a minute, five more a minute, and so on up to five minutes.
+- **A reminder**, if you write one, shows under **Forgot the password?** Anybody at the lock screen can read it.
+- **Forgot it?** In the office's folder, run `node bin/office.mjs lock reset`. That takes the lock off without closing anything. `lock now` locks it from the command line, for example with a shortcut of your system.
+
+**What it can't do:** somebody who can use the rest of your computer can get around it, with that same command for example, and so can an agent that runs there. Lock your computer as well. A phone that you connected goes on working while the office is locked.
 
 ## Speak instead of typing
 

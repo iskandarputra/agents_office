@@ -1,6 +1,7 @@
 // Clicks through the page like a person would: views, list, selecting, moving, a question, the live office, a phone.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { ghosttyPlaces } from '../server/termconf.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -68,7 +69,7 @@ async function buttons(p, before) {
   out.terminal = await all('#term');
   await p.click('#termb');
   await p.click('#gear');
-  for (const b of ['yoursb', 'alertsb', 'plugsb', 'pic', 'about']) {
+  for (const b of ['yoursb', 'termsetb', 'locksetb', 'alertsb', 'plugsb', 'pic', 'about']) {
     await p.click(`#${b}`);
     await p.waitForTimeout(150);
     out[b] = await all('dialog[open]');
@@ -1788,7 +1789,200 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
   });
 });
-await part('terminal', { test, live: true, server: { terminal: () => true } }, async (p, office) => {
+const locking = {
+  /** Sets a password in Settings, Lock. */
+  async on(p) {
+    await p.evaluate(() => document.getElementById('gear').click());
+    await p.waitForSelector('dialog[open]');
+    await p.click('#locksetb');
+    await p.waitForSelector('#lsfirst', { state: 'visible' });
+    await p.fill('#lsp1', 'blue door');
+    await p.fill('#lsp2', 'blue dor');
+    await p.click('#lsnew button');
+    assert.match(await text(p, '#lssaid'), /aren’t the same/);
+    await p.fill('#lsp2', 'blue door');
+    await p.fill('#lshint0', 'the one at home');
+    await p.click('#lsnew button');
+    await p.waitForSelector('#lsset', { state: 'visible' });
+  },
+  async open(p, word = 'blue door') {
+    await p.fill('#lockp', word);
+    await p.keyboard.press('Enter');
+  },
+  shut: (p, timeout = 20000) => p.waitForFunction(() => document.getElementById('lockd').open && document.activeElement.id === 'lockp', null, { timeout }),
+  free: (p) => p.waitForFunction(() => !document.getElementById('lockd').open, null, { timeout: 20000 }),
+};
+await part('lock', { test, live: true, server: { terminal: () => true, lock: {} } }, async (p, office) => {
+  const top = () => p.evaluate(() => [[20, 20], [300, 200], [900, 300], [640, 700]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('#lockd')));
+  await check('lock: off until you set a password, in Settings', async () => {
+    assert.ok(!(await shown(p, '#lockb')));
+    await p.keyboard.press('Control+Shift+L');
+    assert.ok(!(await shown(p, '#lockd')));
+    await p.evaluate((k) => (sessionStorage.setItem('agent-office.key', k), (office.control.key = k)), office.control.key);
+    office.take([{ type: 'turn.start', agent: 'one', project: 'shop-api', source: 'codex' }]);
+    await p.waitForFunction(() => office.sim.ids.get('one'));
+    await locking.on(p);
+    assert.equal(await p.inputValue('#lsmin'), '10');
+    await p.selectOption('#lsmin', '5');
+    await p.waitForFunction(() => document.getElementById('lssaid').textContent === 'Saved.');
+    assert.equal(office.lock.set.minutes, 5);
+    await shot(p, 'lock-settings');
+  });
+  await check('lock: it covers everything, also open windows, and Esc doesn’t close it', async () => {
+    assert.ok(await shown(p, '#lockset'));
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    assert.ok(office.lock.locked && (await top()));
+    for (let i = 0; i < 4; i++) await p.keyboard.press('Escape');
+    await p.waitForTimeout(100);
+    assert.ok(await top());
+    // a window that opens later doesn't come before it
+    await p.evaluate(() => document.getElementById('alertd').showModal());
+    await p.waitForTimeout(100);
+    assert.ok(await top());
+    await p.evaluate(() => document.getElementById('alertd').close());
+    office.take([{ type: 'input.needed', agent: 'one', project: 'shop-api', source: 'codex', text: 'May I?' }]);
+    await p.waitForFunction(() => document.getElementById('lockn').textContent === '1 session needs you', null, { timeout: 8000 });
+    assert.equal(await p.title(), '(1) Agent office, locked');
+    await shot(p, 'lock');
+    await locking.open(p, 'wrong');
+    await p.waitForFunction(() => /isn’t the password/.test(document.getElementById('locksaid').textContent));
+    await locking.open(p);
+    await locking.free(p);
+    await p.evaluate(() => document.getElementById('lockset').close());
+    await p.waitForFunction(() => office.sim.ids.get('one')?.state === 'need');
+    await step(p, 1);
+    assert.equal(await text(p, '#need'), '1 agent needs you');
+  });
+  await check('lock: a terminal is back as you left it', async () => {
+    await p.click('#termb');
+    await p.waitForSelector('#termgo', { state: 'visible' });
+    await p.click('#termt >> text=Just a terminal');
+    await p.waitForFunction(() => office.terminal.at && document.querySelector('#termv .xterm'), null, { timeout: 20000 });
+    const at = await p.evaluate(() => office.terminal.at);
+    await p.evaluate(() => office.terminal.views.get(office.terminal.at).term.focus());
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    await p.waitForTimeout(2200); // long enough for the page to notice that the terminals are gone
+    assert.equal(office.terminals.running, 1, 'what runs goes on');
+    await locking.open(p);
+    await locking.free(p);
+    await p.waitForFunction((at) => office.terminal.at === at && document.querySelector('#termv').offsetParent, at, { timeout: 8000 });
+    await p.click('#termb');
+  });
+  await check('lock: by itself after a while, and a page that is loaded again shows nothing before the password', async () => {
+    office.lock.seen -= 6 * 60e3;
+    await locking.shut(p);
+    await p.reload();
+    await locking.shut(p, 60000);
+    assert.ok(!/shop-api/.test(await p.content()));
+    await locking.open(p);
+    await locking.free(p);
+    await p.waitForFunction(() => document.body.classList.contains('ready') && office.sim.ids.get('one'), null, { timeout: 100000 });
+  });
+  await check('lock: the reset opens it, and it can be switched off', async () => {
+    await p.click('#lockb');
+    await locking.shut(p);
+    office.lock.reset();
+    await locking.free(p);
+    assert.ok(!(await shown(p, '#lockb')));
+    await locking.on(p);
+    await p.fill('#lsoffp', 'nope');
+    await p.click('#lsoff button');
+    await p.waitForFunction(() => /isn’t the password/.test(document.getElementById('lssaid').textContent));
+    await p.fill('#lsoffp', 'blue door');
+    await p.click('#lsoff button');
+    await p.waitForSelector('#lsfirst', { state: 'visible' });
+    assert.equal(office.lock.on, false);
+  });
+});
+await part('lockdemo', { test, width: 390, height: 780, dark: true }, async (p) => {
+  await check('lock: works the same in the demo, and on a small screen', async () => {
+    await locking.on(p);
+    await shot(p, 'lock-settings-small');
+    await p.click('#lsnow');
+    await locking.shut(p);
+    await p.click('#lockforgot summary');
+    assert.match(await text(p, '#lockhint'), /the one at home/);
+    await shot(p, 'lock-small');
+    await locking.open(p);
+    await locking.free(p);
+  });
+});
+// here the page draws by itself, as it does for you
+await part('saver', { test: { q: 1, dpr: 0.5, samples: 0, cube: 64 }, live: true, server: { terminal: () => true } }, async (p, office) => {
+  const drawn = () => p.evaluate(() => office.renderer.info.render.frame),
+    during = async (ms) => {
+      const n = await drawn();
+      await p.waitForTimeout(ms);
+      return (await drawn()) - n;
+    },
+    draws = (n) => p.waitForFunction((n) => office.renderer.info.render.frame > n, n, { timeout: 20000 }),
+    pressed = () => p.getAttribute('#termsave', 'aria-pressed');
+  await check('saver: a large terminal stops the room, and the list at the left goes on', async () => {
+    await p.goto(`${new URL(p.url()).origin}/#key=${office.control.key}`);
+    await p.reload();
+    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+    office.take([{ type: 'turn.start', agent: 'one', project: 'shop-api', source: 'codex' }]);
+    await p.waitForFunction(() => /shop-api/.test(document.getElementById('list').textContent), null, { timeout: 20000 });
+    await draws(await drawn());
+    await p.evaluate(() => document.getElementById('termb').click());
+    await p.waitForSelector('#termgo', { state: 'visible' });
+    assert.ok(!(await shown(p, '#termsave')), 'only a large terminal covers the room');
+    await draws(await drawn());
+    await p.evaluate(() => document.getElementById('termbig').click());
+    assert.ok(await shown(p, '#termsave'));
+    assert.equal(await pressed(), 'true', 'on unless you switch it off');
+    assert.equal(await during(1500), 0);
+    assert.ok(!(await shown(p, '#view')));
+    // a session that comes, asks and goes
+    office.take([{ type: 'turn.start', agent: 'two', project: 'website', source: 'codex' }]);
+    await p.waitForFunction(() => /website/.test(document.getElementById('list').textContent));
+    office.take([{ type: 'input.needed', agent: 'two', project: 'website', source: 'codex', text: 'May I?' }]);
+    await p.waitForFunction(() => /1 agent needs you/.test(document.getElementById('need').textContent));
+    await shot(p, 'saver');
+    office.take([{ type: 'agent.leave', agent: 'two' }]);
+    await p.waitForFunction(() => !/website/.test(document.getElementById('list').textContent), null, { timeout: 20000 });
+    assert.equal(await during(800), 0);
+  });
+  await check('saver: off draws the room again, is remembered, and a smaller terminal always shows it', async () => {
+    const click = (id) => p.evaluate((id) => document.getElementById(id).click(), id);
+    await click('termsave');
+    assert.deepEqual([await pressed(), await shown(p, '#view')], ['false', true]);
+    await draws((await drawn()) + 2);
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.term')).saver), false);
+    await click('termsave');
+    assert.equal(await during(800), 0);
+    await click('termbig');
+    assert.ok(!(await shown(p, '#termsave')));
+    await draws((await drawn()) + 2);
+    await click('termbig');
+    assert.equal(await during(800), 0);
+    await click('termx');
+    await draws((await drawn()) + 2);
+    // hidden and shown again it is still large, and on and off in a hurry never leaves two clocks running
+    await click('termb');
+    assert.equal(await during(800), 0);
+    const calls = await p.evaluate(async () => {
+      for (let i = 0; i < 6; i++) document.getElementById('termsave').click();
+      document.getElementById('termsave').click();
+      const real = window.requestAnimationFrame;
+      let n = 0, frames = 0;
+      window.requestAnimationFrame = (f) => (/resting/.test(String(f)) && n++, real(f));
+      const count = () => (frames++, real(count));
+      real(count);
+      await new Promise((ok) => setTimeout(ok, 1500));
+      window.requestAnimationFrame = real;
+      return n / frames;
+    });
+    assert.ok(calls < 1.3, `${calls} loops at once`);
+  });
+});
+const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'office-conf-')),
+  places = ghosttyPlaces({}, conf, 'linux');
+fs.mkdirSync(path.dirname(places.files[0]), { recursive: true });
+fs.writeFileSync(places.files[0], 'font-size = 12\ncursor-style = underline\nbackground = #101820\nbackground-opacity = 0.9\n');
+await part('terminal', { test, live: true, server: { terminal: () => true, termconf: { file: path.join(conf, 'terminal.conf'), places } } }, async (p, office) => {
   const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
     sees = async (re) => {
       for (let i = 0; i < 80; i++) {
@@ -2136,11 +2330,10 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     assert.equal(await h(), was);
     // colours, from Settings
     await p.click('#gear');
-    await p.click('#yoursb');
+    await p.click('#termsetb');
     await p.selectOption('#ytheme', 'paper');
-    await p.locator('#ytheme').scrollIntoViewIfNeeded();
     await shot(p, 'terminal-settings');
-    await p.click('#yoursx');
+    await p.click('#termsetx');
     await p.waitForTimeout(300);
     await shot(p, 'terminal-paper');
     await p.evaluate(() => (document.getElementById('ytheme').value = 'office', document.getElementById('ytheme').onchange({ target: { value: 'office' } })));
@@ -2159,6 +2352,58 @@ await part('terminal', { test, live: true, server: { terminal: () => true } }, a
     await p.mouse.wheel(0, -900);
     await p.click('.tlow:not([hidden])');
     await sees(/\n200\n/);
+  });
+  await check('terminal: its settings show at once, come from Ghostty, and a file decides when there is one', async () => {
+    const file = path.join(conf, 'terminal.conf'),
+      set = () => p.evaluate(() => { const o = office.terminal.views.get(office.terminal.at).term.options; return { size: o.fontSize, cursor: o.cursorStyle, line: o.lineHeight, history: o.scrollback, back: o.theme.background, red: o.theme.red }; }),
+      until = (k, v) => p.waitForFunction(([k, v]) => { const o = office.terminal.views.get(office.terminal.at).term.options; return (k === 'back' ? o.theme.background : o[k]) === v; }, [k, v], { timeout: 20000 }).catch(async () => assert.fail(`${k} isn't ${v}: ${JSON.stringify(await set())}, file there: ${fs.existsSync(file)}, the page knows ${JSON.stringify(await p.evaluate(() => [office.terminal.conf?.look, office.terminal.zoom, office.terminal.stream]))}`));
+    await p.click('#gear');
+    await p.click('#termsetb');
+    await p.selectOption('#tscursor', 'block');
+    await p.selectOption('#tsline', '1.2');
+    await p.selectOption('#tshist', '20000');
+    await p.fill('#tsfont', 'No Such Font');
+    await p.press('#tsfont', 'Enter');
+    await p.waitForFunction(() => /can’t find this font/.test(document.getElementById('tsfontn').textContent));
+    await p.fill('#tsfont', '');
+    await p.press('#tsfont', 'Enter');
+    await p.evaluate(() => { const i = document.getElementById('tsc-red'); i.value = '#ff2244'; i.onchange(); });
+    assert.deepEqual(await set(), { size: 13, cursor: 'block', line: 1.2, history: 20000, back: '#15191b', red: '#ff2244' });
+    await shot(p, 'terminal-looks');
+    await p.click('#tsghost');
+    await p.waitForFunction(() => /Left out: background-opacity/.test(document.getElementById('tssaid').textContent));
+    assert.deepEqual(await set(), { size: 16, cursor: 'underline', line: 1.2, history: 20000, back: '#101820', red: '#f2777a' });
+    await p.check('#tscopy');
+    await p.click('#tsmake');
+    await p.waitForSelector('#tsfile:not([hidden])');
+    assert.ok(await p.isDisabled('#ysize'));
+    assert.ok(!(await shown(p, '#tsown')));
+    // the file is changed while the page is open
+    fs.writeFileSync(file, 'font-size = 18\nbackground = #203040\ncopy-on-select = true\ncommand = touch /tmp/no\n');
+    await until('fontSize', 18);
+    await until('back', '#203040');
+    await p.waitForFunction(() => /can’t use these lines: command/.test(document.getElementById('tsfile').textContent));
+    assert.deepEqual([await p.isDisabled('#ysize'), await p.isDisabled('#tscursor')], [true, false]);
+    await p.locator('#termset .wb').evaluate((e) => (e.scrollTop = 0));
+    await shot(p, 'terminal-file');
+    await p.click('#termsetx');
+    // the keys for the size still work, and go back to what the file says
+    await p.click('.tscreen.at .xterm-screen');
+    await p.keyboard.press('Control+=');
+    await until('fontSize', 20);
+    await p.keyboard.press('Control+0');
+    await until('fontSize', 18);
+    // copying by marking
+    await p.keyboard.type('clear; echo copy-$((40+2))\n');
+    await sees(/^copy-42/);
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => (window.got = t) } }));
+    const r = await p.evaluate(() => { const b = document.querySelector('.tscreen.at .xterm-rows > div').getBoundingClientRect(); return [b.left + 12, b.top + b.height / 2]; });
+    await p.mouse.dblclick(...r);
+    await p.waitForFunction(() => /copy/.test(window.got || ''));
+    // without the file the page decides again, also while Settings is closed
+    fs.rmSync(file);
+    await until('fontSize', 16);
+    assert.equal((await set()).cursor, 'underline');
   });
   await check('terminal: ending asks once, and then it is gone', async () => {
     await p.click('#termend');

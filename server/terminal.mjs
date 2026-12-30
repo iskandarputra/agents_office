@@ -316,6 +316,11 @@ export class Terminals {
       }
     }
   }
+  /** Nobody looks any more: the office was locked. What runs goes on. */
+  leave() {
+    for (const p of this.pages) p.r.end();
+    this.pages.clear();
+  }
   /** A page looks. It gets what was shown before, then everything new. ok(): its key still counts. */
   watch(r, ok) {
     const p = { r, ok };
