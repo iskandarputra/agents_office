@@ -850,6 +850,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:34px!important;back
 body{--th:min(46vh,520px)}
 #term{position:fixed;left:324px;right:16px;bottom:96px;height:var(--th);display:flex;flex-direction:column;background:var(--sheen),var(--thick);overflow:hidden;z-index:8}
 #term.on{color-scheme:var(--tscheme,dark);-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--tbg,#15191b);border-color:light-dark(rgb(18 24 28/.14),rgb(255 255 255/.12))}
+#term header #termsave{display:flex;align-items:center;gap:7px}
+#term header #termsave[hidden]{display:none}
+#term header #termsave[aria-pressed=true]{background:var(--well);color:var(--ink)}
+/* a large terminal with Saver: nothing is drawn behind it */
+.saving{background:var(--plain)}
+.saving :is(#view,#tags,#hint){visibility:hidden}
 #term.big{top:16px;height:auto;z-index:9}
 #termgrip{position:absolute;z-index:3;top:0;left:0;right:0;height:9px;cursor:ns-resize;touch-action:none}
 #termgrip::after{content:"";position:absolute;top:3px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity .15s}
@@ -939,7 +945,7 @@ body{--th:min(46vh,520px)}
 .terming #panel,.terming #fun,.terming #brief{max-height:calc(100% - 76px - 96px - var(--th) - 10px)}
 @media(max-width:480px){#dock #sndq,#dock #sndq+.cut{display:none}}
 .present :is(#termb,#term,#tasks,#pdo,#plugv,#plugd),.playing #term{display:none!important}
-@media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig,#termsplit,#termgrip{display:none!important}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
+@media(max-width:820px){#term{left:8px;right:8px;top:62px;height:auto}#termbig,#termsplit,#termsave,#termgrip{display:none!important}#termgo{display:flex;flex-direction:column;height:auto}#termgo>section+section{overflow:visible}#termd{flex:none;height:38vh}}
 </style>
 <link rel="stylesheet" href="vendor/xterm/xterm.css">
 </head>
@@ -1029,7 +1035,7 @@ body{--th:min(46vh,520px)}
 </nav>
 <section id="term" class="card" aria-label="Terminal" hidden>
   <div id="termgrip" role="separator" aria-orientation="horizontal" aria-label="Height of the terminal" tabindex="0" title="Drag to change the height. Double-click for the usual one"></div>
-  <header><div id="termtabs"></div><button id="termnew" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>New</button><button id="termend" type="button" hidden>End</button><button id="termfind" class="ti" type="button" aria-label="Find" aria-pressed="false" title="Find (Ctrl+Shift+F)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.500"/><path d="m15.200 15.200 4.300 4.300"/></svg></button><button id="termsplit" class="ti" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="13" rx="2.500"/><path d="M12 5.500v13"/></svg></button><button id="termbig" class="ti" type="button" aria-pressed="false" aria-label="Larger" title="Larger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button><button id="termx" class="x44" type="button" aria-label="Hide" title="Hide. What runs in it goes on"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <header><div id="termtabs"></div><button id="termnew" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>New</button><button id="termend" type="button" hidden>End</button><button id="termsave" type="button" aria-pressed="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 18.500C4 11 9 5.500 19 5.500c.5 9-4.500 14-11 12M5.500 18.500c2-4 5-6.500 8.500-8"/></svg>Saver</button><button id="termfind" class="ti" type="button" aria-label="Find" aria-pressed="false" title="Find (Ctrl+Shift+F)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="5.500"/><path d="m15.200 15.200 4.300 4.300"/></svg></button><button id="termsplit" class="ti" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="13" rx="2.500"/><path d="M12 5.500v13"/></svg></button><button id="termbig" class="ti" type="button" aria-pressed="false" aria-label="Larger" title="Larger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button><button id="termx" class="x44" type="button" aria-label="Hide" title="Hide. What runs in it goes on"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div id="termn">
     <p id="termno" class="note" hidden></p>
     <div id="termgo">

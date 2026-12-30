@@ -95,6 +95,7 @@ Its sessions show as "shop-api on laptop". Its key lets it say what its sessions
 |---|---|---|
 | Who stays and relaxes: everyone who's free, only when nobody works, nobody | Off duty | yes |
 | How busy the computer is, mood, presenting without names, what the walls show, your pictures, which alerts and quiet hours, the morning brief | Settings: Office and Alerts | yes |
+| Saver: whether the office stops being drawn while the terminal is large | the Saver button in a large terminal | yes, it starts on |
 | The terminal's font, colours, cursor and more. Its height: drag the upper edge | Settings: Terminal | yes, or in `terminal.conf` |
 | A thing on a project's desk | Click its person, then On the desk | yes |
 | Budget, how often to ask LiteLLM, which project a key belongs to | API costs | yes, in `budget.json` |

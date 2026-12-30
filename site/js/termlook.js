@@ -36,6 +36,7 @@ const KNOWN = {
   history: [5000, (x) => between(x, 0, 50000)],
   copy: [false, yes],
   colours: [{}, (x) => (x && typeof x === 'object' ? Object.fromEntries(COLOURS.flatMap((k) => (Object.hasOwn(x, k) && hex(x[k]) ? [[k, hex(x[k])]] : []))) : undefined)], // your own, over those of the theme
+  saver: [true, yes], // whether the room stops while a large terminal covers it. Only on the page, not in the file
   height: [0, (x) => (Number.isFinite(x) ? Math.min(3000, Math.max(180, Math.round(x))) : undefined)], // 0: as usual
 };
 /** Only what the terminal knows. */

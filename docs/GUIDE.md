@@ -62,6 +62,7 @@ Click **Terminal** at the bottom of the page. Choose a folder (click through the
 - **Find:** the magnifying glass, or Ctrl+Shift+F.
 - **Links** open with Ctrl+click (Cmd on a Mac). The line at the bottom shows first where they go.
 - **Size:** drag the upper edge, double-click it for the usual height. Ctrl with + and - changes the letters, Ctrl+0 brings them back. Font, colours, cursor and more are in **Settings**, **Terminal**, see [How it looks](#how-the-terminal-looks).
+- **Larger:** the button with two arrows. While the terminal is large, **Saver** is on: the office behind it isn't drawn at all, which leaves the computer more power for your work. The list at the left goes on as always. Click **Saver** to see the office behind it again; the office remembers what you chose.
 - **Next tab:** Alt+Shift with the left or right arrow.
 - The dot on a tab says how its session is: blue works, green has finished, orange needs you, red stopped by an error. The line at the bottom says it in words, and **See who does it** goes to the person.
 - When a session needs you, click the person and choose their terminal to answer there. This works for every connected tool.

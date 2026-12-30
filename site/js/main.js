@@ -1243,7 +1243,8 @@ async function start() {
     setInterval(told, 60e3);
     setTimeout(told, 6000);
   }
-  if (!T.manual) requestAnimationFrame(loop);
+  ready = true;
+  if (!T.manual) raf = requestAnimationFrame(loop);
 }
 let lib,
   air,
@@ -1454,18 +1455,41 @@ let prev = 0,
   ft = [],
   fn = 0;
 const stats = { fps: 0, ms: 0 };
+let raf = 0,
+  ready = false, // the room has loaded
+  resting = 0;
+/** Saver: a large terminal covers the room. Nothing is drawn and nobody moves, only the list at the left goes on. */
+function rest(on) {
+  if (on === !!resting) return;
+  document.body.classList.toggle('saving', on);
+  clearInterval(resting);
+  resting = on ? setInterval(aside, 500) : 0;
+  cancelAnimationFrame(raf);
+  if (on || !ready) return;
+  prev = 0;
+  ft = [];
+  if (!T.manual) loop(performance.now());
+}
+function aside() {
+  if (!ready || document.hidden) return;
+  // whoever's session has ended is in the list until they're out of the door, so they go on, unseen and a little faster
+  for (let i = 0; i < 20 && sim.agents.some((a) => a.leaving); i++) sim.update(0.05, camera.position);
+  roster();
+  panel();
+}
 function loop(now) {
-  requestAnimationFrame(loop);
+  if (resting) return;
+  raf = requestAnimationFrame(loop);
   if (document.hidden) {
     prev = now;
     return;
   }
   const raw = now - (prev || now - 16),
-    aside = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
+    away = !T.slow && !window.__test && !document.hasFocus() && now - touched > 4000;
   // you work in another window: half as many pictures are enough, and your computer keeps its power for your work
-  if (aside && raw < 30) return;
+  if (away && raw < 30) return;
   prev = now;
-  if (!aside) tune(raw);
+  if (!away) tune(raw);
   let r = Math.min(raw, 500);
   while (r > 60) {
     frame(50, false, true);
@@ -1831,7 +1855,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]');
   if (a && /^https?:$/.test(a.protocol) && a.origin !== location.origin && control.web(a.href)) e.preventDefault();
 });
-const terminal = new Terminal({ web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
+const terminal = new Terminal({ rest, web: (url) => control.web(url), key: () => control.key, opening: () => control.opening, say: (t, ms) => ui.say(t, ms), came: (id) => sim?.ids?.get(id) && select(sim.ids.get(id)), add: (x) => board.ask('add', x), board: () => board.show() });
 new TermSettings(terminal);
 $('termwho').onclick = () => {
   const a = terminal.who.get(terminal.at);

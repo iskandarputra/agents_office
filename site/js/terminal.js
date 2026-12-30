@@ -70,6 +70,12 @@ export class Terminal {
       $('termbig').title = on ? 'Smaller' : 'Larger';
       $('termbig').setAttribute('aria-label', $('termbig').title);
       this.fit();
+      this.save();
+      this.views.get(this.at)?.term.focus();
+    };
+    $('termsave').onclick = () => {
+      this.choose({ saver: !this.look_.saver });
+      this.save();
       this.views.get(this.at)?.term.focus();
     };
     $('termend').onclick = () => this.end();
@@ -123,6 +129,7 @@ export class Terminal {
     $('term').hidden = false;
     $('termb').setAttribute('aria-expanded', true);
     document.body.classList.add('terming');
+    this.save();
     await this.page.opening();
     this.now = await this.ask();
     const no = this.now.error || (!this.now.on && 'Terminals are switched off. You can switch them on in Settings, Set up.') || this.now.missing || '';
@@ -136,6 +143,16 @@ export class Terminal {
     this.start();
     this.go(id || (this.list.some((t) => t.id === this.at) ? this.at : this.list.at(-1)?.id || ''));
   }
+  /** A large terminal covers the room, so nobody needs it drawn: the page's owner stops it, unless you switched that off. */
+  save() {
+    const big = $('term').classList.contains('big'),
+      on = this.look_.saver,
+      b = $('termsave');
+    b.hidden = !big;
+    b.setAttribute('aria-pressed', on);
+    b.title = on ? 'Saver is on: the office isn’t drawn while the terminal is large. Click to draw it' : 'Saver is off: the office is drawn behind the terminal. Click to save power';
+    this.page.rest?.(this.open && big && on);
+  }
   /** For a new task: the place to choose a folder and say what to do. */
   async task() {
     await this.show();
@@ -146,6 +163,7 @@ export class Terminal {
     $('term').hidden = true;
     $('termb').setAttribute('aria-expanded', false);
     document.body.classList.remove('terming');
+    this.save();
     $('termb').focus({ preventScroll: true });
   }
   /** What can be started. */

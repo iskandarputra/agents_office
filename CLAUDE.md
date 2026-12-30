@@ -94,6 +94,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - Background messages can arrive out of order. `state.mjs` handles an end that comes before its start; keep that when you change it.
 - Without a graphics card, quality 3 takes over a second a frame. Use quality 2 or 1 in checks, and never judge speed there.
 - Somebody off duty may sit in any free chair. A new session can still get that chair, and then that person becomes its agent, see `freeSeat()` and `call()` in `live.js`.
+- With Saver (`rest()` in `main.js`) `frame()` doesn't run. Whatever the list at the left needs must come from the feed or from `aside()`, not from a frame.
 - An activity can be cut off at any `yield`. Clean up in `tidy()` in `fun/fun.js`, not at the end of the activity.
 - A movement that keeps a bone still doesn't write it again each frame. Changes made to bones after it add up unless they're undone, see `Untouched` in `fun/moves.js`.
 - The shoulders hang from the neck in the people's skeleton. Turning the neck after the hands were placed moves the hands; `aim()` in `people.js` turns only the head then.

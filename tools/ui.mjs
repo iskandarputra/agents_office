@@ -1789,6 +1789,75 @@ await part('yours', { test, live: true, server: office }, async (p, office) => {
     await p.waitForFunction(() => /wasn't made/.test(document.getElementById('ysaid').textContent));
   });
 });
+// here the page draws by itself, as it does for you
+await part('saver', { test: { q: 1, dpr: 0.5, samples: 0, cube: 64 }, live: true, server: { terminal: () => true } }, async (p, office) => {
+  const drawn = () => p.evaluate(() => office.renderer.info.render.frame),
+    during = async (ms) => {
+      const n = await drawn();
+      await p.waitForTimeout(ms);
+      return (await drawn()) - n;
+    },
+    draws = (n) => p.waitForFunction((n) => office.renderer.info.render.frame > n, n, { timeout: 20000 }),
+    pressed = () => p.getAttribute('#termsave', 'aria-pressed');
+  await check('saver: a large terminal stops the room, and the list at the left goes on', async () => {
+    await p.goto(`${new URL(p.url()).origin}/#key=${office.control.key}`);
+    await p.reload();
+    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+    office.take([{ type: 'turn.start', agent: 'one', project: 'shop-api', source: 'codex' }]);
+    await p.waitForFunction(() => /shop-api/.test(document.getElementById('list').textContent), null, { timeout: 20000 });
+    await draws(await drawn());
+    await p.evaluate(() => document.getElementById('termb').click());
+    await p.waitForSelector('#termgo', { state: 'visible' });
+    assert.ok(!(await shown(p, '#termsave')), 'only a large terminal covers the room');
+    await draws(await drawn());
+    await p.evaluate(() => document.getElementById('termbig').click());
+    assert.ok(await shown(p, '#termsave'));
+    assert.equal(await pressed(), 'true', 'on unless you switch it off');
+    assert.equal(await during(1500), 0);
+    assert.ok(!(await shown(p, '#view')));
+    // a session that comes, asks and goes
+    office.take([{ type: 'turn.start', agent: 'two', project: 'website', source: 'codex' }]);
+    await p.waitForFunction(() => /website/.test(document.getElementById('list').textContent));
+    office.take([{ type: 'input.needed', agent: 'two', project: 'website', source: 'codex', text: 'May I?' }]);
+    await p.waitForFunction(() => /1 agent needs you/.test(document.getElementById('need').textContent));
+    await shot(p, 'saver');
+    office.take([{ type: 'agent.leave', agent: 'two' }]);
+    await p.waitForFunction(() => !/website/.test(document.getElementById('list').textContent), null, { timeout: 20000 });
+    assert.equal(await during(800), 0);
+  });
+  await check('saver: off draws the room again, is remembered, and a smaller terminal always shows it', async () => {
+    const click = (id) => p.evaluate((id) => document.getElementById(id).click(), id);
+    await click('termsave');
+    assert.deepEqual([await pressed(), await shown(p, '#view')], ['false', true]);
+    await draws((await drawn()) + 2);
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('agent-office.term')).saver), false);
+    await click('termsave');
+    assert.equal(await during(800), 0);
+    await click('termbig');
+    assert.ok(!(await shown(p, '#termsave')));
+    await draws((await drawn()) + 2);
+    await click('termbig');
+    assert.equal(await during(800), 0);
+    await click('termx');
+    await draws((await drawn()) + 2);
+    // hidden and shown again it is still large, and on and off in a hurry never leaves two clocks running
+    await click('termb');
+    assert.equal(await during(800), 0);
+    const calls = await p.evaluate(async () => {
+      for (let i = 0; i < 6; i++) document.getElementById('termsave').click();
+      document.getElementById('termsave').click();
+      const real = window.requestAnimationFrame;
+      let n = 0, frames = 0;
+      window.requestAnimationFrame = (f) => (/resting/.test(String(f)) && n++, real(f));
+      const count = () => (frames++, real(count));
+      real(count);
+      await new Promise((ok) => setTimeout(ok, 1500));
+      window.requestAnimationFrame = real;
+      return n / frames;
+    });
+    assert.ok(calls < 1.3, `${calls} loops at once`);
+  });
+});
 const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'office-conf-')),
   places = ghosttyPlaces({}, conf, 'linux');
 fs.mkdirSync(path.dirname(places.files[0]), { recursive: true });
