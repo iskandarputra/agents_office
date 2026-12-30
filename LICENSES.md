@@ -19,7 +19,7 @@
 | three.js | `site/vendor/three` | MIT, text in that folder |
 | Humanoid robot: Apptronik Apollo description, © 2024 Apptronik | `site/robot.bin` | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), full text in `site/LICENSE-apollo.txt`. Changed here: simplified, recoloured, moving fingers and eye lights added. The name Apollo belongs to Apptronik, which has nothing to do with this project |
 | How the tree crowns are built, after Anime Meadow, © 2026 Andrew DiZenzo | the trees in `site/js/town.js` | MIT, full text in `site/LICENSE-anime-meadow.txt`. Written again for this office. Nothing else of it is used |
-| xterm.js and its fit, search and web links addons, © The xterm.js authors, SourceLair and Christopher Jeffrey | `site/vendor/xterm` | MIT, text in that folder |
+| xterm.js and its fit, search, web links, WebGL and Unicode graphemes addons, © The xterm.js authors, SourceLair and Christopher Jeffrey | `site/vendor/xterm` | MIT, text in that folder |
 | node-pty, © Christopher Jeffrey, Daniel Imms and Microsoft Corporation | Only in the Windows installer, `app/vendor/node-pty` | MIT, text in that folder |
 | MesloLGSDZ Nerd Font Bold: Meslo LG, © André Berg, with symbols by Nerd Fonts, © Ryan L McIntyre | `site/vendor/font/meslo-lgsdz-nerd-bold.woff2` | Apache 2.0 and MIT, the symbols partly CC BY 4.0 and SIL OFL 1.1. Details in `LICENSE-meslo` in that folder |
 | Instrument Sans | `site/vendor/font` | SIL Open Font License 1.1, text in that folder |

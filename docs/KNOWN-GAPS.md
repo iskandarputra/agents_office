@@ -78,7 +78,7 @@
 - Qwen Code says nothing when it turns down a change by itself. The office ends that step when the next one starts.
 - Limits and tokens of Gemini CLI, Copilot CLI and Qwen Code aren't shown. OpenCode's tokens are counted only when it names a price.
 - On Windows the terminal comes with the installed app only. Started from the folder, the office has none.
-- The terminal can't do everything that Ghostty can: no keys of your own, no see-through background, no shaders, no ligatures, and at most two side by side.
+- The terminal can't do everything that Ghostty can: no keys of your own, no see-through background, no shaders, no ligatures, no pictures inside the text, no jumping between prompts, no warning before pasting several lines, and at most two side by side. On macOS and Windows the folder on a tab doesn't follow `cd`, and the shortcuts are those of Linux.
 - Taking over from Ghostty was tried on Linux. Its places on a Mac come from its manual. Files that `config-file` names are left out.
 - A question that you answer in the terminal leaves the page after about 3 seconds, or when the step ends: Claude Code doesn't say when it was answered. The office notices that the command has started. On Windows, and for very short commands, only the end of the step counts.
 - Terminals stop when the office ends. Afterwards only Claude Code's conversation can be opened again, not the text on the screen or commands that ran. A task on the board still says that it was stopped. Tried with a restart, a killed office and a closed window on Linux, not with macOS, Windows or a real shutdown.

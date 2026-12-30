@@ -270,7 +270,7 @@ await part('demo', { test }, async (p) => {
     await p.keyboard.type('npm test\n');
     await sees(/2 passed/);
     await p.keyboard.type('exit\n');
-    await p.waitForFunction(() => /ended/.test(document.getElementById('termtabs').textContent));
+    await p.waitForFunction(() => !/website/.test(document.getElementById('termtabs').textContent)); // a shell that you leave takes its tab along
     await p.click('#termb');
     // a task from the form: somebody comes in and does it
     await p.click('#taskb');
@@ -2148,8 +2148,156 @@ await part('team', { test, live: true }, async (p, office) => {
   });
   fs.rmSync(d, { recursive: true, force: true });
 }
+{
+  // files: dropped on a terminal, links to them, and lines further apart than usual, as many people have them in Ghostty
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-files-')),
+    seen = [];
+  await part('files', { test, live: true, server: { terminal: () => true, dropDir: path.join(d, 'dropped'), show: (u) => (seen.push(u), { folder: false }) } }, async (p, office) => {
+    await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
+    await p.reload();
+    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
+    const { id } = office.terminals.open({ cwd: d }),
+      lines = () => p.evaluate(() => { const b = office.terminal.views.get(office.terminal.at).term.buffer.active; return Array.from({ length: b.length }, (_, i) => b.getLine(i).translateToString(true)).join('\n'); }),
+      sees = async (re) => {
+        for (let i = 0; i < 60; i++) {
+          if (re.test(await lines())) return;
+          await p.waitForTimeout(100);
+        }
+        assert.fail(`${re} in ${(await lines()).trim()}`);
+      },
+      gl = () => p.evaluate((id) => !!office.terminal.views.get(id).gl, id),
+      print = (s) => (fs.writeFileSync(path.join(d, 'out'), s), p.keyboard.type('clear; cat out\n'));
+    await p.click('#termb');
+    await p.waitForSelector('.tscreen:not([hidden]) .xterm-screen');
+    await p.evaluate(() => office.terminal.term?.focus());
+    await p.click('.tscreen .xterm-screen');
+    await check('files: with taller lines, tables and labels have no gaps', async () => {
+      assert.equal(await gl(), false, 'only when it is needed');
+      await p.evaluate(() => office.terminal.choose({ line: 1.15, size: 15 }));
+      await p.waitForFunction((id) => office.terminal.views.get(id).gl, id);
+      await print('\x1b[97m│ one\n│ two\n│ three\n│ four\x1b[0m\n\x1b[38;5;183m\ue0b6\x1b[48;5;183;30m main \x1b[0;38;5;183m\ue0b4\x1b[0m\n');
+      await sees(/│ four/);
+      await p.waitForTimeout(400);
+      await shot(p, 'terminal-lines');
+      const r = await p.evaluate(() => { const s = document.querySelector('.tscreen:not([hidden]) .xterm-screen').getBoundingClientRect(), t = office.terminal.views.get(office.terminal.at).term; return { x: s.x, y: s.y + 1, width: Math.floor(s.width / t.cols), height: Math.floor((s.height / t.rows) * 4) - 2 }; }),
+        png = (await p.screenshot({ clip: r })).toString('base64');
+      const dark = await p.evaluate(async (png) => {
+        const i = new Image();
+        i.src = `data:image/png;base64,${png}`;
+        await i.decode();
+        const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d');
+        c.drawImage(i, 0, 0);
+        const px = c.getImageData(0, 0, i.width, i.height).data;
+        return Math.min(...Array.from({ length: i.height }, (_, y) => Math.max(...Array.from({ length: i.width }, (_, x) => px[(y * i.width + x) * 4]))));
+      }, png);
+      assert.ok(dark > 120, `a gap in the line: ${dark}`);
+    });
+    await check('files: Ctrl+click opens the file behind a name, a click asks first', async () => {
+      await print('\x1b]8;;file:///tmp/my%20folder\x1b\\my-folder\x1b]8;;\x1b\\\n');
+      await sees(/^my-folder/m);
+      const at = await p.evaluate(() => { const s = document.querySelector('.tscreen:not([hidden]) .xterm-screen').getBoundingClientRect(); return [s.x + 25, s.y + 10]; });
+      await p.mouse.move(at[0] + 90, at[1] + 90);
+      await p.mouse.move(...at, { steps: 4 });
+      await p.waitForFunction(() => document.getElementById('termdir').textContent === 'Leads to /tmp/my folder');
+      await p.keyboard.down('Control');
+      await p.mouse.click(...at);
+      await p.keyboard.up('Control');
+      await p.waitForTimeout(300);
+      assert.deepEqual(seen.splice(0), ['file:///tmp/my%20folder']);
+      await p.mouse.click(...at);
+      await p.waitForSelector('#termlink:not([hidden])');
+      assert.deepEqual(seen, []);
+      await p.click('#termlinko');
+      await p.waitForTimeout(300);
+      assert.deepEqual(seen.splice(0), ['file:///tmp/my%20folder']);
+    });
+    await check('files: a name in the text opens with Ctrl+click, when that file is there', async () => {
+      const at = await p.evaluate(() => { const s = document.querySelector('.tscreen:not([hidden]) .xterm-screen').getBoundingClientRect(), t = office.terminal.views.get(office.terminal.at).term; return [s.x + (s.width / t.cols) * 1.5, s.y + 10, s.width / t.cols]; });
+      fs.writeFileSync(path.join(d, 'a.txt'), '');
+      await print('see a.txt:12 and b.txt\n');
+      await sees(/^see a\.txt/m);
+      await p.mouse.move(at[0] + 200, at[1] + 90);
+      await p.mouse.move(at[0] + at[2] * 5, at[1], { steps: 4 });
+      await p.waitForFunction(() => /^Ctrl\+click opens .*a\.txt$/.test(document.getElementById('termdir').textContent));
+      await p.mouse.click(at[0] + at[2] * 5, at[1]);
+      await p.waitForTimeout(200);
+      assert.deepEqual(seen, [], 'a plain click only goes into the terminal');
+      await p.keyboard.down('Control');
+      await p.mouse.click(at[0] + at[2] * 5, at[1]);
+      await p.keyboard.up('Control');
+      await p.waitForTimeout(300);
+      assert.match(seen.splice(0).join(), /^file:.*\/a\.txt$/);
+    });
+    await check('files: emoji are two wide, a program gets Shift+Enter when it asks, and may copy but not read', async () => {
+      await print('猫|\n😀|\n👩‍💻|\n❤️|\n🇲🇾|\né|\n');
+      await sees(/^é\|/m);
+      assert.deepEqual(await p.evaluate(() => { const b = office.terminal.views.get(office.terminal.at).term.buffer.active; return Array.from({ length: 6 }, (_, y) => Array.from({ length: 5 }, (_, x) => b.getLine(y).getCell(x).getChars()).indexOf('|')); }), [2, 2, 2, 2, 2, 1]);
+      const keys = path.join(d, 'keys');
+      await p.keyboard.type(`clear; stty raw -echo; printf '\\033[>5u\\033[?u\\033]52;c;?\\007\\033]52;c;aGkgdGhlcmU=\\007'; head -c 13 > keys; printf '\\033[<u'; stty sane\n`);
+      await p.waitForTimeout(500);
+      await p.keyboard.press('Shift+Enter');
+      await p.keyboard.press('Enter');
+      for (let i = 0; i < 40 && fs.statSync(keys).size < 13; i++) await p.waitForTimeout(50);
+      assert.equal(JSON.stringify(fs.readFileSync(keys, 'latin1')), JSON.stringify('\x1b[?1u\x1b[13;2u\r'));
+    });
+    await check('files: the right mouse button, and the shortcuts of Ghostty', async () => {
+      const tabs = () => p.locator('#termtabs .ttab').count(),
+        at = () => p.evaluate(() => office.terminal.at);
+      await p.click('.tscreen .xterm-screen', { button: 'right' });
+      assert.match(await text(p, '#termmenu'), /^Paste[^]*Select all[^]*Two next to each other/);
+      await shot(p, 'terminal-menu');
+      await p.keyboard.press('Escape');
+      assert.ok(!(await shown(p, '#termmenu')));
+      await p.keyboard.press('Control+Shift+KeyO');
+      await p.waitForFunction(() => document.querySelectorAll('.tscreen:not([hidden])').length === 2);
+      assert.equal(await tabs(), 2);
+      const second = await at();
+      await p.keyboard.press('Control+Alt+ArrowLeft');
+      await p.waitForFunction((x) => office.terminal.at !== x, second);
+      await p.keyboard.press('Control+Tab');
+      await p.waitForFunction((x) => office.terminal.at === x, second);
+      await p.keyboard.press('Alt+1');
+      await p.waitForFunction((x) => office.terminal.at === x, id);
+      await p.keyboard.press('Alt+2');
+      await p.waitForFunction((x) => office.terminal.at === x, second);
+      await p.waitForTimeout(700);
+      await p.keyboard.type('exit\n');
+      await p.waitForFunction(() => document.querySelectorAll('#termtabs .ttab').length === 1);
+      await p.waitForFunction((x) => office.terminal.at === x, id);
+      await p.keyboard.press('Control+Shift+KeyT');
+      await p.waitForSelector('#termask');
+      await p.click('#termtabs .ttab button');
+      await p.waitForFunction((x) => office.terminal.at === x, id);
+    });
+    await check('files: a dropped picture is copied, and its place is typed but not sent', async () => {
+      const drag = (type) => p.evaluate((type) => {
+        const t = new DataTransfer();
+        t.items.add(new File([new Uint8Array([1, 2, 3])], 'My photo.png', { type: 'image/png' }));
+        const e = new DragEvent(type, { dataTransfer: t, bubbles: true, cancelable: true });
+        document.querySelector('.tscreen:not([hidden]) .xterm-screen').dispatchEvent(e);
+        return e.defaultPrevented;
+      }, type);
+      await p.click('.tscreen .xterm-screen');
+      await p.keyboard.type('clear\n');
+      assert.ok(await drag('dragover'));
+      await p.waitForSelector('.tscreen.drop');
+      await shot(p, 'terminal-drop');
+      assert.ok(await drag('drop'));
+      await sees(/My-photo\.png $|My-photo\.png/);
+      const f = path.join(d, 'dropped', id, 'My-photo.png');
+      assert.deepEqual([...fs.readFileSync(f)], [1, 2, 3]);
+      assert.equal(await p.locator('.tscreen.drop').count(), 0);
+      await p.keyboard.press('Control+C');
+      await p.evaluate(() => office.terminal.choose({ line: 1 }));
+      await p.waitForFunction((id) => !office.terminal.views.get(id).gl && document.querySelector('.tscreen:not([hidden]) .xterm-rows'), id);
+      office.terminals.do('close', { id });
+      assert.ok(!fs.existsSync(f));
+    });
+  });
+  fs.rmSync(d, { recursive: true, force: true });
+}
 await part('terminal', { test, live: true, server: { terminal: () => true, termconf: { file: path.join(conf, 'terminal.conf'), places } } }, async (p, office) => {
-  const rows = () => p.evaluate(() => [...document.querySelectorAll('.tscreen:not([hidden]) .xterm-rows > div')].map((x) => x.textContent.replace(/\u00a0/g, ' ')).join('\n')),
+  const rows = () => p.evaluate(() => [...office.terminal.views.values()].filter((v) => !v.box.hidden).flatMap(({ term }) => Array.from({ length: term.rows }, (_, i) => term.buffer.active.getLine(term.buffer.active.viewportY + i)?.translateToString(true) || '')).join('\n')), // with taller lines there are no letters in the page
     sees = async (re) => {
       for (let i = 0; i < 80; i++) {
         if (re.test(await rows())) return;
@@ -2601,7 +2749,7 @@ await part('terminal', { test, live: true, server: { terminal: () => true, termc
     await p.keyboard.type('clear; echo copy-$((40+2))\n');
     await sees(/^copy-42/);
     await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => (window.got = t) } }));
-    const r = await p.evaluate(() => { const b = document.querySelector('.tscreen.at .xterm-rows > div').getBoundingClientRect(); return [b.left + 12, b.top + b.height / 2]; });
+    const r = await p.evaluate(() => { const b = document.querySelector('.tscreen.at .xterm-screen').getBoundingClientRect(), n = office.terminal.views.get(office.terminal.at).term.rows; return [b.left + 12, b.top + b.height / n / 2]; });
     await p.mouse.dblclick(...r);
     await p.waitForFunction(() => /copy/.test(window.got || ''));
     // without the file the page decides again, also while Settings is closed

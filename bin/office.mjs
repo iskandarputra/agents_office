@@ -9,7 +9,7 @@ import { TYPES } from '../server/events.mjs';
 import * as C from '../server/connect.mjs';
 import { canSeeSteps } from '../server/sources/antigravity.mjs';
 import * as S from '../server/setup.mjs';
-import { openWindow, openWeb } from '../server/window.mjs';
+import { openWindow, openWeb, openFile } from '../server/window.mjs';
 import { packed, settle } from '../server/runtime.mjs';
 import { Lock } from '../server/lock.mjs';
 import { ROLES, folders, role, rolesFile } from '../server/roles.mjs';
@@ -116,6 +116,8 @@ const make = async (quit, restart = null) => {
     pluginDir: path.join(dataDir(), 'plugins'),
     updates: { version: version(), installed: version, kind: packed()?.kind || null, on: () => config().updates !== false },
     web: openWeb,
+    show: openFile,
+    dropDir: path.join(dataDir(), 'dropped'),
     window: (code) => openWindow(`http://127.0.0.1:${config().port}/#open=${code}`),
   });
 };
