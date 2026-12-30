@@ -14,8 +14,15 @@ const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site
   HOURS = 12;
 const OWN = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/, // private networks, and the range that Tailscale uses
   MADE_UP = /^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|cni|flannel|utun)|vEthernet|VirtualBox|VMware/i;
+const networks = () => {
+  try {
+    return os.networkInterfaces();
+  } catch {
+    return {}; // a sandbox can refuse to tell. Then there's no page for a phone, and Set up still works
+  }
+};
 /** This computer's addresses in your own networks. Never one that the internet can reach. */
-export const addresses = (all = os.networkInterfaces()) =>
+export const addresses = (all = networks()) =>
   Object.entries(all).flatMap(([name, l]) => (MADE_UP.test(name) ? [] : (l || []).filter((x) => !x.internal && (x.family === 'IPv4' || x.family === 4) && OWN.test(x.address)).map((x) => x.address)));
 export class Remote {
   /**

@@ -322,6 +322,8 @@ if (!only || only === 'same') {
   // the demo has to look like the live office: the same people in both, and then the same buttons
   const seen = [];
   await part('same', { test, live: true, server: { terminal: () => true } }, async (p, office) => {
+    // tools of its own: some fields show only with a connected one, and this computer may have none
+    office.terminals.tools = () => [{ id: 'claude', name: 'Claude Code', connected: true, accounts: [] }, { id: 'codex', name: 'Codex', connected: true, accounts: [] }];
     await p.goto(`${new URL(p.url()).origin}/#open=${office.control.once()}`);
     await p.reload();
     await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 240000 });
