@@ -7,6 +7,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFile, execFileSync } from 'node:child_process';
 import { dataDir } from '../server/paths.mjs';
 const what = process.argv[2],
@@ -48,6 +49,7 @@ process.stdin.on('end', async () => {
   const h = JSON.parse(raw),
     file = path.join(arg('--data') || dataDir(), 'config.json');
   if (!h.session_id || !['ask', 'wait'].includes(what) || (what === 'wait' && h.agent_id)) return quit();
+  const newest = what === 'wait' ? newestOf(path.dirname(file), String(h.session_id)) : () => true;
   const body = JSON.stringify(
     what === 'ask'
       ? { session: h.session_id, agent: h.agent_id ? `${h.session_id}/${h.agent_id}` : h.session_id, tool: h.tool_name, input: h.tool_input }
@@ -64,6 +66,7 @@ process.stdin.on('end', async () => {
     }
     if (r?.text) return process.stderr.write(`The user wrote this on their Agent office page, for this session:\n\n${r.text}\n`, () => process.exit(2));
     await new Promise((a) => setTimeout(a, 2000));
+    if (!newest()) return quit();
   }
   quit();
 });
@@ -104,9 +107,39 @@ function remote() {
   if (p.args.includes('office-answer.mjs')) p = see(p.up); // a shell stands between
   return /\s--sdk-url[\s=]/.test(p.args);
 }
+/** One of these starts after every turn. The office sends the older ones away, but while it's closed nobody does, and they'd add up for a
+ *  day. So the newest leaves its number in a small file, and the others go when they see it. Says whether this is still the newest. */
+function newestOf(dir, session) {
+  const f = path.join(dir, `waiting-${createHash('sha256').update(session).digest('hex').slice(0, 16)}`),
+    me = String(process.pid),
+    mine = () => {
+      try {
+        return fs.readFileSync(f, 'utf8') === me;
+      } catch {
+        return false; // a newer one was here and has left
+      }
+    };
+  try {
+    fs.writeFileSync(f, me, { mode: 0o600 });
+  } catch {
+    return () => true; // no place for the file: wait as before
+  }
+  process.on('exit', () => {
+    try {
+      if (mine()) fs.unlinkSync(f);
+    } catch {
+      // gone already
+    }
+  });
+  return mine;
+}
 function post(file, body) {
-  return new Promise((a) => {
-    let cfg;
+  return new Promise((ok) => {
+    let cfg, late;
+    const a = (x) => {
+      clearTimeout(late); // or each try while the office is closed stays in memory until the end
+      ok(x);
+    };
     try {
       cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
@@ -138,7 +171,7 @@ function post(file, body) {
       },
     );
     r.on('error', () => a(null));
-    setTimeout(() => r.destroy(), Math.max(1000, end - Date.now())).unref();
+    late = setTimeout(() => r.destroy(), Math.max(1000, end - Date.now())).unref();
     r.end(body);
   });
 }

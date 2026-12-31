@@ -1262,6 +1262,45 @@ test('answers: the hook never holds up a program, a helper or a closed terminal'
     await o.close();
   }
 });
+test('answers: while the office is closed, only the newest wait of a session stays', async () => {
+  const d = tmp(),
+    left = () => fs.readdirSync(d).filter((f) => f.startsWith('waiting-')),
+    note = () => left().map((f) => fs.readFileSync(path.join(d, f), 'utf8')),
+    wait = async (session_id) => {
+      const h = hookRun([ANSWER, 'wait', '--for', '60', '--data', d], { session_id });
+      await until(() => note().includes(String(h.c.pid)));
+      return h;
+    };
+  // nobody listens here
+  const gone = createOffice({ token: 'tok' }),
+    port = await gone.listen(0);
+  await gone.close();
+  fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ port, token: 'tok' }));
+  const other = await wait('PRIVATE-other'),
+    old = [await wait('s'), await wait('s')],
+    last = await wait('s');
+  let o;
+  try {
+    for (const h of old) assert.deepEqual(await h.done, { code: 0, out: '', err: '' });
+    assert.deepEqual([last.c.exitCode, other.c.exitCode], [null, null], 'the newest of each session waits on');
+    assert.equal(left().length, 2);
+    assert.ok(!left().join().includes('PRIVATE'), 'the file does not name the session');
+    // the office opens, and a message still arrives
+    o = createOffice({ token: 'tok' });
+    await o.listen(port);
+    await until(() => o.control.waits.size === 2);
+    assert.equal(o.control.say({ session: 's', text: 'hi' }), null);
+    const m = await last.done;
+    assert.equal(m.code, 2);
+    assert.match(m.err, /hi/);
+    other.c.kill('SIGTERM');
+    await other.done;
+    if (process.platform !== 'win32') assert.deepEqual(left(), [], 'nothing stays behind');
+  } finally {
+    for (const h of [other, ...old, last]) h.c.kill();
+    await o?.close();
+  }
+});
 test('answers: a yes in the terminal takes the question off the page, while the command still runs', async (t) => {
   if (process.platform === 'win32') return t.skip('no ps');
   const d = tmp(),
