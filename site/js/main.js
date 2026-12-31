@@ -17,6 +17,7 @@ import { GROUND } from './street.js';
 import { officeFeed, hasFeed } from './feed.js';
 import { DemoOffice } from './demo.js';
 import { Screens } from './screens.js';
+import { EvidencePanel } from './evidence.js';
 import { free } from './nav.js';
 import { cast, face, keyOf, known as isLook } from './cast.js';
 import { Who } from './who.js';
@@ -549,6 +550,8 @@ function snap(e, t) {
   camera.updateProjectionMatrix();
   camera.lookAt(cam.t);
   camera.updateMatrixWorld();
+  const privateLayer = scr.evidenceLayer, privateWas = privateLayer.visible;
+  privateLayer.visible = false; // pictures taken by the office never include shared evidence
   reflect(true);
   ring.visible = false;
   composer.render(0);
@@ -562,6 +565,7 @@ function snap(e, t) {
   x.fillStyle = '#f8f6f0';
   x.fillRect(0, 0, 1200, 860);
   x.drawImage(canvas, (w - k * 1.5) / 2, (h - k) / 2, k * 1.5, k, 36, 36, 1128, 752);
+  privateLayer.visible = privateWas;
   x.fillStyle = '#4c5452';
   x.font = '500 30px "Instrument Sans", system-ui, sans-serif';
   x.fillText('Off duty', 40, 833);
@@ -622,6 +626,7 @@ function reflect(force = false) {
   for (const g of room.panes) hide(g);
   hide(ring);
   hide(needRing);
+  hide(scr?.evidenceLayer); // do not bake private pictures into reflection targets
   air.all.forEach(hide);
   gear?.micro?.forEach(hide);
   renderer.setRenderTarget(mir);
@@ -785,6 +790,7 @@ function captureEnv() {
   const old = env,
     h = [...sim.agents.map((a) => a.p.root), body.root, ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
   h.push(...air.all.filter((o) => o.visible));
+  if (scr.evidenceLayer.visible) h.push(scr.evidenceLayer);
   h.forEach((o) => {
     o.visible = false;
   });
@@ -865,6 +871,7 @@ function select(a) {
   $('panel').hidden = !a;
   if (!a) {
     control.show(null);
+    evidence.card(null);
     followed();
     return;
   }
@@ -929,6 +936,7 @@ function panel(force) {
   if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
   session.card(null); // livePanel knows
+  evidence.card(a);
   document.body.classList.toggle('offsel', !!a.off);
   if (a.off) return offPanel(a);
   livePanel(a);
@@ -1282,6 +1290,7 @@ async function start() {
         onStatus: (x) => {
           if (x !== link) {
             link = x;
+            if (x !== 'live') evidence.clear();
             header();
           }
         },
@@ -1492,6 +1501,8 @@ async function told() {
 /** The newest picture of the agents, real or pretended. */
 function take(d) {
   sim.feed(d);
+  evidence.refresh(); // a departed or re-assigned session loses its picture immediately
+  syncEvidence();
   // say who is getting up for a new session, unless this is the first look
   if (sim.fun) {
     for (const x of d.agents)
@@ -1810,6 +1821,8 @@ function frame(ms, first, dry) {
   }
   scr.theme = LOOK.theme || 'hq';
   scr.update(first ? 1 : dt, sim);
+  evidence.store.prune();
+  syncEvidence();
   teams.update(sim, sel, first ? 1 : dt);
   const hi = !cam.out && !indoors(camera.position);
   if (hi !== ceilHidden) showCeil(!hi);
@@ -1853,6 +1866,7 @@ function frame(ms, first, dry) {
     reflect(first);
     grade.uniforms.time.value = calm ? 0 : (performance.now() / 1000) % 10;
     composer.render(dt);
+    canvas.classList.remove('evidence-flush'); // only show the canvas after a fresh scene is drawn
   }
   acc += ms;
   tags();
@@ -2082,6 +2096,7 @@ $('pico').onchange = (e) => {
 picture(true);
 const control = new Control({ say: (t) => ui.say(t) });
 control.onChange = () => {
+  if (!control.key) evidence.clear();
   $('taskb').hidden = !control.key;
   board.take(newest?.tasks);
   if (sel) panel(true);
@@ -2097,6 +2112,7 @@ const lock = new Lock({
   key: () => control.key,
   say: (t) => ui.say(t),
   shut() {
+    evidence.clear();
     rest(true, 'lock');
     you.release();
     terminal.last = terminal.at;
@@ -2203,6 +2219,7 @@ const yours = new Yours({
     if (!sim || !scr) return;
     if (what === 'art') scr.hang(yours.set.art);
     if (what === 'present') {
+      evidence.clear();
       setTimeout(() => terminal.save()); // a hidden terminal covers nothing
       if (brief.open) brief.close();
       activity.close();
@@ -2251,6 +2268,7 @@ const replay = new Replay({
   demo: () => !live,
   say: (t, ms) => ui.say(t, ms),
   async clear() {
+    evidence.clear();
     if (brief.open) brief.close();
     select(null);
     ui.open(false);
@@ -2276,6 +2294,17 @@ const replay = new Replay({
     replay.home = null;
   },
 });
+// Only a local, current, seated session in the live office. Never a helper, another computer, replay or preview.
+const evidence = new EvidencePanel((a) => {
+  const d = a?.d, desk = a?.home;
+  return live && link === 'live' && !!control.key && !lock.locked && !replay.on && !yours.set.present && d && !a.off && !a.leaving &&
+    !d.parent && !d.computer && desk?.kind === 'desk' && sim?.ids.get(d.id) === a && sim.stats.agents.some((x) => x.id === d.id && x.first === d.first) &&
+    scr?.evidenceSurfaces.has(desk.id) ? { id: d.id, first: d.first, desk } : null;
+}, syncEvidence);
+function syncEvidence() {
+  // A previously drawn frame may still show the removed picture, even after releasing its texture.
+  if (scr?.shared(evidence.store, sim)) canvas.classList.add('evidence-flush');
+}
 /** Says once what this is for. About shows it again. */
 function hello() {
   if (window.__test) return;
