@@ -839,7 +839,8 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #hello .wh h2{font-size:23px;padding-top:10px}
 #evdialog .evline{display:flex;flex-direction:column;gap:8px;margin:14px 0;min-width:0}
 #evdialog input{max-width:100%;min-width:0}
-#evcanvas{display:block;max-width:100%;height:auto;object-fit:contain}
+#evidence{margin-top:8px}
+#evpicture canvas{display:block;max-width:100%;height:auto;object-fit:contain}
 #evcaption{overflow-wrap:anywhere}
 .present #evidence,.locked #evidence,.replaying #evidence{display:none!important}
 #view.evidence-flush{visibility:hidden}
@@ -1590,13 +1591,13 @@ body{--th:min(46vh,520px)}
   <footer class="wf"><button id="feedcopy" class="btn main" type="button">Copy summary</button><button id="feedclear" class="btn" type="button">Clear list</button><span class="soft">Click a line to go to that session.</span></footer>
 </dialog>
 <dialog id="evdialog" class="win nopreview" aria-labelledby="evtitle">
-  <header class="wh"><h2 id="evtitle">Shared evidence</h2><button id="evclose" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <header class="wh"><h2 id="evtitle">Shared image</h2><button id="evclose" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
   <div class="wb" tabindex="-1" autofocus>
-    <p class="soft">This is an image you share, not a live screen or proof of completion. It stays in this page until you remove it, leave, lock or present the office. Anyone looking at your office can see it.</p>
+    <p class="soft">This is an image you share, not a live screen or proof of completion. It stays in this page while the session keeps its desk, even when idle. A brief connection loss hides it until the same session returns. Locking, presenting or leaving clears it. Anyone looking at your office can see it.</p>
     <form id="evform">
       <label class="evline">Short label<input id="evlabel" type="text" maxlength="60" required autocomplete="off" placeholder="e.g. Login page after the fix"></label>
-      <label class="evline">PNG or JPEG, up to 6 MiB<input id="evfile" type="file" accept="image/png,image/jpeg" required></label>
-      <p class="soft">Up to 4096 pixels on either side and 8 megapixels.</p>
+      <label class="evline">PNG or JPEG, up to 12 MiB<input id="evfile" type="file" accept="image/png,image/jpeg" required></label>
+      <p class="soft">Up to 16384 pixels on either side and 16 megapixels. Large pictures may be scaled or split for display.</p>
       <button id="evsubmit" class="btn main" type="submit">Share on this desk</button>
       <p id="evsaid" role="status"></p>
     </form>

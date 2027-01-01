@@ -887,12 +887,12 @@ export class Screens {
     else (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
     c.restore();
   }
-  /** Only the current session sitting at this desk can have a shared picture on its monitor. */
+  /** Keep a shared image at a reserved desk while its session takes a break, never under another occupant. */
   shared(store, sim) {
     let erased = false;
     for (const [d, surface] of this.evidenceSurfaces) {
-      const seat = sim?.seats[d], a = seat?.who;
-      const r = a && a.home === seat && a.seat === seat && (surface.secondary || a.state !== 'need') && store.get(a);
+      const seat = sim?.seats[d], a = seat && sim.real.find((candidate) => candidate.home === seat);
+      const r = a && (!seat.who || seat.who === a) && (surface.secondary || a.state !== 'need') && store.get(a);
       if ((r || null) === (surface.item || null)) continue;
       if (surface.mesh) {
         erased = true;

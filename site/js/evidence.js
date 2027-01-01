@@ -1,5 +1,6 @@
 // A picture explicitly shared on a live session's desk. Only decoded pixels in this page, never a file name, call or event.
-export const FILE_LIMIT = 6 * 1024 * 1024, SIDE_LIMIT = 4096, PIXEL_LIMIT = 8e6, TOTAL_LIMIT = 16e6;
+// 4K and long page screenshots fit without unbounded decoded or GPU allocations.
+export const FILE_LIMIT = 12 * 1024 * 1024, SIDE_LIMIT = 16384, PIXEL_LIMIT = 16e6, TOTAL_LIMIT = 24e6, RECONNECT_MS = 10000;
 const within = (w, h) => Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && w <= SIDE_LIMIT && h <= SIDE_LIMIT && w * h <= PIXEL_LIMIT;
 
 /** Check PNG/JPEG dimensions before asking the browser to decode, not an unbounded image or SVG. */
@@ -22,7 +23,7 @@ export function imageBounds(bytes) {
   }
   return null;
 }
-const same = (x, y) => !!x && !!y && x.id === y.id && x.first === y.first && x.desk === y.desk;
+const same = (x, y) => !!x && !!y && x.id === y.id && x.first === y.first && x.desk === y.desk && x.key === y.key;
 const released = 'This session or desk has changed. Choose it again.';
 
 /** locate(a) gives the current, authorized local session and its reserved desk; never trust a stale file picker. */
@@ -30,16 +31,43 @@ export class EvidenceStore {
   #items = new Map();
   #ticket = 0;
   #busy = false;
+  #deadline = null;
+  #timer = null;
   constructor(locate, changed = () => {}, decode = (f) => createImageBitmap(f)) {
     this.locate = locate;
     this.changed = changed;
     this.decode = decode;
   }
+  get suspended() {
+    return this.#deadline !== null;
+  }
   get(a) {
+    if (this.suspended) return null;
     const r = this.#items.get(a);
     return r && same(r.where, this.locate(a)) ? r : null;
   }
   cancel() { this.#ticket++; }
+  /** A broken link hides pictures at once; a reconnect never extends this grace period. */
+  suspend() {
+    if (this.suspended) return;
+    this.cancel();
+    this.#deadline = Date.now() + RECONNECT_MS;
+    this.#timer = setTimeout(() => this.all(), RECONNECT_MS);
+    this.changed();
+  }
+  #stopTimer() {
+    clearTimeout(this.#timer);
+    this.#timer = null;
+    this.#deadline = null;
+  }
+  /** Called only after a fresh feed and a successful check of the same local control key. */
+  resume() {
+    if (!this.suspended) return;
+    if (Date.now() >= this.#deadline) return this.all();
+    this.#stopTimer();
+    this.prune();
+    this.changed();
+  }
   clear(a) {
     const r = this.#items.get(a);
     if (!r) return;
@@ -49,21 +77,26 @@ export class EvidenceStore {
   }
   all() {
     this.cancel();
-    const had = this.#items.size;
+    const had = this.#items.size || this.suspended;
+    this.#stopTimer();
     for (const r of this.#items.values()) r.image.close();
     this.#items.clear();
     if (had) this.changed();
   }
   prune() {
+    if (this.suspended) {
+      if (Date.now() >= this.#deadline) this.all();
+      return;
+    }
     for (const [a, r] of this.#items) if (!same(r.where, this.locate(a))) this.clear(a);
   }
   async put(a, file, label) {
     if (this.#busy) throw Error('Wait for the other picture to finish.');
     const where = this.locate(a), ticket = ++this.#ticket;
-    if (!where) throw Error(released);
+    if (this.suspended || !where) throw Error(released);
     label = String(label).trim().replace(/\s+/g, ' ').slice(0, 60);
     if (!label) throw Error('Give the picture a short label.');
-    if (!file || file.size <= 0 || file.size > FILE_LIMIT) throw Error('Choose a PNG or JPEG no larger than 6 MiB.');
+    if (!file || file.size <= 0 || file.size > FILE_LIMIT) throw Error('Choose a PNG or JPEG no larger than 12 MiB.');
     this.#busy = true;
     let image;
     const still = () => ticket === this.#ticket && same(where, this.locate(a));
@@ -71,7 +104,7 @@ export class EvidenceStore {
     try {
       const b = imageBounds(new Uint8Array(await file.arrayBuffer()));
       if (!b || (file.type && file.type !== b.type)) throw Error('Choose a PNG or JPEG picture.');
-      if (!within(b.width, b.height)) throw Error('Use a picture up to 4096 pixels on either side and 8 megapixels.');
+      if (!within(b.width, b.height)) throw Error('Use a picture up to 16384 pixels on either side and 16 megapixels.');
       if (total() + b.width * b.height > TOTAL_LIMIT) throw Error('Remove another shared picture first.');
       if (!still()) throw Error(released);
       try {
@@ -99,7 +132,7 @@ export class EvidencePanel {
       this.card(this.a);
       changed();
     });
-    this.locate = locate;
+    this.locate = (a) => this.store.suspended ? null : locate(a);
     this.$ = (id) => document.getElementById(id);
     const $ = this.$;
     $('evattach').onclick = () => this.open(true);
@@ -139,6 +172,15 @@ export class EvidencePanel {
     this.store.prune();
     this.card(this.a);
   }
+  suspend() {
+    this.close();
+    this.store.suspend();
+    this.card(this.a);
+  }
+  resume() {
+    this.store.resume();
+    this.card(this.a);
+  }
   clear() {
     this.close();
     this.store.all();
@@ -151,7 +193,11 @@ export class EvidencePanel {
     this.store.cancel();
     $('evfile').value = $('evlabel').value = $('evsaid').textContent = $('evcaption').textContent = '';
     $('evsubmit').disabled = false;
-    canvas.width = canvas.height = 0; // release the full-size copy
+    canvas.width = canvas.height = 0;
+    for (const tile of $('evpicture').querySelectorAll('.evtile')) {
+      tile.width = tile.height = 0;
+      tile.remove();
+    } // release all preview copies
   }
   close() {
     this.reset();
@@ -166,10 +212,23 @@ export class EvidencePanel {
     $('evform').hidden = !attach;
     $('evpicture').hidden = attach;
     if (!attach) {
-      const c = $('evcanvas');
-      c.width = r.image.width;
-      c.height = r.image.height;
-      c.getContext('2d').drawImage(r.image, 0, 0);
+      // Keep the original bitmap local; split tall views into bounded canvases instead of
+      // allocating a huge single canvas (or a full-size monitor texture).
+      const scale = Math.min(1, 4096 / r.image.width),
+        w = Math.max(1, Math.floor(r.image.width * scale)),
+        h = Math.max(1, Math.floor(r.image.height * scale)),
+        maxH = Math.min(4096, Math.floor(8.5e6 / w));
+      for (let y = 0; y < h; y += maxH) {
+        const c = y === 0 ? $('evcanvas') : document.createElement('canvas');
+        if (y) {
+          c.className = 'evtile';
+          c.setAttribute('aria-hidden', 'true');
+          $('evpicture').append(c);
+        }
+        c.width = w;
+        c.height = Math.min(maxH, h - y);
+        c.getContext('2d').drawImage(r.image, 0, y * r.image.height / h, r.image.width, c.height * r.image.height / h, 0, 0, w, c.height);
+      }
       $('evcaption').textContent = r.label + ' · Shared at ' + new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
     $('evdialog').showModal();

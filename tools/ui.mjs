@@ -34,7 +34,8 @@ const only = process.argv[2],
       await fn(o.page, o.office);
       await check(`${name}: no errors on the page`, async () =>
         assert.deepEqual(
-          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of|may close only the windows/.test(e)),
+          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of|may close only the windows/.test(e) &&
+            !(name === 'evidence' && e.startsWith('Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true.'))),
           [],
         ),
       );
@@ -1928,21 +1929,22 @@ await part('evidence', { test, live: true }, async (p, office) => {
       await p.locator('#list li button').filter({ hasText: project }).first().click();
       await step(p, 0.5);
     },
-    image = await p.evaluate(() => {
+    makeImage = (w,h) => p.evaluate(([w,h]) => {
       const c = document.createElement('canvas');
-      c.width = 120;
-      c.height = 80;
+      c.width = w;
+      c.height = h;
       const x = c.getContext('2d');
       x.fillStyle = '#ef12ac';
       x.fillRect(0, 0, c.width, c.height);
       x.fillStyle = '#ffe900';
       x.fillRect(0, 0, 20, 20);
       return c.toDataURL('image/png').split(',')[1];
-    }),
-    share = async (label = secret) => {
+    }, [w,h]),
+    image = await makeImage(120,80),
+    share = async (label = secret, data = image) => {
       await p.click('#evattach');
       await p.fill('#evlabel', label);
-      await p.setInputFiles('#evfile', { name: 'synthetic-evidence-filename.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+      await p.setInputFiles('#evfile', { name: 'synthetic-evidence-filename.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
       await p.click('#evsubmit');
       await p.waitForSelector('#evdialog', { state: 'hidden', timeout: 10000 });
       await step(p, 0.5);
@@ -1984,6 +1986,47 @@ await part('evidence', { test, live: true }, async (p, office) => {
     await select('evidence-two');
     assert.equal(await shown(p, '#evview'), false);
     await select('evidence-one');
+  });
+  await check('4K and tall shared pictures use bounded monitor textures and tiled views', async () => {
+    await share('4K screenshot', await makeImage(3840,2160));
+    await p.click('#evview');
+    assert.equal(await text(p,'#evtitle'),'Shared image');
+    assert.deepEqual(await p.locator('#evcanvas').evaluate(c=>[c.width,c.height]),[3840,2160]);
+    await p.click('#evclose');
+    await share('long screenshot', await makeImage(1080,6000));
+    await p.click('#evview');
+    const parts=await p.locator('#evpicture canvas').evaluateAll(list=>list.map(c=>[c.width,c.height,...c.getContext('2d').getImageData(c.width-1,c.height-1,1,1).data]));
+    assert.deepEqual(parts,[[1080,4096,239,18,172,255],[1080,1904,239,18,172,255]]);
+    await p.click('#evclose');
+    assert.equal(await p.locator('#evpicture .evtile').count(),0);
+    assert.ok(await p.locator('#evidence').evaluate(el=>parseFloat(getComputedStyle(el).marginTop)>=8));
+    await share();
+  });
+  await check('same live session retains its shared image during an idle break', async () => {
+    office.take([{type:'turn.end',agent:'one-evidence',source:'codex'}]);
+    await p.waitForFunction(()=>office.sim.ids.get('one-evidence')?.state==='rest');
+    const moved=await p.evaluate(()=>{
+      const a=office.sim.ids.get('one-evidence'); a.breakAt=0;
+      for(let i=0;i<600 && a.seat===a.home;i++) office.sim.update(.05,office.camera.position);
+      return a.seat!==a.home;
+    });
+    assert.ok(moved,'idle agent leaves desk');
+    await step(p,.5);
+    assert.equal(await count(),1);
+    office.take([{type:'turn.start',agent:'one-evidence',source:'codex',project:'evidence-one'}]);
+    await p.waitForFunction(()=>office.sim.ids.get('one-evidence')?.state==='think');
+    await step(p,1);
+  });
+  await check('actual connection loss hides shared images and short same-session reconnect restores them', async () => {
+    await p.click('#evview');
+    // Drop existing SSE sockets at the real HTTP server; browser offline mode does not
+    // reliably close an already-established EventSource connection.
+    office.server.closeAllConnections();
+    await p.waitForFunction(()=>office.scr.evidenceLayer.children.length===0 && !document.getElementById('evdialog').open,null,{timeout:5000});
+    await noPicture();
+    await p.waitForFunction(()=>office.scr.evidenceLayer.children.length===1,null,{timeout:9000});
+    await step(p,.5);
+    assert.ok(await shown(p,'#evview'));
   });
   await check('shared image bytes, label and filename stay out of requests, browser storage and the event feed', async () => {
     const keys = await p.evaluate(() => Object.entries(localStorage).concat(Object.entries(sessionStorage)));

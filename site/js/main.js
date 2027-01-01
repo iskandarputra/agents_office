@@ -1289,8 +1289,16 @@ async function start() {
       stopFeed = (live ? officeFeed() : demo).start({
         onStatus: (x) => {
           if (x !== link) {
+            const wasLive = link === 'live';
             link = x;
-            if (x !== 'live') evidence.clear();
+            if (x !== 'live') {
+              evidenceReady = false;
+              if (wasLive && live) {
+                // Retain only the original control key across retries. Never restore on EventSource.onopen alone.
+                evidenceReconnect = { key: evidenceReconnect ? evidenceReconnect.key : control.key, checking: false };
+                evidence.suspend();
+              }
+            }
             header();
           }
         },
@@ -1306,11 +1314,26 @@ async function start() {
           plugins.take(d);
           replay.real(m.agents);
           if (!replay.on) {
+            if (!evidenceReconnect) evidenceReady = link === 'live';
             offset = Date.now() - d.now;
             activity.take(m.agents, d.now);
             take(m);
           }
-          control.take(d.control);
+          const attempt = evidenceReconnect;
+          if (!attempt) control.take(d.control);
+          else if (!attempt.checking) {
+            attempt.checking = true;
+            // The first fresh picture is in sim now; validate the same key even if its revision is unchanged.
+            control.take(d.control, true).then((authorized) => {
+              if (evidenceReconnect !== attempt || link !== 'live') return;
+              evidenceReconnect = null;
+              evidenceReady = true;
+              if (authorized && attempt.key && control.key === attempt.key && !lock.locked && !replay.on && !yours.set.present)
+                evidence.resume();
+              else evidence.clear();
+              control.take(newest?.control);
+            });
+          }
           ok();
         },
       });
@@ -1515,6 +1538,8 @@ function take(d) {
 }
 let live = false,
   link = 'lost',
+  evidenceReady = false,
+  evidenceReconnect = null,
   offset = 0,
   stopFeed = null;
 const TOOLS = { 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gemini: 'Gemini CLI', copilot: 'Copilot CLI', qwen: 'Qwen Code', antigravity: 'Antigravity' };
@@ -2294,12 +2319,13 @@ const replay = new Replay({
     replay.home = null;
   },
 });
-// Only a local, current, seated session in the live office. Never a helper, another computer, replay or preview.
+// Only a local, current root session with its reserved desk. Idle breaks do not release the reservation.
 const evidence = new EvidencePanel((a) => {
   const d = a?.d, desk = a?.home;
-  return live && link === 'live' && !!control.key && !lock.locked && !replay.on && !yours.set.present && d && !a.off && !a.leaving &&
+  return live && evidenceReady && link === 'live' && !!control.key && !lock.locked && !replay.on && !yours.set.present && d && !a.off && !a.leaving &&
     !d.parent && !d.computer && desk?.kind === 'desk' && sim?.ids.get(d.id) === a && sim.stats.agents.some((x) => x.id === d.id && x.first === d.first) &&
-    scr?.evidenceSurfaces.has(desk.id) ? { id: d.id, first: d.first, desk } : null;
+    (!desk.who || desk.who === a) && !sim.real.some((other) => other !== a && other.home === desk) &&
+    scr?.evidenceSurfaces.has(desk.id) ? { id: d.id, first: d.first, desk, key: control.key } : null;
 }, syncEvidence);
 function syncEvidence() {
   // A previously drawn frame may still show the removed picture, even after releasing its texture.
