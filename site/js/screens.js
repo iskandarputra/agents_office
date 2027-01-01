@@ -688,6 +688,10 @@ export class Screens {
     this.n = 0;
     const L = room.layout;
     this.tiles = [];
+    this.evidenceLayer = new THREE.Group();
+    this.evidenceLayer.name = 'shared-desk-evidence';
+    this.evidenceSurfaces = new Map();
+    scene.add(this.evidenceLayer);
     this.walls = { board: 'usual', meet: 'usual' }; // what you chose under Yours
     const cv = (this.cv = document.createElement('canvas'));
     cv.width = TW * 4;
@@ -742,6 +746,17 @@ export class Screens {
           uv.push((col + 0.004 + uu * 0.992) / 4, 1 - (row + 1 - (0.005 + vv * 0.99)) / 4);
         }
         idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        // A separate surface, preferring the second monitor if a desk has two; never reuse the atlas (laptops share its tiles).
+        // A desk with only one monitor still keeps its request for input, when there is one.
+        const secondary = +s.id.split('_')[1] === 1;
+        if (secondary || !this.evidenceSurfaces.has(s.desk)) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(b * 3, (b + 4) * 3), 3));
+          g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+          g.setIndex([0, 1, 2, 0, 2, 3]);
+          this.evidenceSurfaces.get(s.desk)?.geometry.dispose();
+          this.evidenceSurfaces.set(s.desk, { geometry: g, secondary });
+        }
       }
     // open laptops
     const lap = (m, tile, ry) => {
@@ -871,6 +886,44 @@ export class Screens {
       );
     else (own || KIND[d][m])(c, this.t + d * 13, d * 2 + m + 1);
     c.restore();
+  }
+  /** Keep a shared image at a reserved desk while its session takes a break, never under another occupant. */
+  shared(store, sim) {
+    let erased = false;
+    for (const [d, surface] of this.evidenceSurfaces) {
+      const seat = sim?.seats[d], a = seat && sim.real.find((candidate) => candidate.home === seat);
+      const r = a && (!seat.who || seat.who === a) && (surface.secondary || a.state !== 'need') && store.get(a);
+      if ((r || null) === (surface.item || null)) continue;
+      if (surface.mesh) {
+        erased = true;
+        this.evidenceLayer.remove(surface.mesh);
+        const m = surface.mesh.material;
+        m.map.image.width = m.map.image.height = 0;
+        m.map.dispose();
+        m.dispose();
+        surface.mesh = null;
+      }
+      surface.item = r || null;
+      if (!r) continue;
+      const cv = document.createElement('canvas');
+      cv.width = TW;
+      cv.height = TH;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#151b1e';
+      c.fillRect(0, 0, TW, TH);
+      const scale = Math.min((TW - 20) / r.image.width, (TH - 68) / r.image.height);
+      c.drawImage(r.image, (TW - r.image.width * scale) / 2, 34 + (TH - 68 - r.image.height * scale) / 2, r.image.width * scale, r.image.height * scale);
+      c.fillStyle = '#e8efee';
+      F(c, 16, 600);
+      c.fillText('Shared image · not live', 10, 22);
+      F(c, 16);
+      c.fillText(r.label, 10, TH - 12, TW - 20);
+      const map = new THREE.CanvasTexture(cv);
+      map.colorSpace = THREE.SRGBColorSpace;
+      surface.mesh = new THREE.Mesh(surface.geometry, new THREE.MeshBasicMaterial({ map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
+      this.evidenceLayer.add(surface.mesh);
+    }
+    return erased;
   }
   // every number and name on these two comes from the feed
   liveBoard(sim) {

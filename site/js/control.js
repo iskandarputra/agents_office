@@ -126,15 +126,21 @@ export class Control {
     if (this.key) this.load();
   }
   /** rev changes whenever a question or a waiting session does. */
-  async take(rev) {
-    if (rev === undefined || rev === this.rev) return;
-    this.rev = rev;
-    if (!this.key) return this.onChange?.();
-    await this.load();
+  async take(rev, force = false) {
+    if (!force && (rev === undefined || rev === this.rev)) return;
+    if (rev !== undefined) this.rev = rev;
+    if (!this.key) {
+      this.onChange?.();
+      return false;
+    }
+    return this.load();
   }
   async load() {
+    const key = this.key;
+    let authorized = false;
     try {
-      const r = await call('api/control', { headers: { 'x-office-key': this.key }, cache: 'no-store' });
+      const r = await call('api/control', { headers: { 'x-office-key': key }, cache: 'no-store' });
+      if (this.key !== key) return false;
       if (r.status === 401) {
         // the office has started again and made a new key
         this.key = null;
@@ -147,13 +153,16 @@ export class Control {
         this.open = new Set();
       } else if (r.ok) {
         const j = await r.json();
+        if (this.key !== key) return false;
         this.asks = j.asks;
         this.open = new Set(j.open);
+        authorized = true;
       }
     } catch {
-      return; // the office has stopped; its next message brings everything up to date
+      return false; // the office has stopped; its next message brings everything up to date
     }
     this.onChange?.();
+    return authorized;
   }
   async send(what, body) {
     try {

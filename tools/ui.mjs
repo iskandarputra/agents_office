@@ -34,7 +34,8 @@ const only = process.argv[2],
       await fn(o.page, o.office);
       await check(`${name}: no errors on the page`, async () =>
         assert.deepEqual(
-          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of|may close only the windows/.test(e)),
+          o.errors.filter((e) => !/ERR_|EventSource|Failed to load|No picture of|may close only the windows/.test(e) &&
+            !(name === 'evidence' && e.startsWith('Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true.'))),
           [],
         ),
       );
@@ -59,7 +60,8 @@ async function buttons(p, before) {
   before?.();
   await p.waitForFunction(() => office.sim.real.length > 3);
   await p.waitForFunction(() => !document.getElementById('boardb').hidden && !document.getElementById('mach').hidden, null, { timeout: 15000 });
-  const all = (at) => p.evaluate((at) => [...document.querySelectorAll(`${at} :is(button,input,select,textarea,summary)`)].filter((b) => b.id && b.offsetParent !== null && !/^(dayw|dayo|pstart|pend|offh|offset|costv|pullv|updk|updo)$/.test(b.id)).map((b) => b.id).sort(), at),
+  // User-chosen private evidence is deliberately absent from the invented demo.
+  const all = (at) => p.evaluate((at) => [...document.querySelectorAll(`${at} :is(button,input,select,textarea,summary)`)].filter((b) => b.id && b.offsetParent !== null && !/^(dayw|dayo|pstart|pend|offh|offset|costv|pullv|updk|updo|evattach|evview|evclear)$/.test(b.id)).map((b) => b.id).sort(), at),
     out = {};
   await step(p, 1);
   out.page = await all('body');
@@ -1911,6 +1913,186 @@ const locking = {
   shut: (p, timeout = 20000) => p.waitForFunction(() => document.getElementById('lockd').open && document.activeElement.id === 'lockp', null, { timeout }),
   free: (p) => p.waitForFunction(() => !document.getElementById('lockd').open, null, { timeout: 20000 }),
 };
+await part('evidence-demo', { test }, async (p) => {
+  await check('shared evidence is absent in the demo', async () => {
+    await p.click('#list li:nth-child(2) button');
+    await step(p, 0.5);
+    assert.equal(await shown(p, '#evidence'), false);
+    assert.equal(await p.evaluate(() => office.scr.evidenceLayer.children.length), 0);
+  });
+});
+await part('evidence', { test, live: true }, async (p, office) => {
+  const secret = 'synthetic-evidence-label-only',
+    add = (id, project) => office.take([{ type: 'turn.start', agent: id, project, source: 'codex' }]),
+    count = () => p.evaluate(() => office.scr.evidenceLayer.children.length),
+    select = async (project) => {
+      await p.locator('#list li button').filter({ hasText: project }).first().click();
+      await step(p, 0.5);
+    },
+    makeImage = (w,h) => p.evaluate(([w,h]) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const x = c.getContext('2d');
+      x.fillStyle = '#ef12ac';
+      x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#ffe900';
+      x.fillRect(0, 0, 20, 20);
+      return c.toDataURL('image/png').split(',')[1];
+    }, [w,h]),
+    image = await makeImage(120,80),
+    share = async (label = secret, data = image) => {
+      await p.click('#evattach');
+      await p.fill('#evlabel', label);
+      await p.setInputFiles('#evfile', { name: 'synthetic-evidence-filename.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+      await p.click('#evsubmit');
+      await p.waitForSelector('#evdialog', { state: 'hidden', timeout: 10000 });
+      await step(p, 0.5);
+    },
+    noPicture = async () => {
+      assert.equal(await count(), 0);
+      assert.equal(await p.locator('#evcanvas').evaluate((c) => c.width * c.height), 0);
+    },
+    sent = [];
+  p.on('request', (q) => sent.push([q.method(), q.url(), q.postData()]));
+  add('one-evidence', 'evidence-one'); add('two-evidence', 'evidence-two');
+  await p.waitForFunction(() => office.sim.ids.get('one-evidence') && office.sim.ids.get('two-evidence'));
+  await step(p, 25);
+  await select('evidence-one');
+  await check('shared evidence requires an authorized live local session', async () => {
+    assert.equal(await shown(p, '#evidence'), false);
+    await p.evaluate((key) => (sessionStorage.setItem('agent-office.key', key), (office.control.key = key)), office.control.key);
+    await step(p, 0.5);
+    assert.ok(await shown(p, '#evattach'));
+    assert.equal(await shown(p, '#evview'), false);
+  });
+  await check('share a chosen picture only on the selected secondary monitor and view it at full resolution', async () => {
+    await share();
+    assert.equal(await count(), 1);
+    const result = await p.evaluate(() => {
+      const a = office.sim.ids.get('one-evidence'), other = office.sim.ids.get('two-evidence');
+      const only = office.scr.evidenceLayer.children[0], c = only.material.map.image.getContext('2d');
+      const rgba = [...c.getImageData(256, 140, 1, 1).data];
+      return [office.scr.evidenceSurfaces.get(a.home.id).mesh === only, !office.scr.evidenceSurfaces.get(other.home.id)?.mesh, rgba];
+    });
+    assert.deepEqual(result, [true, true, [239, 18, 172, 255]]);
+    await shot(p, 'evidence-desk');
+    await p.click('#evview');
+    assert.deepEqual(await p.locator('#evcanvas').evaluate((c) => [c.width, c.height, ...c.getContext('2d').getImageData(60, 40, 1, 1).data]), [120, 80, 239, 18, 172, 255]);
+    assert.match(await text(p, '#evcaption'), /synthetic-evidence-label-only/);
+    await shot(p, 'evidence-view');
+    await p.click('#evclose');
+    assert.equal(await p.locator('#evcanvas').evaluate((c) => c.width * c.height), 0);
+    await select('evidence-two');
+    assert.equal(await shown(p, '#evview'), false);
+    await select('evidence-one');
+  });
+  await check('4K and tall shared pictures use bounded monitor textures and tiled views', async () => {
+    await share('4K screenshot', await makeImage(3840,2160));
+    await p.click('#evview');
+    assert.equal(await text(p,'#evtitle'),'Shared image');
+    assert.deepEqual(await p.locator('#evcanvas').evaluate(c=>[c.width,c.height]),[3840,2160]);
+    await p.click('#evclose');
+    await share('long screenshot', await makeImage(1080,6000));
+    await p.click('#evview');
+    const parts=await p.locator('#evpicture canvas').evaluateAll(list=>list.map(c=>[c.width,c.height,...c.getContext('2d').getImageData(c.width-1,c.height-1,1,1).data]));
+    assert.deepEqual(parts,[[1080,4096,239,18,172,255],[1080,1904,239,18,172,255]]);
+    await p.click('#evclose');
+    assert.equal(await p.locator('#evpicture .evtile').count(),0);
+    assert.ok(await p.locator('#evidence').evaluate(el=>parseFloat(getComputedStyle(el).marginTop)>=8));
+    await share();
+  });
+  await check('same live session retains its shared image during an idle break', async () => {
+    office.take([{type:'turn.end',agent:'one-evidence',source:'codex'}]);
+    await p.waitForFunction(()=>office.sim.ids.get('one-evidence')?.state==='rest');
+    const moved=await p.evaluate(()=>{
+      const a=office.sim.ids.get('one-evidence'); a.breakAt=0;
+      for(let i=0;i<600 && a.seat===a.home;i++) office.sim.update(.05,office.camera.position);
+      return a.seat!==a.home;
+    });
+    assert.ok(moved,'idle agent leaves desk');
+    await step(p,.5);
+    assert.equal(await count(),1);
+    office.take([{type:'turn.start',agent:'one-evidence',source:'codex',project:'evidence-one'}]);
+    await p.waitForFunction(()=>office.sim.ids.get('one-evidence')?.state==='think');
+    await step(p,1);
+  });
+  await check('actual connection loss hides shared images and short same-session reconnect restores them', async () => {
+    await p.click('#evview');
+    // Drop existing SSE sockets at the real HTTP server; browser offline mode does not
+    // reliably close an already-established EventSource connection.
+    office.server.closeAllConnections();
+    await p.waitForFunction(()=>office.scr.evidenceLayer.children.length===0 && !document.getElementById('evdialog').open,null,{timeout:5000});
+    await noPicture();
+    await p.waitForFunction(()=>office.scr.evidenceLayer.children.length===1,null,{timeout:9000});
+    await step(p,.5);
+    assert.ok(await shown(p,'#evview'));
+  });
+  await check('shared image bytes, label and filename stay out of requests, browser storage and the event feed', async () => {
+    const keys = await p.evaluate(() => Object.entries(localStorage).concat(Object.entries(sessionStorage)));
+    assert.doesNotMatch(JSON.stringify(keys), /synthetic-evidence|data:image\/png/);
+    assert.doesNotMatch(JSON.stringify(sent), /synthetic-evidence|data:image\/png/);
+    const response = await p.request.get(new URL('/api/state', p.url()).href);
+    assert.ok(response.ok());
+    assert.doesNotMatch(await response.text(), /synthetic-evidence|data:image\/png/);
+    assert.ok(!sent.some(([m,u]) => m === 'POST' && /api\/control\//.test(u)));
+  });
+  await check('single-monitor desks can show their own evidence without covering a request for input', async () => {
+    await select('evidence-two');
+    const single = await p.evaluate(() => !office.scr.evidenceSurfaces.get(office.sim.ids.get('two-evidence').home.id).secondary);
+    assert.ok(single);
+    await share('another synthetic image');
+    assert.equal(await count(), 2);
+    office.take([{ type: 'input.needed', agent: 'two-evidence', source: 'codex', text: 'Synthetic permission request' }]);
+    await p.waitForFunction(() => office.scr.evidenceLayer.children.length === 1);
+    await step(p, 0.5);
+    assert.match(await text(p, '#panel'), /Synthetic permission request/);
+    assert.equal(await shown(p, '#evclear'), true);
+    await p.click('#evclear');
+    assert.equal(await count(), 1);
+    await select('evidence-one');
+  });
+  await check('presenting removes private images and the full-size dialogue; leaving presenting never restores them', async () => {
+    await p.click('#evview');
+    await p.evaluate(() => { const x = document.getElementById('ypresent'); x.checked = true; x.dispatchEvent(new Event('change')); });
+    await noPicture();
+    assert.equal(await shown(p, '#evdialog'), false);
+    await p.evaluate(() => { const x = document.getElementById('ypresent'); x.checked = false; x.dispatchEvent(new Event('change')); });
+    await select('evidence-one');
+    assert.equal(await shown(p, '#evview'), false);
+  });
+  await check('locking removes shared images; unlock does not restore them', async () => {
+    await share();
+    assert.equal(await count(),1);
+    await locking.on(p);
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    await noPicture();
+    await locking.open(p);
+    await locking.free(p);
+    await p.click('#locksetx');
+    await select('evidence-one');
+    assert.equal(await shown(p, '#evview'), false);
+  });
+  await check('remove or session departure clears the actual monitor; another session never inherits it', async () => {
+    await share();
+    await p.click('#evclear');
+    assert.ok(await p.locator('#view').evaluate((c) => c.classList.contains('evidence-flush')));
+    await step(p, 0.5);
+    assert.ok(!(await p.locator('#view').evaluate((c) => c.classList.contains('evidence-flush'))));
+    await noPicture();
+    await share();
+    office.take([{ type: 'agent.leave', agent: 'one-evidence', source: 'codex' }]);
+    await p.waitForFunction(() => office.scr.evidenceLayer.children.length === 0);
+    await step(p, 25);
+    add('three-evidence', 'evidence-three');
+    await p.waitForFunction(() => office.sim.ids.get('three-evidence'));
+    await step(p, 25);
+    await select('evidence-three');
+    assert.equal(await shown(p, '#evview'), false);
+    await noPicture();
+  });
+});
 await part('lock', { test, live: true, server: { terminal: () => true, lock: {} } }, async (p, office) => {
   const top = () => p.evaluate(() => [[20, 20], [300, 200], [900, 300], [640, 700]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('#lockd')));
   await check('lock: off until you set a password, in Settings', async () => {

@@ -51,6 +51,10 @@ Click a person for:
 - **Conversation:** what you and it said, and a place to write back. It's read from the tool's own files when you open it, and the office keeps no copy
 - **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
 - **Stop:** for a session that runs in the office's terminal
+- **Share an image:** choose a PNG or JPEG (up to 12 MiB, 16384 pixels on either side and 16 megapixels) and give it a short label. It appears on that local session's reserved desktop monitor, including when the person takes a break. There is no image on a desk belonging to another person, and a request for input still shows. **View image** opens the picture (large images may use scaled or tiled previews); **Remove image** takes it away.
+
+A shared image isn't a live screen or a claim that a task is done. Only the image you choose is read, never your folders or terminal, and no copy is sent to the office program or kept after the page closes. A connection loss immediately hides the picture; it can return within ten seconds only after reconnection confirms the same authorized session and desk. Departure, another occupant, desk reassignment, a longer disconnection, lock, replay or presenting clears it. It isn't in the demo, phone page, plugins, events or the office's own photos. Anyone who can see your current office page may see the image, so share only what you are happy to show.
+
 
 **Choose how it starts** with the buttons under the task. The line below them says what will happen:
 

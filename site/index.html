@@ -837,6 +837,13 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #hello{width:min(540px,calc(100% - 32px));max-width:none}
 #hello .wh{padding-right:22px;border:0;padding-bottom:0}
 #hello .wh h2{font-size:23px;padding-top:10px}
+#evdialog .evline{display:flex;flex-direction:column;gap:8px;margin:14px 0;min-width:0}
+#evdialog input{max-width:100%;min-width:0}
+#evidence{margin-top:8px}
+#evpicture canvas{display:block;max-width:100%;height:auto;object-fit:contain}
+#evcaption{overflow-wrap:anywhere}
+.present #evidence,.locked #evidence,.replaying #evidence{display:none!important}
+#view.evidence-flush{visibility:hidden}
 #hello .wb{padding-top:10px}
 #hello ul{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}
 #hello li{display:flex;gap:13px;align-items:flex-start;padding:13px 15px;border-radius:14px;background:var(--box);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--line);font-size:14px}
@@ -1426,6 +1433,7 @@ body{--th:min(46vh,520px)}
   <div id="pface" aria-hidden="true"></div><h2 id="pname"></h2><p id="prole"></p><div id="pstate"></div>
   <div id="ask" hidden><p id="askq"></p><div id="askb"><button type="button"></button><button type="button"></button></div><div id="askc" hidden></div></div>
   <div id="pdo" class="acts" hidden><button id="ptalk" type="button">Conversation</button><button id="pchg" type="button">Changes</button><button id="pterm" type="button">Open its terminal</button><button id="pstop" type="button">Stop</button></div>
+  <div id="evidence" class="acts nopreview" hidden><button id="evattach" type="button">Share an image</button><button id="evview" type="button" hidden>View image</button><button id="evclear" type="button" hidden>Remove image</button></div>
   <form id="say" hidden><textarea id="sayt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div id="saychips" role="group" aria-label="Quick replies"></div><div class="row"><button id="saygo" class="btn main" type="submit">Send</button><span id="sayn" role="status"></span></div></form>
   <div id="offp" class="acts" hidden><button id="pwave" type="button">Wave</button><button id="pcheer" type="button">Cheer</button><button id="pdance" type="button">Dance</button><button id="ptt" type="button"></button></div>
   <div id="pnow"><h3 id="pth">Current task</h3><div id="ptask"></div><div id="pdoing"></div>
@@ -1581,6 +1589,20 @@ body{--th:min(46vh,520px)}
     <ul id="feedl"></ul>
   </div>
   <footer class="wf"><button id="feedcopy" class="btn main" type="button">Copy summary</button><button id="feedclear" class="btn" type="button">Clear list</button><span class="soft">Click a line to go to that session.</span></footer>
+</dialog>
+<dialog id="evdialog" class="win nopreview" aria-labelledby="evtitle">
+  <header class="wh"><h2 id="evtitle">Shared image</h2><button id="evclose" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus>
+    <p class="soft">This is an image you share, not a live screen or proof of completion. It stays in this page while the session keeps its desk, even when idle. A brief connection loss hides it until the same session returns. Locking, presenting or leaving clears it. Anyone looking at your office can see it.</p>
+    <form id="evform">
+      <label class="evline">Short label<input id="evlabel" type="text" maxlength="60" required autocomplete="off" placeholder="e.g. Login page after the fix"></label>
+      <label class="evline">PNG or JPEG, up to 12 MiB<input id="evfile" type="file" accept="image/png,image/jpeg" required></label>
+      <p class="soft">Up to 16384 pixels on either side and 16 megapixels. Large pictures may be scaled or split for display.</p>
+      <button id="evsubmit" class="btn main" type="submit">Share on this desk</button>
+      <p id="evsaid" role="status"></p>
+    </form>
+    <div id="evpicture" hidden><p id="evcaption"></p><canvas id="evcanvas" width="0" height="0" role="img" aria-label="Shared image"></canvas></div>
+  </div>
 </dialog>
 <dialog id="talkd" class="win" aria-labelledby="talkh">
   <header class="wh"><h2 id="talkh"></h2><small id="talks" role="status"></small><button id="talkx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
