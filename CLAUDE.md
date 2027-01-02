@@ -29,6 +29,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `hook/office-hook.mjs` runs inside Claude Code, Codex, Gemini CLI, Copilot CLI, Qwen Code and Antigravity. `server/connect.mjs` installs it.
 - `server/control.mjs`, `hook/office-answer.mjs` and `site/js/control.js` let the user answer and write to Claude Code from the page, only after `connect --control`. See "Answering" in `docs/ARCHITECTURE.md`.
 - `site/js/session.js` has the conversation and the changes of one session. `server/talk.mjs` reads the files in which each tool keeps its sessions, `server/changes.mjs` asks git. `hook/opencode-answer.mjs` answers OpenCode.
+- `site/js/turn.js` says which sessions have finished and are new to you, for the list and N. Their card, **What happened**, is `recap()` in `session.js`.
 - `site/js/evidence.js` has the image that the user shares on a session's monitor: only in this page's memory, never sent or saved. `shared()` in `screens.js` draws it, and `evidence` in `main.js` says who may have one.
 - `server/terminal.mjs` and `site/js/terminal.js` have the terminals in the office, and New task, `server/kept.mjs` which ones were open when the office closed, `site/js/termlook.js` their looks, `site/js/termkeys.js` their keys, `site/js/termset.js` Settings, Terminal, `server/termconf.mjs` the file `terminal.conf`. `hook/office-opencode.mjs` is the plugin that runs inside OpenCode, `server/sources/tools.mjs` the words for steps that several tools share.
 - `server/tasks.mjs` and `site/js/board.js` have the task board. The copies (git worktrees) are in `server/changes.mjs`.
@@ -41,7 +42,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
 - `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
-- `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
+- `site/js/side.js` folds the sidebar away and has the edge that makes the panels at the right wider. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/palette.js` has search (Ctrl+K), `site/js/activity.js` the activity feed, `site/js/focus.js` the focus timer.
 - `tools/preview.mjs` makes the preview for a website, with `tools/tight.mjs` for smaller packed files (`site/js/tight.js` reads them), `.github/workflows/preview.yml` publishes it, `PREVIEW` in `site/js/office.js` says that the page is one. `pipeline/preview_pictures.py` makes its smaller pictures, for phones, into `tools/light/`, which isn't in git.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.

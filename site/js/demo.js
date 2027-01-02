@@ -413,6 +413,11 @@ export class DemoOffice {
     }
     if (!a) return { error: 'This session has ended.' };
     if (what === 'talk') return this.talk(a);
+    if (what === 'last') {
+      const l = this.talk(a).messages,
+        said = l.at(-1);
+      return { asked: l.findLast((m) => m.who === 'you').text, said: said.who === 'agent' ? said.text : '', did: { steps: 9, files: 2, ms: 260e3 } };
+    }
     if (what === 'say') {
       const t = this.terms.get(a.term);
       if (t) this.out(t, `${b.text}\r\n`);

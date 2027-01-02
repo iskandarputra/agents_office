@@ -26,6 +26,7 @@ import { startCosts } from './costs.js';
 import { Setup } from './setup.js';
 import { Terminal } from './terminal.js';
 import { kinds, rows, sum } from './team.js';
+import { Looked } from './turn.js';
 import { Teams } from './teamsign.js';
 import { TermSettings } from './termset.js';
 import { Lock } from './lock.js';
@@ -37,7 +38,7 @@ import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
 import { startClock } from './clock.js';
-import { startSide } from './side.js';
+import { startSide, startEdge } from './side.js';
 import { Palette } from './palette.js';
 import { ActivityFeed, formatDuration } from './activity.js';
 import { FocusSprint } from './focus.js';
@@ -391,7 +392,7 @@ const bound = () => {
 };
 addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== 'Escape') return;
-  if (/BUTTON|SUMMARY/.test(e.target.tagName) && e.key !== 'Escape' && e.key !== '?' && !(you.on && /^([a-z]|Arrow.*|Shift)$/i.test(e.key))) return;
+  if (/BUTTON|SUMMARY/.test(e.target.tagName) && e.key !== 'Escape' && e.key !== '?' && !/^n$/i.test(e.key) && !(you.on && /^([a-z]|Arrow.*|Shift)$/i.test(e.key))) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (sim?.fun?.my || document.querySelector('dialog[open]')) return;
   keys[e.key.toLowerCase()] = 1;
@@ -407,9 +408,7 @@ addEventListener('keydown', (e) => {
     $('keysd')?.showModal();
   }
   if (!e.repeat && e.key.toLowerCase() === 'n' && !you.on && !e.target.closest?.('#term')) {
-    const a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent))])].filter(Boolean);
-    if (a.length) select(a[(a.indexOf(sel) + 1) % a.length]);
-    else ui.say('Nobody is waiting on you.', 2200);
+    if (!nextOne()) ui.say('Nobody is waiting on you.', 2200);
   }
   if (e.key === 'Escape') {
     if (performance.now() - (you.freed || -1e3) < 300) return; // this Esc gave the mouse back
@@ -871,6 +870,7 @@ function select(a) {
   $('panel').hidden = !a;
   if (!a) {
     control.show(null);
+    session.card(null);
     evidence.card(null);
     followed();
     return;
@@ -935,10 +935,12 @@ function panel(force) {
   $('pcofb').disabled = !c.can;
   if ($('pcofb').textContent !== c.text) $('pcofb').textContent = c.text;
   $('offp').hidden = !a.off;
-  session.card(null); // livePanel knows
   evidence.card(a);
   document.body.classList.toggle('offsel', !!a.off);
-  if (a.off) return offPanel(a);
+  if (a.off) {
+    session.card(null);
+    return offPanel(a);
+  }
   livePanel(a);
 }
 /** Someone off duty: a name, what they're enjoying, and what you can ask for. Nothing here comes from a session. */
@@ -957,13 +959,35 @@ function roster() {
   const need = sim.agents.filter(asks).length + (sim.waiting || []).filter((x) => x.state === 'need').length;
   if (need > (roster.wasNeed ?? need) && sound.ambienceOn) sound.fx('need', null, 0.7);
   roster.wasNeed = need;
-  $('need').textContent = need ? (need > 1 ? `${need} agents need you` : '1 agent needs you') : 'Nobody is waiting on you';
+  seen();
+  const done = sim.stats.agents.filter((d) => isNew(d)).length;
+  $('need').textContent = need ? (need > 1 ? `${need} agents need you` : '1 agent needs you') : done ? `${done} finished, your turn` : 'Nobody is waiting on you';
   $('need').classList.toggle('on', !!need);
   $('rosterb').classList.toggle('on', !!need);
   const short = need ? (need > 1 ? `${need} need you` : '1 needs you') : 'Agents';
   if ($('rosterb').lastChild.textContent !== short) $('rosterb').lastChild.textContent = short;
   team();
   people($('offlist'), offs.sort((a, b) => a.i - b.i));
+}
+const looked = new Looked(),
+  isNew = (d) => !replay.on && looked.fresh(d),
+  isYours = (d) => !replay.on && looked.yours(d);
+/** A finished session counts as looked at when its panel or its terminal is in front of you. */
+function seen() {
+  const chosen = sel?.d?.id;
+  looked.let(chosen);
+  if (document.hidden || !document.hasFocus()) return;
+  for (const d of sim.stats.agents)
+    if (isNew(d) && (d.id === chosen || (d.term && terminal.open && terminal.at === d.term))) looked.look(d, d.id === chosen);
+}
+/** Goes to the next one who waits for you: questions first, then who has finished, the longest first. */
+function nextOne() {
+  const done = sim.stats.agents.filter(isYours).sort((x, y) => x.since - y.since),
+    // a helper without a seat is answered at its session's desk
+    a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent)), ...done.map((d) => sim.ids.get(d.id))])].filter(Boolean),
+    b = a[(a.indexOf(sel) + 1) % a.length];
+  if (b) select(b);
+  return !!b;
 }
 const unfolded = new Set(), // sessions whose helpers all show
   extra = new Map(); // rows that stand for nobody in the room: a team, or somebody without a seat
@@ -998,7 +1022,7 @@ function team() {
     };
   const order = [],
     shows = new Set();
-  for (const r of rows(sim.stats.agents, unfolded, sel?.d?.id)) {
+  for (const r of rows(sim.stats.agents, unfolded, sel?.d?.id, isYours)) {
     if (r.fold) {
       const li = own(`team ${r.fold.id}`, r.fold),
         b = li.firstChild,
@@ -1023,7 +1047,8 @@ function team() {
     const li = own(r.d.id, r.d),
       b = li.firstChild,
       need = r.d.state === 'need',
-      text = need ? 'Needs you' : r.d.text || 'Working';
+      turn = isNew(r.d),
+      text = need ? 'Needs you' : turn && r.d.state === 'idle' ? 'Finished, your turn' : r.d.text || 'Working';
     if (b.children[1].textContent !== r.d.name) {
       b.children[1].textContent = r.d.name;
       b.children[0].textContent = r.d.name[0]?.toUpperCase() || '';
@@ -1032,11 +1057,12 @@ function team() {
     const ageEl = b.children[3];
     if (ageEl) {
       const ms = r.d.since ? Math.max(0, Date.now() - offset - r.d.since) : 0;
-      const showAge = ms >= 5000 && (need || r.d.state === 'work' || r.d.state === 'think');
+      const showAge = ms >= 5000 && (need || turn || r.d.state === 'work' || r.d.state === 'think');
       const txt = showAge ? formatDuration(ms) : '';
       if (ageEl.textContent !== txt) ageEl.textContent = txt;
-      ageEl.classList.toggle('hot', need || (showAge && ms >= 120000));
+      ageEl.classList.toggle('hot', need || (showAge && !turn && ms >= 120000));
     }
+    b.classList.toggle('turn', turn);
     b.classList.toggle('sub', !!r.sub);
     b.classList.toggle('need', need);
     b.children[0].style.setProperty('--c', STATE[need ? 'need' : r.d.state === 'think' ? 'think' : ['idle', 'failed'].includes(r.d.state) ? (r.d.state === 'idle' ? 'rest' : 'failed') : 'work'][1]);
@@ -1063,10 +1089,12 @@ function team() {
 function people(L, order) {
   order.forEach((a, i) => {
     const b = a.btn,
-      s = STATE[a.state];
+      s = STATE[a.state],
+      turn = !a.off && !!a.d?.id && isNew(a.d),
+      key = a.state + a.doing + a.name + a.says + turn;
     if (L && L.children[i] !== b.parentNode) L.insertBefore(b.parentNode, L.children[i]);
-    if (b._s !== a.state + a.doing + a.name + a.says) {
-      b._s = a.state + a.doing + a.name + a.says;
+    if (b._s !== key) {
+      b._s = key;
       b.children[1].textContent = a.name;
       b.classList.toggle('sub', !!a.d?.parent);
       b.children[0].style.setProperty('--c', s[1]);
@@ -1074,17 +1102,20 @@ function people(L, order) {
         ? a.says || 'Relaxing'
         : asks(a)
           ? 'Needs you'
+          : turn && a.d.state === 'idle'
+          ? 'Finished, your turn'
           : a.state === 'work' || a.real
             ? a.doing[0].toUpperCase() + a.doing.slice(1)
             : s[0];
       b.classList.toggle('need', asks(a));
+      b.classList.toggle('turn', turn);
     }
     const ageEl = b.children[3];
     if (ageEl) {
       const d = a.d;
       const ms = !a.off && d?.since ? Math.max(0, Date.now() - offset - d.since) : 0;
       const active = !a.off && (asks(a) || a.state === 'work' || a.state === 'think');
-      const txt = active && ms >= 5000 ? formatDuration(ms) : '';
+      const txt = (active || turn) && ms >= 5000 ? formatDuration(ms) : '';
       if (ageEl.textContent !== txt) ageEl.textContent = txt;
       ageEl.classList.toggle('hot', asks(a) || (active && ms >= 120000));
     }
@@ -1334,6 +1365,7 @@ async function start() {
           if (!replay.on) {
             if (!evidenceReconnect) evidenceReady = link === 'live';
             offset = Date.now() - d.now;
+            looked.take(m.agents);
             activity.take(m.agents, d.now);
             take(m);
           }
@@ -1636,7 +1668,7 @@ function livePanel(a) {
   $('pth').textContent = 'Now';
   const asker = (!d.need && (sim.waiting || []).find((k) => k.parent === d.id && k.state === 'need')) || d; // a helper without a seat
   $('ptask').textContent = asker === d ? d.text : `${asker.name}: ${asker.text}`;
-  $('pdoing').textContent = d.ask ? `You asked: ${d.ask}` : '';
+  $('pdoing').textContent = d.ask && $('pdid').hidden ? `You asked: ${d.ask}` : '';
   $('prog').hidden = !d.tasks;
   if (d.tasks) {
     const v = Math.min(1, d.done / d.tasks);
@@ -2024,13 +2056,9 @@ $('follow').onclick = () => {
   follow = follow ? null : sel;
   followed();
 };
-$('need').onclick = () => {
-  // a helper without a seat is answered at its session's desk
-  const a = [...new Set([...sim.agents.filter(asks), ...(sim.waiting || []).filter((d) => d.state === 'need').map((d) => sim.ids.get(d.parent))])].filter(Boolean),
-    b = a[(a.indexOf(sel) + 1) % a.length];
-  if (b) select(b);
-};
+$('need').onclick = nextOne;
 startSide();
+startEdge();
 $('tod').oninput = (e) => {
   if (LOOK.realtime) {
     LOOK.realtime = false;
@@ -2163,6 +2191,7 @@ const lock = new Lock({
   say: (t) => ui.say(t),
   shut() {
     evidence.clear();
+    session.recap(null);
     rest(true, 'lock');
     you.release();
     terminal.last = terminal.at;
@@ -2182,7 +2211,7 @@ $('termwho').onclick = () => {
   if (a && sim?.ids?.get(a.id)) select(sim.ids.get(a.id));
 };
 $('pterm').onclick = () => sel?.d?.term && terminal.show(sel.d.term);
-const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d });
+const session = new Session({ control, say: (t, ms) => ui.say(t, ms), find: (id) => sim?.ids?.get(id)?.d, locked: () => lock.locked });
 $('taskb').onclick = () => terminal.task();
 const board = new Board({
   key: () => control.key,

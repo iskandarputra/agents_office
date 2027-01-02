@@ -11,7 +11,7 @@ import { Usage } from './usage.mjs';
 import { Work, dayOf } from './work.mjs';
 import { Machine } from './machine.mjs';
 import { Control, LIMIT, NOT_NOW } from './control.mjs';
-import { talk, TOOL } from './talk.mjs';
+import { talk, last, TOOL } from './talk.mjs';
 import * as changes from './changes.mjs';
 import { Tasks } from './tasks.mjs';
 import { TOOLS } from './connect.mjs';
@@ -369,6 +369,11 @@ export function createOffice({
       return null;
     },
     talk: (a) => talk(a.source, a.id) || { error: a.source === 'antigravity' ? 'Antigravity keeps its conversations in a form that the office can’t read.' : 'There’s nothing to read yet.' },
+    /** Only the end of it, with the numbers of that turn. */
+    last(a) {
+      const x = WITH.talk(a);
+      return x.error ? x : { ...last(x.messages), did: turns.of(a.id) };
+    },
     changes: (a, j, dir) => (typeof j.file === 'string' ? changes.diff(dir, j.file) : changes.look(dir)),
     undo: (a, j, dir) => (busyAt(dir) ? BUSY : changes.undo(dir, j.files)),
     back: (a, j, dir) => (busyAt(dir) ? BUSY : changes.back(dir, j.id)),

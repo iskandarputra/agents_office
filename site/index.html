@@ -283,6 +283,8 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #side li .need span{color:var(--ask);font-weight:600}
 #side li time.age{grid-column:3;grid-row:1/3;align-self:center;padding:2px 6px;border-radius:6px;background:var(--well);color:var(--soft);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #side li time.age:empty{display:none}
+#side li .turn{background:var(--well)}
+#side li .turn span{color:var(--ink);font-weight:600}
 #side li time.age.hot{background:light-dark(rgb(245 158 11/.2),rgb(255 168 62/.22));color:var(--ask)}
 /* Curved L-shaped subagent hierarchy connector */
 #side li .sub{padding-left:30px;grid-template-columns:26px minmax(0,1fr) auto;min-height:42px}
@@ -338,7 +340,12 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 @media(max-height:560px){#side{overflow:auto}#lists{flex:none;max-height:none}}
 
 /* ---- right drawers: agent inspector (#panel), brief (#brief), off-duty (#fun) ---- */
-#panel,#fun,#brief{position:fixed;right:16px;top:16px;width:336px;max-height:calc(100% - 114px);overflow:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--press) transparent;transition:opacity .18s,transform .22s cubic-bezier(.16,1,.3,1)}
+/* As wide as you drag them (side.js), and never over the list at the left */
+:root{--pwide:clamp(300px,var(--pw,336px),min(760px,100vw - 364px))}
+#pgrip{position:fixed;z-index:6;right:calc(11px + var(--pwide));top:16px;width:12px;height:var(--ph);cursor:ew-resize;touch-action:none}
+#pgrip::after{content:"";position:absolute;left:7px;top:50%;width:3.5px;height:38px;margin-top:-19px;border-radius:99px;background:var(--ink);opacity:.2;transition:opacity .15s,height .15s,margin-top .15s}
+#pgrip:is(:hover,:focus-visible,.on)::after{opacity:.55;height:48px;margin-top:-24px}
+#panel,#fun,#brief{position:fixed;right:16px;top:16px;width:var(--pwide);max-height:calc(100% - 114px);overflow:auto;padding:20px;scrollbar-width:thin;scrollbar-color:var(--press) transparent;transition:opacity .18s,transform .22s cubic-bezier(.16,1,.3,1)}
 @starting-style{#panel:not([hidden]),#fun:not([hidden]),#brief:not([hidden]){opacity:0;transform:translateX(12px) scale(.985)}}
 #fun,#brief{z-index:6}
 #pface,#brieff{float:left;width:54px;height:54px;margin:0 13px 10px 0;border-radius:50%;background:var(--well) 50% 11%/230%;box-shadow:inset 0 0 0 1px var(--line),0 3px 10px -4px rgb(0 0 0/.25)}
@@ -357,6 +364,17 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 .prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft);margin-top:10px;font-variant-numeric:tabular-nums}
 .prog div{flex:1;height:5px;border-radius:99px;background:var(--press);overflow:hidden}
 #pbar{display:block;height:100%;border-radius:99px;background:var(--ink);transition:width .4s}
+
+/* What a finished session did (#pdid) */
+#pdid{margin-top:12px;padding:13px 14px;border-radius:14px;background:var(--box);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--line);font-size:13.5px;line-height:1.45}
+#pdid h3{margin:0 0 4px}
+#pdid p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#pdid small{display:block;margin:9px 0 2px;font-size:11.5px;font-weight:600;color:var(--soft)}
+#pdid .nums{font-weight:600}
+#pdid .asked{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#pdid .said{max-height:190px;overflow:auto}
+#pdid .said>*+*{margin-top:7px}
+#pdid pre{margin:0;padding:8px 10px;border-radius:9px;background:var(--well);font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Elevated Permission / Question Card (#ask) */
 #ask{position:relative;margin-top:12px;padding:13px 14px;border-radius:14px;background:var(--ask-bg);box-shadow:inset 3px 0 0 var(--ask-solid),inset 0 0 0 1px var(--ask-rim)}
@@ -541,7 +559,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #machl .mbar.hot i{background:var(--bad);opacity:1}
 #machn{margin:0;padding:0 2px;max-width:300px;font-size:12px;line-height:1.4;color:var(--soft)}
 #machn.hot{color:var(--ask);font-weight:600}
-@media(min-width:821px){.mon :is(#panel,#fun,#brief){top:70px;max-height:calc(100% - 168px)}.mon.me #panel{max-height:calc(100% - 228px)}.mon #cctv{top:72px}}
+@media(min-width:821px){.mon :is(#panel,#fun,#brief){top:70px;max-height:calc(100% - 168px)}.mon #pgrip{top:70px}.mon.me #panel{max-height:calc(100% - 228px)}.mon #cctv{top:72px}}
 .playing #mach{display:none}
 
 /* ---- bottom floating dock (#dock) ---- */
@@ -1355,6 +1373,7 @@ body{--th:min(46vh,520px)}
   .canlock #cmdb{right:44px}
   #lockb{right:10px}
 
+  #pgrip{display:none}
   #panel,#fun,#brief{right:8px;left:8px;width:auto;top:auto;bottom:74px;max-height:48%;padding:16px;border-radius:22px;box-shadow:0 20px 50px -12px rgb(0 0 0/.5),var(--lift)}
   #fun{max-height:60%}
   #pface,#brieff{width:46px;height:46px}
@@ -1432,6 +1451,7 @@ body{--th:min(46vh,520px)}
   <button id="close" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
   <div id="pface" aria-hidden="true"></div><h2 id="pname"></h2><p id="prole"></p><div id="pstate"></div>
   <div id="ask" hidden><p id="askq"></p><div id="askb"><button type="button"></button><button type="button"></button></div><div id="askc" hidden></div></div>
+  <section id="pdid" aria-live="off" hidden></section>
   <div id="pdo" class="acts" hidden><button id="ptalk" type="button">Conversation</button><button id="pchg" type="button">Changes</button><button id="pterm" type="button">Open its terminal</button><button id="pstop" type="button">Stop</button></div>
   <div id="evidence" class="acts nopreview" hidden><button id="evattach" type="button">Share an image</button><button id="evview" type="button" hidden>View image</button><button id="evclear" type="button" hidden>Remove image</button></div>
   <form id="say" hidden><textarea id="sayt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div id="saychips" role="group" aria-label="Quick replies"></div><div class="row"><button id="saygo" class="btn main" type="submit">Send</button><span id="sayn" role="status"></span></div></form>
@@ -1480,6 +1500,7 @@ body{--th:min(46vh,520px)}
     <label><input type="radio" name="funmode" value="off">Nobody<small>The office is empty without sessions</small></label>
   </fieldset>
 </section>
+<div id="pgrip" role="separator" aria-orientation="vertical" aria-label="Width of the panel" tabindex="0" title="Drag to change the width. Double-click for the usual one" hidden></div>
 <div id="thing" class="card" hidden role="group" aria-labelledby="thingt"><button id="thingx" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button><div id="thingt"></div><p id="thingl"></p><div id="thingb" class="acts"></div></div>
 <div id="hint" hidden></div><div id="aim" aria-hidden="true"></div>
 <div id="youbar" class="card" role="toolbar" aria-label="Your character" hidden><button id="youuse" class="btn main" type="button" hidden><kbd>E</kbd><span></span></button><button class="btn" type="button" data-y="wave">Wave</button><button class="btn" type="button" data-y="cheer">Cheer</button><button class="btn" type="button" data-y="dance">Dance</button><button id="youmouse" class="btn" type="button" aria-pressed="true" title="Look around by moving the mouse, as in a game (M). Esc gives the mouse back">Mouse look</button><button id="youview" class="btn" type="button" aria-pressed="false">Through your eyes</button><button id="youlook" class="btn" type="button">Your look</button><button id="youx" class="btn" type="button">Stop walking</button></div>
@@ -1560,7 +1581,7 @@ body{--th:min(46vh,520px)}
     <div class="kgrid">
       <section class="kgroup"><h3>Everywhere</h3><dl>
         <dt>Search</dt><dd><kbd>Ctrl</kbd><kbd>K</kbd></dd>
-        <dt>Next one who needs you</dt><dd><kbd>N</kbd></dd>
+        <dt>Next one who needs you, or has finished</dt><dd><kbd>N</kbd></dd>
         <dt>Allow, inside a question</dt><dd><kbd>Ctrl</kbd><kbd>↵</kbd></dd>
         <dt>Show or hide the list</dt><dd><kbd>B</kbd></dd>
         <dt>Show or hide names</dt><dd><kbd>H</kbd></dd>

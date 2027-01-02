@@ -26,7 +26,8 @@ import { rows as teamRows, sum as teamSum } from '../site/js/team.js';
 import { Kept } from '../server/kept.mjs';
 import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { Keys, coded, shortcut, maybeFiles } from '../site/js/termkeys.js';
-import { talk, lines, tidy } from '../server/talk.mjs';
+import { talk, last, lines, tidy } from '../server/talk.mjs';
+import { finished, Looked } from '../site/js/turn.js';
 import * as changes from '../server/changes.mjs';
 import { Tasks, slug } from '../server/tasks.mjs';
 import { shape, answers } from '../hook/opencode-answer.mjs';
@@ -2732,7 +2733,7 @@ test('a new task: its words reach the tool unchanged, and a message is typed onl
     ev = (type, x) => o.take([{ type, agent: 'q-session', project: 'shop', source: 'qwen', term: id, ...x }]);
   let id = '';
   try {
-    for (const p of ['talk', 'say', 'stop', 'changes', 'undo', 'back', 'commit']) assert.equal((await call(p, {}, 't'))[0], 401, p);
+    for (const p of ['talk', 'last', 'say', 'stop', 'changes', 'undo', 'back', 'commit']) assert.equal((await call(p, {}, 't'))[0], 401, p);
     assert.equal((await call('constructor', {}))[0], 404);
     // stands in for the tool: notes what it was started with and which keys it gets
     fs.writeFileSync(path.join(d, 'tool'), `#!${process.execPath}\nconst fs=require('fs');fs.appendFileSync(${JSON.stringify(out)},JSON.stringify(process.argv.slice(2))+'\\n');process.stdin.setRawMode(true);process.stdin.on('data',d=>fs.appendFileSync(${JSON.stringify(out)},JSON.stringify(String(d))+'\\n'));`, { mode: 0o755 });
@@ -3500,6 +3501,38 @@ test('a shell: the folder follows cd, names of files are found there, and exit t
     await o.close();
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+});
+
+test('whose turn it is: finished sessions count until you look at them, and come after questions, the longest first', () => {
+  const s = (id, state, since, x = {}) => ({ id, name: id, parent: null, state, since, turns: 1, need: null, helpers: 0, text: '', ...x }),
+    kept = new Map(),
+    store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) },
+    a = s('a', 'work', 1),
+    b = s('b', 'idle', 50),
+    c = s('c', 'failed', 20),
+    d = s('d', 'need', 90, { need: 'x' });
+  assert.deepEqual([a, b, c, d].map(finished), [false, true, true, false]);
+  for (const x of [{ turns: 0 }, { helpers: 1 }, { parent: 'a' }, { text: 'Stopped, waiting for you' }]) assert.equal(finished(s('e', 'idle', 1, x)), false, JSON.stringify(x));
+  const l = new Looked(store),
+    order = (sel = '') => teamRows([a, b, c, d], new Set(), sel, (x) => l.yours(x)).map((x) => x.d.id).join('');
+  assert.equal(order(), 'dcba');
+  l.look(c, true);
+  assert.equal(l.fresh(c), false);
+  assert.equal(order('c'), 'dcba', 'it keeps its place while its panel is open');
+  l.let('b');
+  assert.equal(order('b'), 'dbac');
+  assert.equal(new Looked(store).fresh(c), false, 'remembered after loading the page again');
+  assert.equal(l.fresh({ ...c, since: 300 }), true, 'its next turn is new');
+  l.take([a, b]);
+  assert.equal(new Looked(store).fresh(c), true, 'nothing is kept about sessions that are gone');
+  assert.deepEqual([...kept.values()].join().match(/[a-z]+/g), null, 'only ids and times');
+});
+test('the end of a conversation: what you asked last, and the last words after it', () => {
+  const m = (who, text) => ({ who, text });
+  assert.deepEqual(last([m('you', '1'), m('agent', 'a'), m('you', '2'), m('agent', 'b'), m('step', 's'), m('agent', 'c'), m('step', 't')]), { asked: '2', said: 'c' });
+  assert.deepEqual(last([m('agent', 'old'), m('you', '2')]), { asked: '2', said: '' }, 'never the answer to something else');
+  assert.deepEqual(last([m('agent', 'x')]), { asked: '', said: 'x' });
+  assert.deepEqual(last([]), { asked: '', said: '' });
 });
 
 test('what a turn did, in numbers: each file once, no refused change, and nothing while it runs', () => {
