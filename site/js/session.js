@@ -2,6 +2,7 @@
 // Only for the page with the key. The server reads all of it when you open it (server/talk.mjs, server/changes.mjs), nothing is kept.
 import { call } from './office.js';
 import { finished } from './turn.js';
+import { Notes } from './notes.js';
 import { formatDuration } from './activity.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
@@ -27,8 +28,6 @@ export const blocks = (t) =>
     .split(/^[ \t]*```[^\n]*\n?/m)
     .map((x, i) => [i % 2 === 1, x.replace(/^\n+|\s+$/g, '')])
     .filter(([, x]) => x);
-/** Which kind of line it is in a change. */
-export const kind = (l) => (l.startsWith('+') ? 'plus' : l.startsWith('-') ? 'minus' : l.startsWith('@@') ? 'at' : '');
 /** Total added and removed lines across the currently selected files. */
 export const totalDelta = (files) => {
   let plus = 0,
@@ -67,7 +66,14 @@ export class Session {
       for (const inp of $('chgl').querySelectorAll('input[type=checkbox]:not(:disabled)')) inp.checked = !allOn;
       this.chosen();
     });
+    this.notes = new Notes({
+      to: () => page.find(this.task ? this.task.session : this.folder),
+      why: (d) => this.why(d),
+      send: (text, id) => this.ask('say', { text }, id, $('notesaid')),
+      say: page.say,
+    });
     $('chgd').onclose = () => {
+      this.notes.open('');
       this.folder = null;
       $('chgl').replaceChildren();
     };
@@ -168,22 +174,22 @@ export class Session {
     $('talkd').showModal();
     this.load(true);
   }
+  /** Why a session can't take a message from here right now, or ''. */
+  why(d) {
+    if (!d) return 'This session has ended.';
+    if (this.page.control.open.has(d.id) || (d.term && ['idle', 'failed'].includes(d.state))) return '';
+    if (d.need) return 'Answer its question first.';
+    return ['idle', 'failed'].includes(d.state)
+      ? 'You can write to it where it’s running. To write here, start it with New task, or switch on “Answer from this page” in Settings.'
+      : 'You can send when it has finished its turn.';
+  }
   state() {
     const d = this.page.find(this.id),
-      c = this.page.control,
-      free = !!d && (c.open.has(d.id) || (!!d.term && ['idle', 'failed'].includes(d.state)));
+      why = this.why(d);
     $('talks').textContent = d ? d.text : 'This session has ended';
     $('talkask').hidden = !d?.need;
-    $('talkgo').disabled = !free;
-    $('talkn').textContent = free
-      ? ''
-      : !d
-        ? ''
-        : d.need
-          ? 'Answer its question first.'
-          : ['idle', 'failed'].includes(d.state)
-            ? 'You can write to it where it’s running. To write here, start it with New task, or switch on “Answer from this page” in Settings.'
-            : 'You can send when it has finished its turn.';
+    $('talkgo').disabled = !!why;
+    $('talkn').textContent = d ? why : ''; // the line above says that it has ended
   }
   async load(first) {
     const id = this.id;
@@ -252,6 +258,7 @@ export class Session {
   /** The feed has something new. */
   news() {
     if ($('talkd').open) this.state();
+    if ($('chgd').open) this.notes.state();
   }
   // what changed in its folder
   /** task: one from the board, instead of the chosen session. */
@@ -266,6 +273,7 @@ export class Session {
     $('chgsaid').textContent = '';
     $('chgl').replaceChildren();
     $('chgd').showModal();
+    this.notes.open(this.folder);
     this.look();
   }
   async look() {
@@ -286,6 +294,7 @@ export class Session {
       (this.files.length
         ? `Different from the last commit${r.branch ? `, on the branch ${r.branch}` : ''}. Changes that you or others made in this folder are in here too.${r.more ? ` ${count(r.more, 'more file')} not shown.` : ''}`
         : 'Everything is committed. There’s nothing new in this folder.');
+    this.notes.put(); // the field goes with the old lines
     $('chgl').replaceChildren(...this.files.map((f) => this.row(f)));
     this.chosen();
   }
@@ -309,7 +318,7 @@ export class Session {
     name.onclick = async () => {
       view.hidden = !view.hidden;
       name.setAttribute('aria-expanded', !view.hidden);
-      if (view.hidden) return;
+      if (view.hidden) return void (view.contains(this.notes.now?.box) && this.notes.put());
       view.textContent = 'One moment.';
       const r = await this.folderAsk('changes', { file: f.path }, this.folder, view);
       if (!r) return;
@@ -326,7 +335,7 @@ export class Session {
           () => this.page.say?.('The browser didn’t allow copying.'),
         );
       };
-      view.replaceChildren(el('div', 'codewrap', cp, el('pre', '', ...r.text.split('\n').map((l) => el('span', kind(l), l + '\n')))));
+      view.replaceChildren(el('div', 'codewrap', cp, this.notes.pre(f.path, r.text)));
     };
     return el('li', '', box, name, view);
   }

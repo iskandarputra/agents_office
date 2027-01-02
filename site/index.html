@@ -910,7 +910,7 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #photoi{display:block;width:100%;border-radius:12px}
 
 /* ---- conversation (#talkd), git changes (#chgd) & task board (#boardd) ---- */
-#chga{margin-left:auto}
+#chgh{margin-right:auto}
 #talks{color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #talkl{display:grid;gap:12px}
 #talkl h3{margin:0 0 4px;font-size:11.5px;font-weight:650;letter-spacing:.02em;text-transform:uppercase;color:var(--soft)}
@@ -959,6 +959,23 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 .diff .plus{background:light-dark(rgb(21 132 89/.14),rgb(52 199 138/.18))}
 .diff .minus{background:light-dark(rgb(207 53 41/.13),rgb(248 113 113/.18))}
 .diff .at{color:var(--faint)}
+/* Notes on lines: the number in front can't be marked or copied */
+.diff .lines .can{cursor:pointer}
+.diff .lines .can::before{content:attr(data-n);display:inline-block;min-width:3.2em;margin-right:10px;text-align:right;color:var(--soft);-webkit-user-select:none;user-select:none}
+.diff .lines .can:hover,.diff .lines:focus-visible .here{box-shadow:inset 0 0 0 1.5px var(--soft)}
+.diff .lines .noted{box-shadow:inset 3px 0 0 var(--ink)}
+.diff .note{position:sticky;left:12px;box-sizing:border-box;width:min(560px,calc(100% - 24px));margin:6px 12px;padding:10px;border-radius:12px;background:var(--plain);box-shadow:inset 0 0 0 1px var(--line);font:14px/1.45 "Instrument Sans",system-ui,sans-serif;white-space:normal}
+.diff .note textarea{display:block;width:100%;box-sizing:border-box;min-height:52px;padding:8px 10px;border:0;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:inherit;font:inherit;font-size:13.5px;resize:vertical}
+:is(.diff .note,#notes) .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
+#notes h3{margin:16px 0 8px}
+#notel{margin:0 0 10px;padding:0;list-style:none}
+#notel li{display:flex;align-items:center;gap:12px;padding:9px 14px}
+#notel li+li{border-top:1px solid var(--line)}
+#notel li span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#notel small{display:block;color:var(--soft);font-size:12px}
+#notem{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--well);font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#notewhy{flex:1;min-width:180px;font-size:12.5px}
+#notesaid:empty{display:none}
 #chgsaid{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #boardl{display:grid;gap:16px}
@@ -1631,8 +1648,8 @@ body{--th:min(46vh,520px)}
   <form id="talkf" class="wf"><textarea id="talkt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div class="row"><button id="talkgo" class="btn main" type="submit">Send</button><button id="talkask" class="btn" type="button" hidden>See its question</button><span id="talkn" role="status"></span></div></form>
 </dialog>
 <dialog id="chgd" class="win" aria-labelledby="chgh">
-  <header class="wh"><h2 id="chgh">Changes</h2><button id="chga" class="btn" type="button">Look again</button><button id="chgx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
-  <div class="wb" tabindex="-1" autofocus><p id="chgp" class="soft"></p><div id="chgbar" hidden><button id="chgall" class="btn" type="button">Select none</button><span id="chgtot" class="num"></span></div><ul id="chgl" class="box"></ul><p id="chgsaid" role="status"></p><button id="chgb" class="btn" type="button" hidden>Bring it back</button></div>
+  <header class="wh"><h2 id="chgh">Changes</h2><button id="noteb" class="btn" type="button" hidden></button><button id="chga" class="btn" type="button">Look again</button><button id="chgx" class="x44" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button></header>
+  <div class="wb" tabindex="-1" autofocus><p id="chgp" class="soft"></p><div id="chgbar" hidden><button id="chgall" class="btn" type="button">Select none</button><span id="chgtot" class="num"></span></div><ul id="chgl" class="box"></ul><section id="notes" hidden aria-labelledby="noteh"><h3 id="noteh">Your notes</h3><ul id="notel" class="box"></ul><details><summary>Show the whole message</summary><pre id="notem"></pre></details><div class="row"><button id="notego" class="btn main" type="button">Send</button><button id="notecp" class="btn" type="button">Copy</button><span id="notewhy" class="soft"></span></div></section><p id="notesaid" role="status"></p><p id="chgsaid" role="status"></p><button id="chgb" class="btn" type="button" hidden>Bring it back</button></div>
   <form id="chgf" class="wf"><input id="chgm" type="text" maxlength="5000" autocomplete="off" aria-label="What this change does" placeholder="What this change does"><div class="row"><button id="chgc" class="btn main" type="submit">Commit</button><button id="chgu" class="btn" type="button">Undo</button></div></form>
 </dialog>
 <dialog id="boardd" class="win" aria-labelledby="boardh">
