@@ -52,6 +52,7 @@ Click a person for:
 
 - **Conversation:** what you and it said, and a place to write back. It's read from the tool's own files when you open it, and the office keeps no copy
 - **Changes:** what's different in its folder since the last commit. Look at each file, commit the ones you choose, or undo them. What you undo can be brought back
+- **Notes on changes:** in **Changes**, open a file and click a line to write what should be different there. Enter adds the note. **Send** gives all of them to the session as one message, with the file, the number and the text of each line. **Show the whole message** has every word it gets. While the session works or asks something it can't take them, and **Copy** always works. Notes you haven't sent are gone when you close or reload the page
 - **Stop:** for a session that runs in the office's terminal
 - **Share an image:** choose a PNG or JPEG (up to 12 MiB, 16384 pixels on either side and 16 megapixels) and give it a short label. It appears on that local session's reserved desktop monitor, including when the person takes a break. There is no image on a desk belonging to another person, and a request for input still shows. **View image** opens the picture (large images may use scaled or tiled previews); **Remove image** takes it away.
 

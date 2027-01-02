@@ -28,10 +28,11 @@ import { recent, mood, beside, numbered } from '../site/js/terminal.js';
 import { Keys, coded, shortcut, maybeFiles } from '../site/js/termkeys.js';
 import { talk, last, lines, tidy } from '../server/talk.mjs';
 import { finished, Looked } from '../site/js/turn.js';
+import { numbered as lineNumbers, message, kind } from '../site/js/notes.js';
 import * as changes from '../server/changes.mjs';
 import { Tasks, slug } from '../server/tasks.mjs';
 import { shape, answers } from '../hook/opencode-answer.mjs';
-import { together as grouped, blocks, kind } from '../site/js/session.js';
+import { together as grouped, blocks } from '../site/js/session.js';
 import * as C from '../server/connect.mjs';
 import { Control } from '../server/control.mjs';
 import { fromAgy, canSeeSteps } from '../server/sources/antigravity.mjs';
@@ -3526,6 +3527,15 @@ test('whose turn it is: finished sessions count until you look at them, and come
   l.take([a, b]);
   assert.equal(new Looked(store).fresh(c), true, 'nothing is kept about sessions that are gone');
   assert.deepEqual([...kept.values()].join().match(/[a-z]+/g), null, 'only ids and times');
+});
+test('notes on changes: each line has the number it has in the file, and the message names it', () => {
+  const at = (d) => lineNumbers(d).map((l) => [l.n, l.gone]);
+  assert.deepEqual(at('@@ -3,3 +3,3 @@ f() {\n a\n-b\n+c\n d\n@@ -20 +21,2 @@\n-x\n+--y\n+z\n\\ No newline at end of file'), [[0, false], [3, false], [4, true], [4, false], [5, false], [0, false], [20, true], [21, false], [22, false], [0, false]]);
+  assert.deepEqual(at('+a\n+@@ -1 +9 @@\n+'), [[1, false], [2, false], [3, false]], 'a new file, also one that looks like a change itself');
+  assert.deepEqual(at('old mode 100644\nnew mode 100755'), [[0, false], [0, false]]);
+  const n = { path: 'src/a.ts', n: 4, gone: false, text: '+  c()', note: 'Why?\nSay it.' };
+  assert.equal(message([n, { ...n, n: 9, gone: true, text: '-' }]), 'Notes on the changes in this folder:\n\n1. src/a.ts, line 4:\n   > c()\n   Why?\n   Say it.\n\n2. src/a.ts, line 9 before the change, which was removed (empty)\n   Why?\n   Say it.');
+  assert.equal(message([]), '');
 });
 test('the end of a conversation: what you asked last, and the last words after it', () => {
   const m = (who, text) => ({ who, text });
