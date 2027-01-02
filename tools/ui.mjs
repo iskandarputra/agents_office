@@ -1225,9 +1225,10 @@ await part('you', { test, day: 'off' }, async (p) => {
         return o;
       };
       window.sofasBack = () => (f.can = can);
-      for (const a of f.off()) if (['sofa', 'nap'].includes(a.kind) && !a.seat) f.send(a, 'chat');
-      office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who)));
+      for (const a of f.off()) if (['sofa', 'nap'].includes(a.kind)) f.send(a, 'chat');
     });
+    await till(p, () => office.sim.sofas.some((s) => !s.who)); // all three can be taken: somebody has to get up first
+    await p.evaluate(() => office.you.run(office.you.sit(office.sim.sofas.find((s) => !s.who))));
     await till(p, () => office.you.a.seat && !office.you.a.p.mv);
     await p.evaluate(() => window.sofasBack());
     await p.keyboard.press('e');
@@ -1258,6 +1259,17 @@ await part('you', { test, day: 'off' }, async (p) => {
       office.you.person(o, 600, 300);
     });
     await p.click('#thingb button');
+    await till(p, () => office.you.a.coming === o && !o.p.mv);
+    // from the far end it takes longer than they'd wait for somebody who isn't coming, and no robot takes them away meanwhile
+    const r = await p.evaluate(() => {
+      const y = office.you.a, run = y.run;
+      y.run = null; // as if it were a long way
+      for (let i = 0; i < 30 * 30; i++) office.sim.update(1 / 30, office.camera.position);
+      office.fun.snack(o, office.sim.tray);
+      y.run = run;
+      return [o.kind, office.fun.spare(0, 0).includes(o)];
+    });
+    assert.deepEqual(r, ['you', false]);
     await till(p, () => o.kind === 'you' && o.there);
     await step(p, 3);
     await shot(p, 'talking');

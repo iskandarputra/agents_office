@@ -646,7 +646,7 @@ export class Fun {
   }
   /** The tray robot rolled up with snacks: turn/glance toward it, reach out with real IK, take a snack, and say thanks! */
   snack(a, tray) {
-    if (!a.off || a.going || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'bench', 'treat', 'snack', 'nap'].includes(a.kind)) return;
+    if (!a.off || a.going || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'bench', 'treat', 'snack', 'nap', 'you'].includes(a.kind)) return;
     a.trayBot = tray;
     tray.serving = a;
     if (a.seat) {
@@ -756,7 +756,7 @@ export class Fun {
   }
   /** The coffee robot has put a cup down for somebody who stands nearby: they fetch it and drink it there. */
   treat(a, c) {
-    if (!a.off || a.going || a.seat || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'walk', 'bench'].includes(a.kind)) return;
+    if (!a.off || a.going || a.seat || a.p.mv || ['tennis', 'arcade', 'dance', 'photo', 'walk', 'bench', 'you'].includes(a.kind)) return;
     a.gift = c; // not a.cup yet: tidy() puts that one back when the last activity ends
     this.send(a, 'treat');
   }
@@ -1104,14 +1104,15 @@ export class Fun {
       const dt = yield;
       if (!S.you) break;
       const q = S.you.p,
-        here = S.you.with === a && S.you.spd < 0.1 && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 1.8;
+        coming = S.you.coming === a,
+        here = !coming && S.you.with === a && S.you.spd < 0.1 && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < 1.8;
       if (here && !a.there) {
         a.there = true;
         t = 0;
         a.talks = true;
         left = U(3, 5);
       }
-      t += dt;
+      if (!coming) t += dt;
       q.B.Head.getWorldPosition(p.look);
       p.lookT = 0.7;
       const yaw = Math.atan2(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
@@ -1199,7 +1200,7 @@ export class Fun {
   /** People who could be asked to join in: the nearest first, nobody with a session. */
   spare(x, z, not = []) {
     return this.off()
-      .filter((a) => a.off && !not.includes(a) && !['photo'].includes(a.kind) && !a.p.mv)
+      .filter((a) => a.off && !not.includes(a) && !['photo', 'you'].includes(a.kind) && !a.p.mv)
       .sort((a, b) => Math.hypot(a.p.pos.x - x, a.p.pos.z - z) - Math.hypot(b.p.pos.x - x, b.p.pos.z - z));
   }
   playTennis(who) {
