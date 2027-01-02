@@ -2,7 +2,7 @@
 
 ## Not tested
 
-- **Speed on more than one graphics card.** Measured on one, a laptop's Radeon 860M at 1920×1080 in Chrome: the graphics card needs about 20 ms for a picture at full quality. The office's own code takes about 1 ms. The first opening takes 3.4 to 4.6 s. Run `node tools/gpu.mjs` on yours.
+- **Speed on more than one graphics card.** Measured on one, a laptop's Radeon 860M at 1920×1080 in Chrome: the graphics card needs about 20 ms for a picture at full quality. The page's code, with three.js, takes 7 to 9 ms at Light and about 12 ms at Full. The first opening takes 3.4 to 4.6 s. Run `node tools/gpu.mjs` on yours.
 - **The coffee robot on a real graphics card.** It adds about 12 draw calls and at most 90,000 triangles to a view that has about 1.1 million. How smooth that is has to be seen on yours.
 - **Roles with a real session.** The hook was run with recorded messages and a real `roles.json`, not from a signed-in Claude Code or Codex.
 - **A feed from real robots.** Only the simulated one exists. The format is in `docs/ROBOTS.md`.
