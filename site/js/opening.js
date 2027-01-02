@@ -38,12 +38,10 @@ export class Opening {
     this.first = setTimeout(() => this.next(), 1500);
     this.late = setTimeout(() => ($('msg').textContent = 'This takes longer than usual. It’s still working.'), 40e3);
   }
-  /** On a website: says how much there is to load, and waits for a click where that may cost something. */
+  /** On a website: says how much there is to load, and waits for a click. Many only have a quick look. */
   async ask() {
-    const c = navigator.connection,
-      wait = matchMedia('(pointer: coarse)').matches || c?.saveData || (c?.effectiveType && c.effectiveType !== '4g');
     $('loadnow').textContent = 'A sample office. Everyone in it is invented.';
-    $('loadsize').textContent = 'About 20 MB to load, once.';
+    $('loadsize').textContent = 'About 17 MB to load, once.';
     $('loadsize').hidden = false;
     // a phone that runs out of memory closes the page without a word, and often opens it again
     const mark = 'agent-office.loading';
@@ -63,7 +61,6 @@ export class Opening {
       }
     };
     addEventListener('pagehide', () => this.loading(false)); // left on purpose
-    if (!wait && !cut) return this.loading(true);
     clearTimeout(this.late);
     document.body.classList.add('asking');
     $('loadgo').textContent = 'Load the office';

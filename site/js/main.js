@@ -10,7 +10,7 @@ import { Air } from './air.js';
 import { U } from './core.js';
 import { loadRoom } from './room.js';
 import { Staff } from './ground.js';
-import { loadPeople, addClips, damp, wrap } from './people.js';
+import { loadPeople, addClips, lendClips, damp, wrap } from './people.js';
 import { STATE } from './sim.js';
 import { Live } from './live.js';
 import { GROUND } from './street.js';
@@ -788,7 +788,7 @@ function captureEnv() {
   show(true, true, true); // light and reflections don't depend on where you look
   around();
   const old = env,
-    h = [...sim.agents.map((a) => a.p.root), body.root, ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
+    h = [...sim.agents.map((a) => a.p.root), ...(body ? [body.root] : []), ...gear.cups.map((c) => c.g)].filter((o) => o.visible);
   h.push(...air.all.filter((o) => o.visible));
   if (scr.evidenceLayer.visible) h.push(scr.evidenceLayer);
   h.forEach((o) => {
@@ -928,7 +928,7 @@ function panel(force) {
   followed();
   $('pface').style.backgroundImage = `url(${face(a.want || a.av)})`;
   $('plook').textContent = a.off ? 'Choose who is here' : 'Change character';
-  const c = sim.coffee.status(a);
+  const c = sim.coffee?.status(a) || { can: false, text: '' };
   $('pcof').hidden = !c.text;
   $('pitemr').hidden = !!a.off || !!a.d?.parent;
   if (document.activeElement !== $('pitem')) $('pitem').value = a.off ? '' : yours.item(keyOf(a));
@@ -1164,6 +1164,21 @@ async function prepare() {
   await done;
   env = e;
 }
+/** The preview: what comes after the office has opened. Without it there is no coffee robot, and people off duty are calmer. */
+async function followUp() {
+  await addClips(lib, 'play.bin').catch(() => {});
+  const rb = await getPack('robot.bin').catch(() => null);
+  if (!rb) return;
+  const b = new Body(rb, scene);
+  b.root.visible = false;
+  renderer.setRenderTarget(composer.renderTarget1);
+  const done = renderer.compileAsync(b.root, camera, scene);
+  renderer.setRenderTarget(null);
+  await done;
+  b.root.visible = true;
+  body = b;
+  serve();
+}
 let updates = null;
 async function start() {
   if (PREVIEW) await intro.ask();
@@ -1188,8 +1203,11 @@ async function start() {
     startPulls(live, () => sim && scr && (scr.drawBoard(sim), scr.drawMeet(sim)), () => yours.set.present);
   });
   const all = firstLooks(now || demo.list);
-  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), getPack('robot.bin', progress)]);
-  await addClips(l, 'play.bin', progress);
+  // on a website the office opens before these two are there
+  const late = PREVIEW && day === 'work';
+  const [r, l, rb] = await Promise.all([loadRoom(scene, progress, '', LOOK.outside), loadPeople(all, progress), late ? null : getPack('robot.bin', progress)]);
+  if (late) lendClips(l);
+  else await addClips(l, 'play.bin', progress);
   // pictures of somebody who comes in later go to the graphics card one at a time, so that nothing stutters
   l.warm = async (L) => {
     for (const t of L) {
@@ -1205,7 +1223,7 @@ async function start() {
   await intro.step(2);
   things = new Things(room, scene);
   gear = new Gear(things);
-  body = new Body(rb, scene);
+  if (rb) body = new Body(rb, scene);
   const floating = new THREE.Group();
   scene.add(floating);
   air = new Air(floating, room.probes, room.sun);
@@ -1432,6 +1450,7 @@ async function start() {
     setTimeout(told, 6000);
   }
   ready = true;
+  if (late) setTimeout(followUp, window.__test ? 0 : 2500); // the first look around stays smooth
   if (!T.manual) raf = requestAnimationFrame(loop);
 }
 let lib,
@@ -1454,6 +1473,11 @@ function firstLooks(agents) {
   for (const d of agents) add(cast.wanted(keyOf({ d, real: true }), new Set(out)));
   for (const id of cast.order(cast.day)) if (out.length < Math.max(n, Math.min(14, agents.length + 1))) add(id);
   return out;
+}
+/** The coffee robot begins its day. */
+function serve() {
+  sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
+  sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
 }
 /** Fills the room with people. */
 function open() {
@@ -1481,8 +1505,8 @@ function open() {
   sim.sound = sound;
   sim.tray = new Tray(sim, things, sound);
   sim.tray.onOffer = (who, tray) => sim.fun?.snack(who, tray);
-  sim.coffee = new Coffee(sim, body, gear, { on: ui.set.coffee });
-  sim.coffee.onServed = (o, c) => sim.fun?.treat(o.who, c);
+  if (body) serve();
+  else for (const c of gear.cups) c.g.visible = false; // it brings them along
   gear.source = new Simulated(sim);
   sim.fun = new Fun(sim, things, sound);
   sim.fun.cam = camera;
@@ -1932,6 +1956,7 @@ const ui = new FunUI(
     },
     view: (n) => you?.on || view(n),
     followRobot: () => {
+      if (!sim.coffee) return ui.say('The coffee robot is on its way.');
       select(null);
       follow = sim.coffee.as;
       goal.d = Math.min(goal.d, 3.6);
@@ -1977,7 +2002,7 @@ for (const [id, w] of [
 ])
   $(id).onclick = () => sel?.off && sim.fun.ask(sel, w);
 $('pcofb').onclick = () => {
-  if (sel && sim.coffee.order(sel)) panel(true);
+  if (sel && sim.coffee?.order(sel)) panel(true);
 };
 $('plook').onclick = () => sel && who.open(sel.off ? null : sel);
 $('people').onclick = () => who.open(null);

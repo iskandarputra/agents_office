@@ -1,6 +1,7 @@
 // Shared pieces: loading, geometry unpacking, and the lighting used by every material in the room.
 // Room light is path traced offline in Blender and stored as two layers (daylight, lamps) that are mixed live.
 import * as THREE from 'three';
+import { loose } from './tight.js';
 
 export const RD = 3.0,
   RL = 3.0; // range of the two light-map layers (value stored / range, sRGB encoded)
@@ -61,7 +62,11 @@ export async function getPack(url, onBytes) {
     }
     if (k !== n) throw new Error(url + ' is cut off');
     buf = u.buffer;
-  } else onBytes?.((buf = await r.arrayBuffer()).byteLength);
+  } else {
+    buf = await r.arrayBuffer(); // a website sends it compressed
+    onBytes?.(buf.byteLength);
+  }
+  buf = loose(buf); // only the preview's files are written closer
   const j = new DataView(buf).getUint32(0, true);
   return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, j))), buf, at: 4 + j };
 }

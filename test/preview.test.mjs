@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tight } from '../tools/tight.mjs';
+import { loose } from '../site/js/tight.js';
 import { counterOf, makePreview, previewPage, servePreview } from '../tools/preview.mjs';
 const page = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 test('the preview is the same page with its sign and the limits of the office program', () => {
@@ -73,4 +75,32 @@ test('the preview is handed out in its subfolder, and nothing beside it', async 
     web.close();
     fs.rmSync(d, { recursive: true });
   }
+});
+
+test('packed files for the website come back exactly as they were, and plain ones are left alone', () => {
+  const packed = (body) => {
+      const j = Buffer.from('{"a":1}'), n = Buffer.alloc(4);
+      n.writeUInt32LE(j.length);
+      return Buffer.concat([n, j, body]);
+    },
+    back = (b) => Buffer.from(loose(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+  const wave = Buffer.from(new Int16Array(30001).map((_, i) => 32000 * Math.sin(i / 50))),
+    floats = Buffer.from(new Float32Array(9000).map((_, i) => Math.cos(i / 9) * 1e5).buffer),
+    any = Buffer.from(Array.from({ length: 20011 }, (_, i) => (i * i * 31) % 251));
+  for (const body of [Buffer.from(new Int16Array(30001).map((_, i) => 32000 * Math.sin(i / 50)).buffer), floats, wave, any, Buffer.alloc(0), Buffer.from([7])]) {
+    const f = packed(body);
+    assert.ok(back(tight(f)).equals(f), `${body.length}`);
+    assert.ok(back(f).equals(f));
+  }
+});
+test('every movement that comes later has an everyday one in its place', () => {
+  const site = new URL('../site/', import.meta.url),
+    clips = (f) => {
+      const b = fs.readFileSync(new URL(f, site)), j = JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0)));
+      assert.deepEqual(Object.keys(j.m.clips), Object.keys(j.f.clips));
+      return Object.keys(j.m.clips);
+    },
+    as = Object.fromEntries([.../STAND_IN = \{([^}]*)\}/.exec(fs.readFileSync(new URL('js/people.js', site), 'utf8'))[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => m.slice(1)));
+  assert.deepEqual(Object.keys(as).sort(), clips('play.bin').sort());
+  for (const x of Object.values(as)) assert.ok(clips('clips.bin').includes(x), x);
 });
