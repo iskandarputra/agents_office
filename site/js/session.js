@@ -1,6 +1,8 @@
 // What you can do with one session from its card: read the conversation and write to it, see what changed in its folder, stop it.
 // Only for the page with the key. The server reads all of it when you open it (server/talk.mjs, server/changes.mjs), nothing is kept.
 import { call } from './office.js';
+import { finished } from './turn.js';
+import { formatDuration } from './activity.js';
 const $ = (i) => document.getElementById(i);
 const el = (t, c, ...x) => {
   const e = document.createElement(t);
@@ -39,7 +41,7 @@ export const totalDelta = (files) => {
   return { plus, minus };
 };
 export class Session {
-  /** page: what main.js lends: { control, say, find(id): what the feed says about a session, terminal(id) } */
+  /** page: what main.js lends: { control, say, find(id): what the feed says about a session, locked(): the lock covers the page } */
   constructor(page) {
     this.page = page;
     $('ptalk').onclick = () => this.talk();
@@ -105,6 +107,7 @@ export class Session {
     const may = !!d && !!this.page.control.key && !d.parent && !d.computer;
     this.d = may ? d : null;
     $('pdo').hidden = !may;
+    this.recap(this.d);
     if (!may) return;
     $('pterm').hidden = !d.term;
     $('pstop').hidden = !d.term || !['work', 'think'].includes(d.state);
@@ -122,6 +125,36 @@ export class Session {
     if (where) where.textContent = j.error;
     else this.page.say(j.error);
     return null;
+  }
+  /** What it did in the turn that is over: what you asked, its last words, and the numbers. Read once, when its panel opens, and gone with it. */
+  async recap(d) {
+    const key = d && finished(d) && !this.page.locked() ? `${d.id} ${d.since}` : '',
+      box = $('pdid');
+    if (key === this.told) return;
+    this.told = key;
+    box.hidden = !key;
+    box.replaceChildren();
+    if (!key) return;
+    const wait = el('p', 'soft', 'One moment.');
+    box.append(el('h3', '', 'What happened'), wait);
+    let r;
+    for (let i = 0; i < 2; i++) {
+      r = await this.ask('last', {}, d.id, wait);
+      if (this.told !== key) return;
+      if (!r || r.said) break;
+      await new Promise((ok) => setTimeout(ok, 1500)); // the tool may still be writing its last words down
+      if (this.told !== key) return;
+    }
+    if (!r) return;
+    const n = r.did,
+      said = el('div', 'said', ...(r.said ? blocks(r.said).map(([code, t]) => el(code ? 'pre' : 'p', '', t)) : [el('p', 'soft', 'It said nothing at the end.')]));
+    said.tabIndex = 0;
+    said.setAttribute('role', 'group');
+    said.setAttribute('aria-label', 'Its last message');
+    wait.remove();
+    if (n) box.append(el('p', 'nums', [count(n.steps, 'step'), n.files && `${count(n.files, 'file')} changed`, formatDuration(n.ms)].filter(Boolean).join(', ')));
+    if (r.asked) box.append(el('small', '', 'You asked'), el('p', 'asked', r.asked));
+    box.append(el('small', '', 'It said'), said);
   }
   // the conversation
   talk() {

@@ -283,6 +283,8 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 #side li .need span{color:var(--ask);font-weight:600}
 #side li time.age{grid-column:3;grid-row:1/3;align-self:center;padding:2px 6px;border-radius:6px;background:var(--well);color:var(--soft);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #side li time.age:empty{display:none}
+#side li .turn{background:var(--well)}
+#side li .turn span{color:var(--ink);font-weight:600}
 #side li time.age.hot{background:light-dark(rgb(245 158 11/.2),rgb(255 168 62/.22));color:var(--ask)}
 /* Curved L-shaped subagent hierarchy connector */
 #side li .sub{padding-left:30px;grid-template-columns:26px minmax(0,1fr) auto;min-height:42px}
@@ -357,6 +359,17 @@ body[data-day=off]:not(.live) #pretend{display:grid;margin:8px 12px 2px}
 .prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft);margin-top:10px;font-variant-numeric:tabular-nums}
 .prog div{flex:1;height:5px;border-radius:99px;background:var(--press);overflow:hidden}
 #pbar{display:block;height:100%;border-radius:99px;background:var(--ink);transition:width .4s}
+
+/* What a finished session did (#pdid) */
+#pdid{margin-top:12px;padding:13px 14px;border-radius:14px;background:var(--box);box-shadow:inset 0 1px 0 var(--edge),inset 0 0 0 1px var(--line);font-size:13.5px;line-height:1.45}
+#pdid h3{margin:0 0 4px}
+#pdid p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#pdid small{display:block;margin:9px 0 2px;font-size:11.5px;font-weight:600;color:var(--soft)}
+#pdid .nums{font-weight:600}
+#pdid .asked{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#pdid .said{max-height:190px;overflow:auto}
+#pdid .said>*+*{margin-top:7px}
+#pdid pre{margin:0;padding:8px 10px;border-radius:9px;background:var(--well);font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Elevated Permission / Question Card (#ask) */
 #ask{position:relative;margin-top:12px;padding:13px 14px;border-radius:14px;background:var(--ask-bg);box-shadow:inset 3px 0 0 var(--ask-solid),inset 0 0 0 1px var(--ask-rim)}
@@ -1432,6 +1445,7 @@ body{--th:min(46vh,520px)}
   <button id="close" class="x44" type="button" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12"/></svg></button>
   <div id="pface" aria-hidden="true"></div><h2 id="pname"></h2><p id="prole"></p><div id="pstate"></div>
   <div id="ask" hidden><p id="askq"></p><div id="askb"><button type="button"></button><button type="button"></button></div><div id="askc" hidden></div></div>
+  <section id="pdid" aria-live="off" hidden></section>
   <div id="pdo" class="acts" hidden><button id="ptalk" type="button">Conversation</button><button id="pchg" type="button">Changes</button><button id="pterm" type="button">Open its terminal</button><button id="pstop" type="button">Stop</button></div>
   <div id="evidence" class="acts nopreview" hidden><button id="evattach" type="button">Share an image</button><button id="evview" type="button" hidden>View image</button><button id="evclear" type="button" hidden>Remove image</button></div>
   <form id="say" hidden><textarea id="sayt" rows="2" maxlength="20000" aria-label="Write to this session" placeholder="Write to this session"></textarea><div id="saychips" role="group" aria-label="Quick replies"></div><div class="row"><button id="saygo" class="btn main" type="submit">Send</button><span id="sayn" role="status"></span></div></form>
@@ -1560,7 +1574,7 @@ body{--th:min(46vh,520px)}
     <div class="kgrid">
       <section class="kgroup"><h3>Everywhere</h3><dl>
         <dt>Search</dt><dd><kbd>Ctrl</kbd><kbd>K</kbd></dd>
-        <dt>Next one who needs you</dt><dd><kbd>N</kbd></dd>
+        <dt>Next one who needs you, or has finished</dt><dd><kbd>N</kbd></dd>
         <dt>Allow, inside a question</dt><dd><kbd>Ctrl</kbd><kbd>↵</kbd></dd>
         <dt>Show or hide the list</dt><dd><kbd>B</kbd></dd>
         <dt>Show or hide names</dt><dd><kbd>H</kbd></dd>

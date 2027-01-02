@@ -136,6 +136,11 @@ export function lines(tool, text) {
   }
   return tidy(rows);
 }
+/** What you asked last, and the last thing it said after that. */
+export function last(messages) {
+  const at = messages.findLastIndex((m) => m.who === 'you');
+  return { asked: messages[at]?.text || '', said: messages.slice(at + 1).findLast((m) => m.who === 'agent')?.text || '' };
+}
 const cwdIn = (text) => {
   const m = /"cwd":("(?:[^"\\]|\\.)*")/.exec(text);
   return m ? JSON.parse(m[1]) : '';

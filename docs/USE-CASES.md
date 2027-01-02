@@ -31,7 +31,7 @@ Don't send agent hours as if you had worked them. The API cost is an estimate fr
 **The problem:** you switch between terminals to see who is done.
 
 1. Put the office on a second screen, or leave it in a tab with alerts on.
-2. Someone waves: go to that session and answer, or [answer on the page](GUIDE.md#answer-from-the-page) if you switched that on. Someone's tag says finished: give them the next thing.
+2. Someone waves: go to that session and answer, or [answer on the page](GUIDE.md#answer-from-the-page) if you switched that on. **Finished, your turn** in the list: press **N** to go from one to the next, read what happened, and give them the next thing.
 3. Look at **Waited** under **Work** after a week. If it's high, sessions often ask for things you always allow. Claude Code's own permission settings are the place to change that.
 4. Check the limits in the corner before you start something long.
 5. Several things in one project: give each task [a copy of its own](GUIDE.md#work-from-the-office), and bring in the ones you like. Put the rest on the board and let them run one after another.
@@ -61,7 +61,7 @@ A nightly report, a scraper or a support agent can sit in the office too. Send `
 
 ## What it isn't for
 
-- Running agents without you. It can pass on your answer or message, but it decides nothing, and it can't start or stop a session.
+- Running agents without you. It passes on your answer or message, and starts or stops a session when you say so, but it decides nothing.
 - Watching employees. It runs on one computer, for the person who uses it.
 - Proof for tax or law. The times are careful counts by a program, not a signed time sheet.
 - Judging quality. It knows how long an agent worked, not whether the work is good.

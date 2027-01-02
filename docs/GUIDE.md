@@ -40,11 +40,13 @@ To save memory and graphics, switch off **Surroundings** in **Settings**, **Pict
 
 Press **Ctrl+K** (Cmd+K on a Mac), or click the magnifying glass beside the title. Type a few letters to go to a session, an open terminal, a folder, a place in the office or a setting, or to change the light, the weather or the sounds. Whoever needs you is at the top. In a terminal, Ctrl+K belongs to the terminal.
 
-**?** shows all keys. **N** goes to the next session that needs you. Inside a question, Ctrl+Enter is **Allow once**, after the same short wait as the button.
+**?** shows all keys. **N** goes to the next session that needs you, and then to those that have finished. Inside a question, Ctrl+Enter is **Allow once**, after the same short wait as the button.
 
 ## Work from the office
 
 In the office's own window, **New task** at the left starts one: choose a folder, write what to do, and click a tool. Its terminal shows until someone walks in for it, in case it asks something first, such as whether you trust the folder. **Go on with the last session** carries on where one stopped.
+
+**Finished, your turn:** in the list, sessions that have finished come right after those that need you, the longest first, with how long they've waited. Click one, or press **N**, and its panel shows **What happened**: how many steps it took and files it changed, what you asked, and its last message. **Changes** and a place to answer are right below. Once you've looked, it goes back to its place in the list. The office remembers that in this browser, as an id and a time.
 
 Click a person for:
 

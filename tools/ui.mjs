@@ -819,6 +819,23 @@ await part('live', { test, live: true }, async (p, office) => {
     assert.match(await text(p, '#askq'), /Switch it on in Settings/);
     await shot(p, 'needs-you');
   });
+  await check('live: who has finished comes next, until you look at them, and N goes there', async () => {
+    const rows = () => p.evaluate(() => [...document.querySelectorAll('#list button')].map((b) => [b.children[1].textContent, b.className.trim(), b.children[2].textContent]));
+    await p.keyboard.press('Escape');
+    await step(p, 0.5);
+    let l = await rows();
+    assert.deepEqual(l[1], ['shop-api 2', 'turn', 'Finished, your turn']);
+    await p.keyboard.press('n');
+    assert.equal(await p.evaluate(() => office.sel.d.name), 'website', 'questions first');
+    await p.keyboard.press('n');
+    await step(p, 0.5);
+    assert.equal(await p.evaluate(() => office.sel.d.name), 'shop-api 2');
+    l = await rows();
+    assert.deepEqual(l[1].slice(0, 2), ['shop-api 2', ''], 'looked at, and still in its place');
+    assert.ok(!(await shown(p, '#pdid')), 'its words need the key');
+    await p.keyboard.press('Escape');
+    await step(p, 0.5);
+  });
   await check('live: another provider is named', async () => {
     assert.deepEqual(
       await p.locator('#list b').allTextContents(),
@@ -2035,7 +2052,9 @@ await part('evidence', { test, live: true }, async (p, office) => {
     const response = await p.request.get(new URL('/api/state', p.url()).href);
     assert.ok(response.ok());
     assert.doesNotMatch(await response.text(), /synthetic-evidence|data:image\/png/);
-    assert.ok(!sent.some(([m,u]) => m === 'POST' && /api\/control\//.test(u)));
+    // the panel of a finished session asks for its last message, and says only which session
+    const asked = sent.filter(([m, u]) => m === 'POST' && /api\/control\//.test(u));
+    for (const [, u, body] of asked) assert.deepEqual([new URL(u).pathname, Object.keys(JSON.parse(body))], ['/api/control/last', ['session']]);
   });
   await check('single-monitor desks can show their own evidence without covering a request for input', async () => {
     await select('evidence-two');
@@ -2150,6 +2169,22 @@ await part('lock', { test, live: true, server: { terminal: () => true, lock: {} 
     await locking.free(p);
     await p.waitForFunction((at) => office.terminal.at === at && document.querySelector('#termv').offsetParent, at, { timeout: 8000 });
     await p.click('#termb');
+  });
+  await check('lock: what a session said isn’t left behind the lock, and comes back after it', async () => {
+    office.take([{ type: 'input.cleared', agent: 'one', project: 'shop-api', source: 'codex' }, { type: 'turn.end', agent: 'one', project: 'shop-api', source: 'codex' }]);
+    await p.waitForFunction(() => office.sim.ids.get('one')?.d.state === 'idle');
+    await p.evaluate(() => office.select(office.sim.ids.get('one')));
+    await step(p, 1);
+    await p.waitForFunction(() => /nothing to read/.test(document.getElementById('pdid').textContent));
+    await p.keyboard.press('Control+Shift+L');
+    await locking.shut(p);
+    await p.waitForTimeout(1200); // the list goes on behind the lock
+    assert.equal(await text(p, '#pdid'), '');
+    await locking.open(p);
+    await locking.free(p);
+    await step(p, 1);
+    await p.waitForFunction(() => /nothing to read/.test(document.getElementById('pdid').textContent));
+    await p.evaluate(() => office.select(null));
   });
   await check('lock: by itself after a while, and a page that is loaded again shows nothing before the password', async () => {
     office.lock.seen -= 6 * 60e3;
@@ -2630,7 +2665,16 @@ await part('terminal', { test, live: true, server: { terminal: () => true, termc
     await p.evaluate(() => office.select(office.sim.ids.get('session-1')));
     await step(p, 1);
     assert.ok(!(await shown(p, '#pstop')), 'nothing to stop');
+    await p.waitForSelector('#pdid .said');
+    assert.match(await text(p, '#pdid'), /What happened[^]*You askedMake the <b>button<\/b> blue[^]*It saidIt is blue now/);
+    assert.equal(await text(p, '#pdid pre'), '.button { color: blue }');
     await shot(p, 'session');
+    const state = await p.evaluate(async () => JSON.stringify([await (await fetch('api/state')).json(), { ...localStorage }]));
+    assert.doesNotMatch(state, /It is blue now|<b>button/, 'its words are only on the page');
+    await p.keyboard.press('Escape');
+    assert.equal(await text(p, '#pdid'), '', 'and gone with the panel');
+    await p.evaluate(() => office.select(office.sim.ids.get('session-1')));
+    await step(p, 1);
     await p.click('#ptalk');
     await p.waitForSelector('#talkl article.agent');
     assert.match(await text(p, '#talkl'), /Make the <b>button<\/b> blue[^]*1 step[^]*It is blue now/);
