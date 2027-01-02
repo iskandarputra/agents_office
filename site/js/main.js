@@ -38,7 +38,7 @@ import { startWindows } from './windows.js';
 import { Opening } from './opening.js';
 import { startMachine } from './machine.js';
 import { startClock } from './clock.js';
-import { startSide } from './side.js';
+import { startSide, startEdge } from './side.js';
 import { Palette } from './palette.js';
 import { ActivityFeed, formatDuration } from './activity.js';
 import { FocusSprint } from './focus.js';
@@ -2033,6 +2033,7 @@ $('follow').onclick = () => {
 };
 $('need').onclick = nextOne;
 startSide();
+startEdge();
 $('tod').oninput = (e) => {
   if (LOOK.realtime) {
     LOOK.realtime = false;

@@ -42,7 +42,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `server/costs.mjs` asks LiteLLM every 4 hours and keeps budgets, `site/js/costs.js` shows them. `server/brief.mjs` and `site/js/brief.js` have the brief, `server/replay.mjs` and `site/js/replay.js` the replay.
 - `server/github.mjs` and `site/js/pulls.js` have pull requests, `server/phone.mjs` the message to a phone, `server/project.mjs` a session's project name. Other computers: `computers` and `join` in `bin/office.mjs`, `take()` in `server.mjs`.
 - `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
-- `site/js/side.js` folds the sidebar away. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
+- `site/js/side.js` folds the sidebar away and has the edge that makes the panels at the right wider. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/palette.js` has search (Ctrl+K), `site/js/activity.js` the activity feed, `site/js/focus.js` the focus timer.
 - `tools/preview.mjs` makes the preview for a website, `.github/workflows/preview.yml` publishes it, `PREVIEW` in `site/js/office.js` says that the page is one. `pipeline/preview_pictures.py` makes its smaller pictures, for phones, into `tools/light/`, which isn't in git.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.

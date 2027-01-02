@@ -253,6 +253,7 @@ Open **Settings**, **Picture** to tune visual quality, atmosphere, and office mo
 - **Floor style:** Studio HQ, Robotics R&D, or Operations NOC (dark operational screens, cool lighting, and motorized glare-control window blinds)
 - **How busy your computer is:** CPU, memory and graphics card, top right. Click it for more, or switch it off in Settings
 - **Sidebar:** the button beside its title, or B, folds it away, and the same brings it back. While it's away, a small button at the top left says when somebody needs you.
+- **Panels at the right:** drag their left edge to make them wider or narrower. Double-click it for the usual width. With the keyboard: Tab to the edge, then the left and right arrows. This browser remembers it. On a phone they always take the whole width.
 - **Clock and date:** top right, before how busy the computer is. Click it for the time in other cities. **Settings**, **Office** switches either off. A phone shows its own clock.
 - **Office controls:** spatial office sounds (typing, coffee machine, rain, lift), **Match local time** (sunlight and indoor lamps follow your real clock; on at the start), **Smart director** (auto-frames active agents and alerts), and **Office name** (custom branding on the lobby wall and board)
 

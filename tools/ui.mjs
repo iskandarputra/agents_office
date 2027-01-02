@@ -836,6 +836,45 @@ await part('live', { test, live: true }, async (p, office) => {
     await p.keyboard.press('Escape');
     await step(p, 0.5);
   });
+  await check('live: the panel at the right gets wider when you drag its edge, and stays so', async () => {
+    const wide = () => p.evaluate(() => document.getElementById('panel').offsetWidth),
+      open = () => p.evaluate(() => office.select(office.sim.ids.get('s1'))),
+      drag = async (by) => {
+        const b = await p.locator('#pgrip').boundingBox(),
+          y = b.y + b.height / 2;
+        await p.mouse.move(b.x + 6, y);
+        await p.mouse.down();
+        await p.mouse.move(b.x + 6 + by / 2, y + 9);
+        await p.mouse.move(b.x + 6 + by, y);
+        await p.mouse.up();
+      };
+    assert.ok(!(await shown(p, '#pgrip')), 'no edge without a panel');
+    await open();
+    await step(p, 1);
+    await p.waitForTimeout(300);
+    const first = await wide(),
+      eye = await p.evaluate(() => office.camera.position.toArray());
+    await drag(-150);
+    assert.equal(await wide(), first + 150);
+    assert.deepEqual(await p.evaluate(() => office.camera.position.toArray()), eye, 'the room stays still');
+    await shot(p, 'panel-wide');
+    const kept = await p.evaluate(() => localStorage.getItem('agent-office.wide'));
+    assert.equal(kept, String(first + 150));
+    await drag(-2000);
+    const apart = await p.evaluate(() => [document.getElementById('side'), document.getElementById('panel')].map((x) => x.getBoundingClientRect()).reduce((a, b) => b.left - a.right));
+    assert.ok(apart > 0, 'it never covers the list');
+    await p.focus('#pgrip');
+    const most = await wide();
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await wide(), most - 40);
+    await p.dblclick('#pgrip');
+    assert.equal(await wide(), first);
+    assert.equal(await p.evaluate(() => localStorage.getItem('agent-office.wide')), null);
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Escape');
+    await step(p, 0.5);
+    assert.ok(!(await shown(p, '#pgrip')));
+  });
   await check('live: another provider is named', async () => {
     assert.deepEqual(
       await p.locator('#list b').allTextContents(),
