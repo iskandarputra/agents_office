@@ -356,7 +356,7 @@ export class You {
     if (a.spot) this.sim.busy[a.spot] = false;
     a.spot = null;
     a.spd = 0;
-    a.with = null;
+    a.with = a.coming = null;
     p.due = null;
     p.talking = p.typing = false;
     p.lookT = p.ikT = 0;
@@ -517,7 +517,7 @@ export class You {
       S = this.sim;
     if (talk) {
       this.sim.fun.send(o, 'you');
-      a.with = o;
+      a.with = a.coming = o; // they wait while you're on your way
       for (let t = 0; t < 6 && (o.seat || o.p.mv || t < 0.3); t += yield); // they get up first
       a.with = null;
     }
@@ -530,6 +530,7 @@ export class You {
       yield* S.wait(0.7);
       if (far() > 0.9 && far() < 1.6) break;
     }
+    a.coming = null;
     p.lookT = 0.7;
     o.p.B.Head.getWorldPosition(p.look);
     if (this.first) {

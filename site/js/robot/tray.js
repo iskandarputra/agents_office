@@ -101,7 +101,7 @@ export class Tray {
     const S = this.sim,
       fresh = (a) => this.clock - (this.servedAt.get(a) || -999) > 35;
     const off = S.fun
-      ? S.fun.off().filter((a) => a.there && !a.trip && !S.below(a) && !['tennis', 'dance', 'film', 'photo', 'snack', 'treat'].includes(a.kind))
+      ? S.fun.off().filter((a) => a.there && !a.trip && !S.below(a) && !['tennis', 'dance', 'film', 'photo', 'snack', 'treat', 'you'].includes(a.kind))
       : [];
     const desk = S.agents.filter((a) => !a.off && !S.below(a) && !a.leaving && (a.state === 'rest' || (a.seat?.soft && !a.p.mv))); // never somebody whose session works
     const pool = off.length ? off : desk;
