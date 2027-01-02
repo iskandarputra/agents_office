@@ -366,6 +366,7 @@ export class FunUI {
     }
     const c = this.sim.coffee;
     if (id === 'coffee') {
+      if (!c) return 'The coffee robot is on its way.';
       const n = c.queue.length;
       return [`${c.job}.`, c.fault && `Fault: ${c.fault.toLowerCase()}.`, `Battery ${Math.round(c.battery * 100)}%.`, n ? `${n} more ${n > 1 ? 'orders' : 'order'} waiting.` : '', 'Simulated, not a real robot.']
         .filter(Boolean)
