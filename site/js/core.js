@@ -107,6 +107,47 @@ export async function again() {
     }),
   );
 }
+/** Joins the meshes right in a group that stand still and look alike, so that they are drawn in one go and cost nothing while they
+    stand there. keep: those that move, or are looked up later. Groups inside it, like chairs and doors, stay as they are. */
+export function join(group, keep = []) {
+  const by = new Map();
+  for (const m of group.children) {
+    if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || m.children.length || Array.isArray(m.material) || keep.includes(m)) continue;
+    const k = [m.material.id, m.castShadow, m.receiveShadow, m.renderOrder, m.visible, m.layers.mask, Object.keys(m.geometry.attributes).sort()].join();
+    by.has(k) ? by.get(k).push(m) : by.set(k, [m]);
+  }
+  for (const L of by.values()) {
+    if (L.length < 2) continue;
+    const names = Object.keys(L[0].geometry.attributes),
+      count = (m) => m.geometry.attributes.position.count,
+      total = L.reduce((n, m) => n + count(m), 0),
+      index = [],
+      out = Object.fromEntries(names.map((n) => [n, new Float32Array(total * L[0].geometry.attributes[n].itemSize)]));
+    let at = 0;
+    for (const m of L) {
+      const g = m.geometry.clone(), // two meshes may share one
+        n = count(m);
+      m.updateMatrix();
+      g.applyMatrix4(m.matrix);
+      for (const k of names) out[k].set(g.attributes[k].array, at * g.attributes[k].itemSize);
+      if (g.index) for (const i of g.index.array) index.push(at + i);
+      else for (let i = 0; i < n; i++) index.push(at + i);
+      at += n;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const k of names) g.setAttribute(k, new THREE.BufferAttribute(out[k], L[0].geometry.attributes[k].itemSize));
+    g.setIndex(index);
+    const o = new THREE.Mesh(g, L[0].material);
+    for (const k of ['castShadow', 'receiveShadow', 'renderOrder', 'visible']) o[k] = L[0][k];
+    o.layers.mask = L[0].layers.mask;
+    o.matrixAutoUpdate = false; // it stays where it is
+    for (const m of L) {
+      m.removeFromParent();
+      m.geometry.dispose();
+    }
+    group.add(o);
+  }
+}
 // packed mesh -> BufferGeometry (positions are 16-bit within the mesh bounds, normals 8-bit). at: where the numbers start in buf
 export function geom(e, buf, at) {
   const g = new THREE.BufferGeometry(),

@@ -1473,6 +1473,23 @@ await part('outside', { test, day: 'off' }, async (p) => {
     await step(p, 1);
     assert.ok(await p.evaluate(() => office.camera.position.y > 1));
   });
+  await check('outside: what stands still on the ground floor is joined, and the doors and chairs are not', async () => {
+    const r = await p.evaluate(() => {
+      const o = office.room.out,
+        n = (g) => g.children.filter((m) => m.isMesh).length,
+        x = () => JSON.stringify(o.group.children.map((c) => c.position.x)),
+        shut = x();
+      o.open(1);
+      const lift = x();
+      o.open(0);
+      o.door(1);
+      const door = x();
+      o.door(0);
+      return { within: n(o.within), group: n(o.group), yard: n(o.yard), chairs: o.within.children.filter((c) => c.userData.ac).length, lift: lift !== shut, door: door !== shut };
+    });
+    assert.ok(r.within < 40 && r.group < 40 && r.yard < 20, JSON.stringify(r));
+    assert.deepEqual([r.chairs, r.lift, r.door], [9, true, true]);
+  });
   await check('outside: from inside it is drawn only while a window is in the picture, and never with the roof off', async () => {
     const at = (e, t) =>
       p.evaluate(([e, t]) => {

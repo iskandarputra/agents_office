@@ -2,7 +2,7 @@
 // planters, and what is only there when you stand outside, the outer walls and the roof. The town around it is in
 // town.js. People come down with the lift: it stands right under the one in the lobby upstairs (Office.down in sim.js).
 import * as THREE from 'three';
-import { patch, cube6, OUT } from './core.js';
+import { patch, cube6, join, OUT } from './core.js';
 import { GROUND as G, LIFT, DOOR, PLANTERS, SEAT, STANDS, LAMPS, TERRACE } from './street.js';
 import { furnish } from './ground.js';
 
@@ -169,6 +169,10 @@ export function outside(scene, T, facade, panes, name, makeChair) {
   top.position.set(7.2, 3.93, 0.17);
   top.renderOrder = 4;
   shell.add(top);
+  // over 600 boxes and cushions, but few materials
+  join(within, things.thin);
+  join(g, [...leaves, ...panes, tag, sign]);
+  join(shell, [top]);
 
   // ---- in front of it: the terrace with benches, planters with tall grass, low lamps
   const terrace = () => {
@@ -224,6 +228,7 @@ export function outside(scene, T, facade, panes, name, makeChair) {
     pool(8.4, 2.6, 17.8, 5.2, 0.3, 'front');
     pool(18.95, 2.4, 4.6, 4.8, 0.55, 'front');
     for (const [x, z] of LAMPS.slice(0, 2)) pool(x, z - 0.8, 3, 1.6, 0.3, 'round');
+    join(y, glow);
     y.userData.own = own;
     scene.add(y);
     return y;
