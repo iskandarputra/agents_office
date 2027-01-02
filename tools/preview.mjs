@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { tight } from './tight.mjs';
 import { policyOf } from '../server/server.mjs';
 import { openWeb } from '../server/window.mjs';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)),
@@ -55,13 +57,15 @@ export function makePreview(to, counter = null, light = LIGHT) {
   // the pages for a phone and for plugins need the office program
   fs.cpSync(SITE, to, { recursive: true, filter: (f) => !['phone', 'plugin'].includes(path.relative(SITE, f)) });
   fs.writeFileSync(path.join(to, 'index.html'), previewPage(fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), counter));
+  for (const f of ['room.bin', 'clips.bin', 'play.bin']) fs.writeFileSync(path.join(to, f), tight(fs.readFileSync(path.join(SITE, f)))); // robot.bin gets no smaller
   if (counter) fs.copyFileSync(new URL('./counter.js', import.meta.url), path.join(to, 'counter.js'));
   fs.writeFileSync(path.join(to, MARK), '');
   fs.writeFileSync(path.join(to, '.nojekyll'), ''); // GitHub Pages leaves files alone then
   return lighten(to, light);
 }
-/** Hands out the folder as a website would, only on this computer. under: a subfolder, as GitHub Pages has one. seen(what was asked, size) is for the checks. */
+/** Hands out the folder as a website would, compressed like GitHub Pages does it, only on this computer. under: a subfolder, as GitHub Pages has one. seen(what was asked, size) is for the checks. */
 export async function servePreview(dir, { port = 0, under = '/', seen = () => {} } = {}) {
+  const packed = new Map(); // file: [when it changed, compressed]
   const web = http.createServer((q, r) => {
     let f = '';
     const u = q.url.split('?')[0];
@@ -71,8 +75,14 @@ export async function servePreview(dir, { port = 0, under = '/', seen = () => {}
       // not an address
     }
     const file = f.startsWith(dir + path.sep) && q.method === 'GET' && !f.includes('\0') && fs.statSync(f, { throwIfNoEntry: false });
-    seen(`${q.method} ${u}`, file ? file.size : 0);
-    if (!file || !file.isFile()) return r.writeHead(404).end();
+    if (!file || !file.isFile()) return seen(`${q.method} ${u}`, 0), r.writeHead(404).end();
+    if (/\.(html|m?js|json|svg|css|bin|glb)$/.test(f) && /\bgzip\b/.test(q.headers['accept-encoding'] || '')) {
+      if (packed.get(f)?.[0] !== file.mtimeMs) packed.set(f, [file.mtimeMs, zlib.gzipSync(fs.readFileSync(f))]);
+      const z = packed.get(f)[1];
+      seen(`${q.method} ${u}`, z.length);
+      return r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'content-length': z.length, 'content-encoding': 'gzip', 'cache-control': 'no-cache' }).end(z);
+    }
+    seen(`${q.method} ${u}`, file.size);
     r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'content-length': file.size, 'cache-control': 'no-cache' });
     fs.createReadStream(f).on('error', () => r.destroy()).pipe(r);
   });

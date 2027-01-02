@@ -64,7 +64,7 @@ All commands are in [docs/SETTINGS.md](docs/SETTINGS.md).
 
 </details>
 
-Only want to look? [Try it in your browser](https://iskandarputra.github.io/agents_office/), without installing anything. It loads about 20 MB. In the office itself, click **See the demo**. It works like the real one, and everyone in it is invented.
+Only want to look? [Try it in your browser](https://iskandarputra.github.io/agents_office/), without installing anything. It loads about 17 MB, after you click. In the office itself, click **See the demo**. It works like the real one, and everyone in it is invented.
 
 ## What you see
 

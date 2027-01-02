@@ -44,7 +44,7 @@ To try things without touching the real office, set `AGENT_OFFICE_DIR` to an emp
 - `site/js/team.js` has the rows of the list and how many helpers of one session get a person, `site/js/teamsign.js` the sign over the desk of a big team and the dots to its helpers.
 - `site/js/side.js` folds the sidebar away and has the edge that makes the panels at the right wider. `site/js/clock.js` has the clock, in the same box as `machine.js`. `server/radio.mjs` and `site/js/fun/radio.js` have the radio.
 - `site/js/palette.js` has search (Ctrl+K), `site/js/activity.js` the activity feed, `site/js/focus.js` the focus timer.
-- `tools/preview.mjs` makes the preview for a website, `.github/workflows/preview.yml` publishes it, `PREVIEW` in `site/js/office.js` says that the page is one. `pipeline/preview_pictures.py` makes its smaller pictures, for phones, into `tools/light/`, which isn't in git.
+- `tools/preview.mjs` makes the preview for a website, with `tools/tight.mjs` for smaller packed files (`site/js/tight.js` reads them), `.github/workflows/preview.yml` publishes it, `PREVIEW` in `site/js/office.js` says that the page is one. `pipeline/preview_pictures.py` makes its smaller pictures, for phones, into `tools/light/`, which isn't in git.
 - `site/js/yours.js` has moods, presenting, walls, pictures, alert rules and the file with the user's choices.
 - `site/js/you.js` is the user's own character (Walk).
 - `site/js/sim.js` has the room's behaviour (`Office`). `site/js/live.js` has the agents (`Live`). `site/js/demo.js` is the demo's invented office program, and `site/js/office.js` chooses between it and the real one.

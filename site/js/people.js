@@ -155,6 +155,13 @@ export async function loadPeople(ids, onBytes, base = '') {
   return lib;
 }
 
+/** What somebody does instead while play.bin isn't there yet: an everyday movement for each in it. */
+export const STAND_IN = { dance: 'idle2', dance2: 'idle2', dance3: 'idle', cheer: 'wave', cheer2: 'wave', clap: 'nod', laugh: 'talk2', laugh2: 'talk', talkFun: 'talk', listenFun: 'listen', stretch: 'look', yawn: 'idle2', photo: 'phone', sofaYawn: 'sofa2', sofaLook: 'sofa' };
+export function lendClips(lib) {
+  for (const L of Object.values(lib.clips))
+    // a clip of its own with the same numbers: one that fades out and in at once would stand still
+    for (const [n, as] of Object.entries(STAND_IN)) L[n] ??= { ...L[as], clip: new THREE.AnimationClip(n, L[as].clip.duration, L[as].clip.tracks) };
+}
 /** Movements that only the off-duty office needs; kept in a file of their own. */
 export async function addClips(lib, url = 'play.bin', onBytes) {
   const j = await getPack(url, onBytes);
@@ -275,7 +282,10 @@ export class Person {
     for (const s of ['L', 'R']) this.fingers[s] = [1, 2, 3, 4].map((i) => this.B[`${s}_Finger${i}`]);
   }
   a(n) {
-    return (this.act[n] ??= this.mixer.clipAction(this.C[n].clip));
+    const x = this.act[n],
+      clip = this.C[n].clip;
+    if (x && (n === this.cur || x.getClip() === clip)) return x; // the real one takes over from a stand-in the next time
+    return (this.act[n] = this.mixer.clipAction(clip));
   }
   play(n, { fade = 0.35, rate = 1, at = null, loop = true } = {}) {
     const x = this.a(n);

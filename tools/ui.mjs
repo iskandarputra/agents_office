@@ -1529,6 +1529,23 @@ await part('outside', { test, day: 'off' }, async (p) => {
     await step(p, 1);
     assert.ok(await p.evaluate(() => office.camera.position.y > 1));
   });
+  await check('outside: what stands still on the ground floor is joined, and the doors and chairs are not', async () => {
+    const r = await p.evaluate(() => {
+      const o = office.room.out,
+        n = (g) => g.children.filter((m) => m.isMesh).length,
+        x = () => JSON.stringify(o.group.children.map((c) => c.position.x)),
+        shut = x();
+      o.open(1);
+      const lift = x();
+      o.open(0);
+      o.door(1);
+      const door = x();
+      o.door(0);
+      return { within: n(o.within), group: n(o.group), yard: n(o.yard), chairs: o.within.children.filter((c) => c.userData.ac).length, lift: lift !== shut, door: door !== shut };
+    });
+    assert.ok(r.within < 40 && r.group < 40 && r.yard < 20, JSON.stringify(r));
+    assert.deepEqual([r.chairs, r.lift, r.door], [9, true, true]);
+  });
   await check('outside: from inside it is drawn only while a window is in the picture, and never with the roof off', async () => {
     const at = (e, t) =>
       p.evaluate(([e, t]) => {
@@ -3247,11 +3264,15 @@ if (!only || only === 'preview') {
       await p.goto(web.url);
       return { p, wrong };
     },
-    ready = (p) => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 });
+    ready = (p) => p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 60000 }),
+    go = async (p) => (await p.click('#loadgo'), ready(p));
   try {
     const { p, wrong } = await visit({ viewport: { width: 1280, height: 720 } });
-    await check('preview: opens the working day by itself, says so, and leads to the download', async () => {
-      await ready(p);
+    await check('preview: opens the working day after a click, says so, and leads to the download', async () => {
+      await p.waitForSelector('#loadgo', { state: 'visible' });
+      await p.waitForTimeout(800);
+      assert.ok(bytes < 2e6, `${bytes} before the click`);
+      await go(p);
       await p.waitForSelector('#hello[open]');
       assert.match(await p.innerText('#hello'), /preview with invented people/);
       await shot(p, 'preview-hello');
@@ -3270,8 +3291,21 @@ if (!only || only === 'preview') {
       assert.equal(await p.locator('.mic:visible').count(), 0);
       await p.click('#termb');
     });
+    await check('preview: the robot and the lively movements come once the office is open', async () => {
+      await p.waitForFunction(() => office.sim.coffee, null, { timeout: 30000 });
+      const at = (f) => asked.findIndex((x) => x.endsWith(f));
+      assert.ok(at('/play.bin') > at('/room.bin') && at('/robot.bin') > at('/play.bin'));
+      assert.equal(await p.evaluate(() => office.gear.cups.every((c) => c.g.visible)), true);
+      const m = await p.evaluate(() => {
+        const q = office.sim.agents[0].p,
+          x = [q.C.dance.n !== q.C.idle2.n, q.C.sofaYawn.dur > 0];
+        q.play('dance');
+        return [...x, q.a('dance').getClip() === q.C.dance.clip];
+      });
+      assert.deepEqual(m, [true, true, true]);
+    });
     await check('preview: needs no more than it says, asks for no office, and goes nowhere else', async () => {
-      assert.ok(bytes < 60e6, `${Math.round(bytes / 1e6)} MB`);
+      assert.ok(bytes < 20e6, `${Math.round(bytes / 1e6)} MB`);
       console.log(`  ${Math.round(bytes / 1e6)} MB for the first visit`);
       assert.deepEqual(asked.filter((x) => /\/api\/|^POST/.test(x)), []);
       assert.deepEqual(wrong, []);
@@ -3281,9 +3315,9 @@ if (!only || only === 'preview') {
     const m = await visit({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await check('preview: a phone says how much there is, and waits', async () => {
       await m.p.waitForSelector('#loadgo', { state: 'visible' });
-      assert.match(await text(m.p, '#loadsize'), /20 MB/);
+      assert.match(await text(m.p, '#loadsize'), /17 MB/);
       await m.p.waitForTimeout(1200);
-      assert.ok(bytes < 8e6, `${bytes} before the click`);
+      assert.ok(bytes < 2e6, `${bytes} before the click`);
       await shot(m.p, 'preview-phone-asks');
       await m.p.click('#loadgo');
       await ready(m.p);
@@ -3295,13 +3329,13 @@ if (!only || only === 'preview') {
     await check('preview: says so when a phone closed the page while it loaded, and not when you left', async () => {
       const says = async () => (await m.p.waitForSelector('#loadgo', { state: 'visible' }), text(m.p, '#loadsize'));
       await m.p.reload();
-      assert.match(await says(), /20 MB/);
+      assert.match(await says(), /17 MB/);
       await m.p.evaluate(() => sessionStorage.setItem('agent-office.loading', '1'));
       await m.p.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('agent-office.loading', '1'))); // as if it never ran
       await m.p.reload();
       assert.match(await says(), /^Loading stopped last time/);
       await m.p.reload();
-      assert.match(await says(), /20 MB/);
+      assert.match(await says(), /17 MB/);
     });
     await m.p.context().close();
     makePreview(dir, '00000000-0000-4000-8000-000000000000');
@@ -3320,7 +3354,7 @@ if (!only || only === 'preview') {
         p.on('pageerror', (e) => bad.push(e.message));
         p.on('console', (l) => l.type() === 'error' && !/ERR_FAILED/.test(l.text()) && bad.push(l.text()));
         await p.goto(`${web.url}?demo=work`, { referer: 'https://news.example/a/private/page?x=1' });
-        await ready(p);
+        await go(p);
         await p.waitForSelector('#hello[open]');
         assert.match(await p.innerText('#hello'), /Visits are counted with Umami/);
         assert.doesNotMatch(await p.innerText('#hello'), /Nothing leaves/);
